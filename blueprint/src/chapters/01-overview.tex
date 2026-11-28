@@ -8,11 +8,11 @@ curve of genus~$2$, by sieving. This blueprint describes a Lean~4 development th
 executable model of \jpoints{} in Lean, which follows the C code function by function; proofs that
 the program of the model prints exactly the points of a short specification, in the order of the
 specification, whatever choice of the sieve it makes; and a link from the model to the C code.
-Beside the model it has a fast program for the same search, \verb|j-points-lean|, a sieve of its
-own, which is proved to list the same points in the same order. This chapter states
-the specification and the main theorems in words, each statement linked to the node where it is
-stated precisely, with its Lean names; it says how the proofs go, what one has to trust and what is
-not verified, and how the rest of the blueprint is organized.
+Besides the model, the development has a fast program for the same search, \verb|j-points-lean|,
+which runs a sieve of its own and is proved to list the same points in the same order. This chapter
+states the specification and the main theorems in words, each statement linked to the node where it
+is stated precisely, with its Lean names; it says how the proofs go, what one has to trust and what
+is not verified, and how the rest of the blueprint is organized.
 
 \section{What \jpoints{} computes}\label{sec:overviewJpoints}
 
@@ -133,13 +133,13 @@ each other nor the proofs, the fast search imports only the model, and the proof
     for the pin, the excluded lines and the lock, in the folder \verb|correspondence|, checked
     against the C code at the pinned commit; and differential tests that run \verb|j-points-model|
     and \jpoints{} on the same command lines and compare what they print.
-  \item The \emph{fast search} (\verb|JPoints/Fast|) is a program of its own for the search of
+  \item The \emph{fast search} (\verb|JPoints/Fast|) is another program for the search of
     \jpoints{}, \verb|j-points-lean| (\verb|FastMain.lean|), with the options \verb|-a|, \verb|-w|
     and \verb|-1|: a sieve of its own, built for speed and not faithful to the C code, plain code on
     Lean core, \verb|Std| and the model, without Mathlib. Its proofs, in \verb|JPoints/Proof|, show
     that for every tuning of its sieve it lists the points of the brute-force reference in their
-    order, and so prints the points of the specification in the order of \jpoints{}
-    (Chapter~\ref{chap:fast}).
+    order, and so that \verb|j-points-lean| lists the points of the specification in the order of
+    \jpoints{} (Chapter~\ref{chap:fast}).
 \end{enumerate}
 The model and the fast search do without Mathlib so that the executables and their tests depend
 neither on Mathlib nor on the proofs. The specification does without the model so that one can read
@@ -284,7 +284,7 @@ order of \jpoints{}, and under \verb|-1| the first of them
 (Theorem~\ref{thm:Fast.orderedPoints_eq_map_fastPointsWith}). These theorems have no hypotheses:
 the real region of the fast search rests on checks in exact arithmetic, without Sturm sequences, and
 outside the range of its sieve, at most seven coefficients, degree at least~$5$ and height bounds up
-to~$2^{26}$, the fast search is the brute force (Chapter~\ref{chap:fast}).
+to~$2^{26}$, the fast search is the brute-force reference itself (Chapter~\ref{chap:fast}).
 
 \section{How the proofs go}\label{sec:overviewProofs}
 
@@ -357,8 +357,8 @@ The proofs of the fast search follow the same plan without the program logic: it
 recursive functions, and equations proved by induction over them say which points each loop
 appends. Its tests keep the points for the reasons above: the class tests modulo odd primes, by
 tables of its own that decide the test of the model, the condition at~$2$, by the table of the
-model, and the real region, whose intervals on which~$f$ is negative it finds and checks by Taylor
-bounds in exact arithmetic (Chapter~\ref{chap:fast}).
+model, and the real region, whose intervals the fast search finds and checks by Taylor bounds in
+exact arithmetic, so that~$f$ is negative on each of them (Chapter~\ref{chap:fast}).
 
 \section{What one has to trust}\label{sec:overviewTrust}
 
@@ -393,11 +393,10 @@ and~\ref{thm:Fast.fastFirstWith_eq_head} for every tuning, and the two statement
 Theorem~\ref{thm:Fast.orderedPoints_eq_map_fastPointsWith}). Its challenge, in the folder
 \verb|comparator|, imports only Mathlib, the model and the fast search, restates the specification
 and the four definitions on top of it verbatim, and states the fourteen theorems; comparator checks
-that the
-library proves the same statements, comparing the full bodies of the definitions that they use, with
-no axioms but the three above. On 28~November~2026 \verb|lake comparator --paranoid| accepted them,
-with Lean's kernel and the five external checkers \verb|leanchecker-paranoid|, \verb|lean4lean|,
-\verb|nanoda|, \verb|con-leche| and \verb|con-ron|. The run without \verb|-q|
+that the library proves the same statements, comparing the full bodies of the definitions that they
+use, with no axioms but the three above. On 28~November~2026 \verb|lake comparator --paranoid|
+accepted them, with Lean's kernel and the five external checkers \verb|leanchecker-paranoid|,
+\verb|lean4lean|, \verb|nanoda|, \verb|con-leche| and \verb|con-ron|. The run without \verb|-q|
 (Theorem~\ref{thm:Program.exists_run_eq_of_readInput_eq_ok_of_quiet_eq_false}) is proved but not
 certified.
 
@@ -453,11 +452,11 @@ and the differential tests compare them on one machine.
 numbers of the survivors of the stages and of the points found are printed for some totals of the
 counters; that they are the totals that the C code counts is checked by the differential tests.
 
-\emph{The text of the fast search.} The theorems on the fast search are about the lists of its
-points. That \verb|j-points-lean| reads the coefficients, the height bound and the options as
-\jpoints{} does, and prints each point as the line that \jpoints{} prints for it under \verb|-q|, is
-not proved; \verb|scripts/fasttest.py| compares the output of the two programs, line by line, on the
-test curves of the C repository (Section~\ref{sec:fastRemarks}).
+\emph{The command line and the text of \texttt{j-points-lean}.} The theorems on the fast search are
+about the lists of its points. That \verb|j-points-lean| reads the coefficients, the height bound
+and the options as \jpoints{} does, and prints each point as the line that \jpoints{} prints for it
+under \verb|-q|, is not proved; \verb|scripts/fasttest.py| compares the output of the two programs,
+line by line, on the test curves of the C repository (Section~\ref{sec:fastRemarks}).
 
 \section{How to read this blueprint}\label{sec:overviewReading}
 
@@ -470,9 +469,9 @@ chapters take the sieve part by part: the classes of points modulo primes, the c
 tables and the choice of the sieve (Chapter~\ref{chap:sieve-numbers}); the sieve on words, the step
 of the rows and the double points (Chapter~\ref{chap:words}); the doubles and the real roots of~$f$
 (Chapter~\ref{chap:doubles}); the tube (Chapter~\ref{chap:tube}); the real region and the bands
-(Chapter~\ref{chap:region}). Chapter~\ref{chap:ccode} describes the link to the C code, and
-Appendix~\ref{chap:correspondence} is the table of the record, generated from it;
-Chapter~\ref{chap:fast} describes the fast search \verb|j-points-lean| and its proofs.
+(Chapter~\ref{chap:region}). Chapter~\ref{chap:ccode} describes the link to the C code and
+Chapter~\ref{chap:fast} the fast search \verb|j-points-lean| and its proofs, and
+Appendix~\ref{chap:correspondence} is the table of the record, generated from it.
 
 \emph{Notation.} The coefficient of~$x^k$ in~$f$ is~$f_k$, for $k = 0, \dots, 6$, and $F(x, z) = z^6
 f(x/z)$ is the binary sextic form. Points are quadruples $(a, b, c, d)$ as the program prints them,

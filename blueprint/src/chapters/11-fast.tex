@@ -30,12 +30,12 @@ $\mathit{all}$ and~$W$ are the bounds of the brute force.
 
 \section{The search}\label{sec:fastSearch}
 
-The brute force lists, over the coprime triples $(a, b, c)$ of the box $|a|, |b|, |c| \le H$ with
+The brute force runs through the coprime triples $(a, b, c)$ of the box $|a|, |b|, |c| \le H$ with
 the first nonzero coordinate positive, those on the conic $b^2 = 4ac$ first, each part in
-lexicographic order, the candidates that lie within the bounds and lift. The fast search computes
-this list in two passes: the conic pass over the triples on the conic, and the main pass over the
-rows $(a, b)$ of the others, each a bit array of the $c \in [-H, H]$ that tests thin out. The
-triples that are left go to the exact check.
+lexicographic order, and lists the candidates over them that lie within the bounds and lift. The
+fast search computes this list in two passes: the conic pass over the triples on the conic, and the
+main pass over the rows $(a, b)$ of the others, each a bit array of the $c \in [-H, H]$ that tests
+thin out. The triples that are left go to the exact check.
 
 \begin{definition}[The exact check]\label{def:Fast.exactPoints}
   \lean{JPoints.Fast.exactPoints}\leanok
@@ -136,7 +136,8 @@ trusted.
       $\min(g(\mathrm{lo}), g(\mathrm{hi}))$ to the floor of the maximum of~$g$ on
       $[\mathrm{lo}, \mathrm{hi}]$; for $a = 0 < b$ from the ceiling of $b\,\mathrm{lo}$ to the
       floor of $b\,\mathrm{hi}$; it is empty otherwise. The rows compute it in \verb|Int64| from the
-      ends as words ($\mathrm{RegionEnds.ofNegInterval}$), dividing by arithmetic shifts.
+      ends as words ($\mathrm{RegionEnds.ofNegInterval}$), dividing by arithmetic shifts and,
+      at the vertex of~$g$, by~$4a$.
   \end{enumerate}
 \end{definition}
 
@@ -236,7 +237,9 @@ estimate costs in \verb|Float|; no proof reads these estimates.
 
 \section{The theorems}\label{sec:fastTheorems}
 
-The theorems hold for every input and every tuning, without hypotheses; their proofs rest on
+The theorems hold for every input and every tuning, without hypotheses, except
+Theorem~\ref{thm:Fast.mem_fastPoints_iff}, which is about the default tuning and whose membership
+assumes a curve that the program does not refuse; their proofs rest on
 Section~\ref{sec:fastAssembly}.
 
 \begin{theorem}[The fast search is the brute force]\label{thm:Fast.fastPointsWith_eq_bruteForce}
@@ -688,8 +691,9 @@ appends for them.
 \begin{lemma}[The conic pass]\label{lem:Fast.toList_conicPass_false}
   \lean{JPoints.Fast.toList_conicPass_false, JPoints.Fast.head?_conicPass_true}\leanok
   \uses{def:bruteForce, def:Fast.exactPoints, def:Fast.conicPass}
-  Without its early exit, the conic pass appends the points $\mathrm{exactPoints}$ over the triples of the box of the
-  brute force on the conic, in their order; with it, its output has the same first element.
+  Without its early exit, the conic pass appends the points $\mathrm{exactPoints}$ over the triples
+  of the box of the brute force on the conic, in their order; with it, its output has the same first
+  element.
 \end{lemma}
 
 \begin{proof}\leanok
@@ -802,7 +806,7 @@ $\mathrm{fastPointsWith}$ and $\mathrm{fastFirstWith}$ on the curve searched, ta
 and the options \verb|-a|, \verb|-w| and \verb|-1|, and prints each point as the line that
 \jpoints{} prints under \verb|-q|, is not proved, nor that Lean's compiler and runtime run the
 definitions as they are. \verb|scripts/fasttest.py| compares \verb|j-points-lean| with \jpoints{}
-under \verb|-q|, line by line, on the test curves of the C repository with a set of options, with
+under \verb|-q|, line by line, on the test curves of the C repository with five sets of options, with
 Lean's runtime set to stop at a panic and at a copy of an array that the search updates in place.
 
 \formalnote{The fast search models no C code: its declarations have no paragraphs \texttt{C:}, and

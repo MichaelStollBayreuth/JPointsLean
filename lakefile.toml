@@ -63,7 +63,7 @@ root = "ModelMain"
 # The fast search (`lake exe j-points-lean 'a_0 ... a_d' H [-a] [-w W] [-1] [-q]`, and the options
 # `-t2`, `-tw`, `-tb`, `-tr` and `-tL`, which tune the search and never change its output), a
 # sieve that is not faithful to the C code and lists the points of `JPoints.bruteForce` in their
-# order, so that it prints the lines of `j-points ... -q`; `scripts/fasttest.py` compares the two.
+# order; `scripts/fasttest.py` checks that it prints the lines of `j-points ... -q`.
 # Its root `FastMain.lean` imports only the fast search and the model.
 [[lean_exe]]
 name = "j-points-lean"

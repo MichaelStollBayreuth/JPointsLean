@@ -33,7 +33,7 @@ jobs:
           use-mathlib-cache: true
 
       # The checks that need no build come first.
-      - name: Check the layout (imports, the restrictions on the model, axioms)
+      - name: Check the layout (imports, the restrictions on the model and the fast search, axioms)
         run: python3 scripts/check_layout.py
 
       - name: Lint the style
@@ -66,7 +66,7 @@ jobs:
       - name: Build the model
         run: ~/.elan/bin/lake build --wfail JPointsModel
 
-      - name: Build the specification and the proofs
+      - name: Build the specification, the proofs and the fast search
         run: ~/.elan/bin/lake build --wfail JPoints
 
       - name: Test the scripts
@@ -104,7 +104,7 @@ jobs:
       - name: Test the model's program against j-points
         run: python3 scripts/difftest.py --repo jpoints --c jpoints/j-points --sets ci
 
-      # The fast search against j-points, line for line, on the curves of testcurves2 at the
+      # The fast search against j-points, line by line, on the curves of testcurves2 at the
       # heights 30 and 100 and those of testcurves-rich at 30, with the option sets of fasttest.py.
       - name: Test the fast search against j-points
         run: python3 scripts/fasttest.py --repo jpoints --rev HEAD --jpoints jpoints/j-points

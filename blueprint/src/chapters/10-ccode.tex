@@ -286,15 +286,19 @@ The workflow \verb|.github/workflows/build-project.yml| runs on every push to \v
 every pull request, on the runner \verb|ubuntu-24.04|. It first runs the checks that need no build:
 the style lint, the length of the lines, the root \verb|JPoints.lean|, and
 \verb|scripts/check_layout.py|, which checks that the model imports only Lean's core and \verb|Std|,
-the specification only Mathlib, the challenge of comparator only Mathlib and the model, and the root
-of \verb|j-points-model| only the model; that the roots of the parts import every module of their
-folders; that the model has no experimental options and no \verb|partial|, \verb|unsafe|,
-\verb|implemented_by| or \verb|extern|, which would let the executable run code that the proofs do
-not see; and that nothing uses \verb|native_decide|, \verb|decide +native|, \verb|bv_decide|,
-\verb|bv_check| or \verb|ofReduceBool|, each of which adds an axiom that comparator rejects. It then
-builds the model and then the specification and the proofs, each with \verb|--wfail|, so that every
-warning, those of the linters included, fails the build; tests the scripts; checks out \jpoints{} at
-the tag \verb|v3.0.2|; checks the record with \verb|--complete|; builds \jpoints{},
-\verb|j-points-brute| and \verb|j-points-model|; runs \verb|scripts/brutetest.py|; and runs the
-differential tests of the set \verb|ci|, with both programs on the same runner. The other sets of
-the differential tests, the constants check and comparator run by hand.
+the specification only Mathlib, the challenge of comparator only Mathlib, the model and the fast
+search, the roots of \verb|j-points-model| and \verb|j-points-brute| only the model, and the fast
+search and the root of \verb|j-points-lean| only the model and the fast search; that the roots of
+the parts import every module of their folders; that the model and the fast search have no
+experimental options and no \verb|partial|, \verb|unsafe|, \verb|implemented_by| or \verb|extern|,
+which would let the executables run code that the proofs do not see; and that nothing uses
+\verb|native_decide|, \verb|decide +native|, \verb|bv_decide|, \verb|bv_check| or
+\verb|ofReduceBool|, each of which adds an axiom that comparator rejects. It then builds the model
+and then the specification, the proofs and the fast search, each with \verb|--wfail|, so that every
+warning, those of the linters included, fails the build; tests the scripts; checks out \jpoints{}
+at the tag \verb|v3.0.2|; checks the record with \verb|--complete|; builds \jpoints{},
+\verb|j-points-brute|, \verb|j-points-model| and \verb|j-points-lean|; runs
+\verb|scripts/brutetest.py|; runs the differential tests of the set \verb|ci|, with both programs
+on the same runner; and runs \verb|scripts/fasttest.py|, which compares \verb|j-points-lean| with
+\jpoints{} line by line. The other sets of the differential tests, the constants check and
+comparator run by hand.

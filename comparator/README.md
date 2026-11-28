@@ -98,13 +98,15 @@ brute-force reference itself.
   `JPoints.Fast.fastPointsWith tu cs H all W` is `bruteForce cs H all W`;
 - the first point (`challenge_fastFirstWith_eq_head?`): the search of `-1`,
   `JPoints.Fast.fastFirstWith tu cs H all W`, finds the first point of `bruteForce cs H all W`;
-- the points of the program (`challenge_orderedPoints_eq_map_fastPointsWith`):
+- the points of `j-points-lean` (`challenge_orderedPoints_eq_map_fastPointsWith`):
   `orderedPoints cs H all W` is the list of the fast search on the curve searched
   (`JPoints.Fast.searchedCoeffs`, the copy in core Lean of `searchedCoeffs`), its points taken back
-  to the curve given (`JPoints.Fast.backPoint`), so that `j-points-lean` prints the points of the
+  to the curve given (`JPoints.Fast.backPoint`), so that `j-points-lean` lists the points of the
   specification in their order;
-- the first point of the program (`challenge_head?_orderedPoints_eq_map_fastFirstWith`): under `-1`
-  it prints the first of them.
+- the first point of `j-points-lean` (`challenge_head?_orderedPoints_eq_map_fastFirstWith`): the
+  first point of `orderedPoints cs H all W` is that of `JPoints.Fast.fastFirstWith tu` on the curve
+  searched, taken back to the curve given, so that `j-points-lean` finds the first of them under
+  `-1`.
 
 On 2026-11-28 `lake comparator --paranoid` accepted the fourteen statements, with Lean's kernel and
 the five external checkers.
@@ -113,7 +115,7 @@ Comparator certifies these statements and their proofs; it does not certify that
 `j-points-brute` and `j-points-model` run the brute-force reference and the program of the model
 (`JPoints.Program.main`, which `j-points-model` runs, writes the text of `JPoints.Program.run` and
 returns its status), nor that `j-points-lean` runs the fast search: `JPoints.Fast.Cli.run` prints
-the points of `JPoints.Fast.Cli.lines`, those of `JPoints.Fast.fastPointsWith` (of
+the lines of `JPoints.Fast.Cli.lines`, the texts of the points of `JPoints.Fast.fastPointsWith` (of
 `JPoints.Fast.fastFirstWith` under `-1`) on the curve searched taken back to the curve given, but
 the text of the points and the reading of the command line are not part of the statements.
 

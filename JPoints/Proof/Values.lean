@@ -34,9 +34,10 @@ postcondition of a contract of it (`Std.WP.Id.run_of_triple`).
 `Std.WP.Id.triple_eq_run`, `Std.WP.Id.triple_of_run` and `Std.WP.Id.run_of_triple` are
 candidates for `Std.WP`, next to `Std.WP.Id.of_run_eq_wp`. The contracts by value keep the
 components opaque in the verification conditions of their callers, which name their values by
-`Id.run`. `Std.WP.Id.run_of_triple` is proved for a program that is a variable: its instances need
-no kernel to unfold the program in order to compare `wp x Q` with `Q x.run`, which some external
-checkers do by computing the program, a loop with fixed bounds over arrays of a known size in full.
+`Id.run`. `Std.WP.Id.run_of_triple` is proved for a program that is a variable, so that a kernel
+that checks one of its instances does not have to unfold the program to compare `wp x Q` with
+`Q x.run`, which some external checkers do by computing the program in full, even a loop with fixed
+bounds over arrays of a known size.
 -/
 
 @[expose] public section

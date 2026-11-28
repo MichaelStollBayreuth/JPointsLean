@@ -45,7 +45,8 @@ After it, it restates Sturm's theorem as a proposition (`JPoints.SturmTheorem`, 
 `JPoints/Spec/Sturm.lean`), the first point only under `-1` (`JPoints.firstIf`) and the text of a
 point under an admitted format of `-f` (`JPoints.pointText`), both from
 `JPoints/Proof/Reference.lean`, and the text of a point under the default format
-(`JPoints.defaultPointText`, from `JPoints/Proof/Main.lean`).
+(`JPoints.defaultPointText`) and the bound on the fourth coordinate for the globals of the command
+line (`JPoints.Cli.Input.dboundOption`), both from `JPoints/Proof/Main.lean`.
 
 It has fourteen statements, which `comparator/challenges.json` lists; `comparator/README.md`
 describes them and gives the date on which Comparator last accepted them. The first six hold for
@@ -83,17 +84,20 @@ specification are those of `JPoints.orderedPoints` for the coefficients, the hei
 
 The last four are about the fast search of `j-points-lean`, for every tuning `tu` of its command
 line and every `cs`, `H`, `all` and `W`, without hypotheses: for more than seven coefficients, a
-degree below 5 or `H` above `JPoints.maxSearchHeight` the search is the brute force itself.
+degree below 5 or `H` above `JPoints.maxSearchHeight` the search is the brute-force reference
+itself.
 
 * the points of the fast search: `JPoints.Fast.fastPointsWith tu cs H all W` is
   `JPoints.bruteForce cs H all W`;
 * the first point: `JPoints.Fast.fastFirstWith tu cs H all W`, the search of `-1`, is the first
   point of `JPoints.bruteForce cs H all W`;
-* the points of the program: `JPoints.orderedPoints cs H all W` is the list of the fast search on
-  the curve searched (`JPoints.Fast.searchedCoeffs`), its points taken back to the curve given
-  (`JPoints.Fast.backPoint`), so that `j-points-lean` prints the points of the specification in
+* the points of `j-points-lean`: `JPoints.orderedPoints cs H all W` is the list of the fast search
+  on the curve searched (`JPoints.Fast.searchedCoeffs`), its points taken back to the curve given
+  (`JPoints.Fast.backPoint`), so that `j-points-lean` lists the points of the specification in
   their order;
-* the first point of the program: under `-1`, it prints the first of them.
+* the first point of `j-points-lean`: the first point of `JPoints.orderedPoints cs H all W` is that
+  of `JPoints.Fast.fastFirstWith tu` on the curve searched, taken back to the curve given, so that
+  `j-points-lean` finds the first of them under `-1`.
 
 `JPoints.bruteForce` and the program come from the model, and the fast search from `JPoints.Fast`;
 they are never restated, since a definition of the model or of the fast search elaborates without

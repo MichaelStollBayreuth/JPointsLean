@@ -708,11 +708,13 @@ challenge restates the specification verbatim, together with the definitions on 
 theorems on the program use: Sturm's theorem (Definition~\ref{def:SturmTheorem}), the first point
 only under~\texttt{-1} (Definition~\ref{def:firstIf}), the text of a point under an admitted format
 (Definition~\ref{def:pointText}) and under the default format
-(Definition~\ref{def:defaultPointText}). It imports the model and the fast search, whose
-definitions it does not restate: the brute-force reference, the program \lname{JPoints.Program.run},
-the command line that it reads and the formats of~\texttt{-f}, and the fast search with its tuning
-and its copies of the curve searched and of the map back (Definitions~\ref{def:Fast.fastPointsWith},
-\ref{def:Fast.mkCtx} and~\ref{def:Fast.Cli.lines}). The fourteen statements are:
+(Definition~\ref{def:defaultPointText}), and the bound on the fourth coordinate for the globals of
+the command line (Definition~\ref{def:Cli.Input.dboundOption}). It imports the model and the fast
+search, whose definitions it does not restate: the brute-force reference, the program
+\lname{JPoints.Program.run}, the command line that it reads and the formats of~\texttt{-f}, and the
+fast search with its tuning and its copies of the curve searched and of the map back
+(Definitions~\ref{def:Fast.fastPointsWith}, \ref{def:Fast.mkCtx} and~\ref{def:Fast.Cli.lines}). The
+fourteen statements are:
 \begin{itemize}
   \item the four on the brute-force reference: Theorems~\ref{thm:mem_bruteForce_iff},
     \ref{thm:nodup_bruteForce}, \ref{thm:bruteForce_eq_filter_flatMap_kummerPoints}
@@ -725,8 +727,8 @@ and its copies of the curve searched and of the map back (Definitions~\ref{def:F
     Theorems~\ref{thm:Program.eq_firstIf_orderedPoints_of_run_eq},
     \ref{thm:Program.mem_iff_isPoint_of_run_eq} and~\ref{thm:Program.nodup_of_run_eq};
   \item the fast search lists the points of the brute-force reference in their order, and under
-    \texttt{-1} the first of them: the statements for every tuning of
-    Theorems~\ref{thm:Fast.fastPointsWith_eq_bruteForce} and~\ref{thm:Fast.fastFirstWith_eq_head};
+    \texttt{-1} the first of them: Theorems~\ref{thm:Fast.fastPointsWith_eq_bruteForce}
+    and~\ref{thm:Fast.fastFirstWith_eq_head} for every tuning;
   \item the points of \texttt{j-points-lean} are those of the specification in their order, and
     under \texttt{-1} the first of them, for every tuning: the two statements of
     Theorem~\ref{thm:Fast.orderedPoints_eq_map_fastPointsWith}.
@@ -741,9 +743,9 @@ following ones are not certified on their own and matter only through the fourte
 without \texttt{-q} (Theorem~\ref{thm:Program.exists_run_eq_of_readInput_eq_ok_of_quiet_eq_false}),
 whose statement names definitions of the proofs, such as the text of the choice of the sieve, that
 the challenge does not restate, nor Theorem~\ref{thm:Fast.mem_fastPoints_iff}, which follows from
-the certified statements on the fast search and on the brute force. Comparator does not certify
-either that the executables \texttt{j-points-model} and \texttt{j-points-lean} run the programs of
-the model and of the fast search (\lname{JPoints.Program.main} writes the text of
+the certified statements on the fast search and on the brute-force reference. Comparator does not
+certify either that the executables \texttt{j-points-model} and \texttt{j-points-lean} run the
+programs of the model and of the fast search (\lname{JPoints.Program.main} writes the text of
 \lname{JPoints.Program.run} and returns its status, and \lname{JPoints.Fast.Cli.run} prints the
 lines of \lname{JPoints.Fast.Cli.lines}), nor that the model is the C code of \jpoints{}, which the
 correspondence record and the differential tests link (Chapter~\ref{chap:ccode}).

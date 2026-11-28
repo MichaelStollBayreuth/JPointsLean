@@ -26,7 +26,7 @@ refusing height bounds above `2 ^ 26`, and it drops the code that no input reach
 command line strictly. The change log of `j-points` (`CHANGE_LOG.md`) lists them all.
 
 The blueprint (the specification, the main theorems with their proofs in outline, the model and its
-contracts, the link to the C code) and the API documentation are at
+contracts, the link to the C code, the fast search and its proofs) and the API documentation are at
 <https://michaelstollbayreuth.github.io/JPointsLean/>.
 
 ## What is verified
@@ -86,21 +86,21 @@ The fast search of `j-points-lean` (`JPoints/Fast`), a sieve of its own on Lean 
 model, built for speed and not a model of the C code, is proved to list the points of the
 brute-force reference in their order, for every tuning of its sieve and without hypotheses
 (`JPoints.Fast.fastPointsWith_eq_bruteForce`), and under `-1` the first of them
-(`JPoints.Fast.fastFirstWith_eq_head?`), in `JPoints/Proof/FastSearch.lean`. So the program, which
-runs it on the curve searched and takes the points back to the curve given, lists the points of the
-specification in the order of `j-points`, and under `-1` the first of them
+(`JPoints.Fast.fastFirstWith_eq_head?`), in `JPoints/Proof/FastSearch.lean`. So `j-points-lean`,
+which runs it on the curve searched and takes the points back to the curve given, lists the points
+of the specification in the order of `j-points`, and under `-1` the first of them
 (`JPoints.Fast.orderedPoints_eq_map_fastPointsWith`,
-`JPoints.Fast.head?_orderedPoints_eq_map_fastFirstWith`, `JPoints/Proof/FastCli.lean`). Its real
-region rests on checks in exact arithmetic, so that these theorems do not assume Sturm's theorem;
-beyond at most seven coefficients, the degree at least 5 and `H ≤ 2 ^ 26` the fast search is the
-brute force.
+`JPoints.Fast.head?_orderedPoints_eq_map_fastFirstWith`, `JPoints/Proof/FastCli.lean`). The real
+region of the fast search rests on checks in exact arithmetic, so that these theorems do not assume
+Sturm's theorem; for more than seven coefficients, a degree below 5 or `H > 2 ^ 26` the fast search
+is the brute-force reference itself.
 
 Comparator certifies fourteen statements: the four theorems on the program under `-q`, the points of
 the specification and their distinctness, four on the brute-force reference, and four on the fast
-search `j-points-lean` (it lists the points of the brute-force reference, under `-1` the first of
-them, for every tuning, so that it prints the points of the specification in their order); on
-2026-11-28 `lake comparator --paranoid` accepted them, with Lean's kernel and the five external
-checkers (`comparator/README.md`). The theorem on the run without `-q` is proved but not certified.
+search `j-points-lean` (for every tuning it lists the points of the brute-force reference, under
+`-1` the first of them, and so the points of the specification in their order); on 2026-11-28
+`lake comparator --paranoid` accepted them, with Lean's kernel and the five external checkers
+(`comparator/README.md`). The theorem on the run without `-q` is proved but not certified.
 Every theorem of the project depends on the axioms `propext`, `Classical.choice` and `Quot.sound`
 only, and none has a `sorry`.
 
@@ -113,10 +113,10 @@ only, and none has a `sorry`.
   program (`JPoints.Program.run`), `read_input` and its globals (`JPoints.Cli.readInput`,
   `JPoints.Cli.Input`), the formats of `-f` (`JPoints.Printf.parseFormat`) with the rules of
   `printf` by which they print (`JPoints.Printf.render`, `JPoints.Printf.printLong`), and the
-  brute-force reference (`JPoints.bruteForce`); and of the fast search the search with its tuning
-  (`JPoints.Fast.fastPointsWith`, `JPoints.Fast.fastFirstWith`, `JPoints.Fast.Tuning`) and its
-  copies of the curve searched and of the map back (`JPoints.Fast.searchedCoeffs`,
-  `JPoints.Fast.backPoint`).
+  brute-force reference (`JPoints.bruteForce`); and the definitions of the fast search that the
+  statements name: the search with its tuning (`JPoints.Fast.fastPointsWith`,
+  `JPoints.Fast.fastFirstWith`, `JPoints.Fast.Tuning`) and its copies of the curve searched and of
+  the map back (`JPoints.Fast.searchedCoeffs`, `JPoints.Fast.backPoint`).
 - Lean's kernel and Comparator.
 - That `j-points-model` writes the text of `JPoints.Program.run` and returns its exit status, that
   `j-points-lean` prints the lines of `JPoints.Fast.Cli.lines`, and that Lean's compiler and runtime
@@ -161,7 +161,7 @@ only, and none has a `sorry`.
   and its options as `j-points` does and prints each point as the line that `j-points -q` prints for
   it. The theorems are about the lists of its points; `scripts/fasttest.py` compares the two
   programs line by line on the test curves of the C repository, with Lean's runtime set to stop at a
-  panic.
+  panic and at a copy of an array that the search updates in place.
 
 ## The programs
 
@@ -183,12 +183,12 @@ $ .lake/build/bin/j-points-model '21 116 171 128 55 12 1' 30 -q
 
 `j-points-lean 'a_0 a_1 ... a_d' H [-a] [-w W] [-1] [-q]` prints the points that
 `j-points 'a_0 a_1 ... a_d' H -q` prints, with its options `-a`, `-w` and `-1`, one per line, by the
-fast search (`JPoints.Fast.Cli.run`); `-q` changes nothing. The options `-t2 0|1` (the
+fast search, which `JPoints.Fast.Cli.run` runs; `-q` changes nothing. The options `-t2 0|1` (the
 condition at 2), `-tw n` (the largest number of the word primes), `-tb n` (the number of the bit
 primes), `-tr 0|1` (the real region) and `-tL n` (the largest number of the words of a chunk of a
 row) override the choices of its sieve (`JPoints.Fast.Tuning`) and never change what it prints. It
 refuses more than seven coefficients, a degree below 5, a polynomial that is not squarefree and a
-height bound outside `[1, 2^26]`. For instance, on the curve above:
+height bound outside `[1, 2 ^ 26]`. For instance, on the curve above:
 
 ```console
 $ lake build j-points-lean
@@ -231,9 +231,9 @@ $ .lake/build/bin/j-points-brute '1 0 0 0 0 1' 10
 - `correspondence/`: the record of which Lean declaration models which lines of the C code, and
   which lines are excluded from the model and why (`README.md` there).
 - `blueprint/`: the blueprint: the specification, the main theorems with their proofs in outline,
-  the model and its contracts, the parts of the sieve, the link to the C code and, generated from
-  the record, the table of the correspondence (`leanblueprint pdf`, `leanblueprint web`; then
-  `lake env lean blueprint/checkdecls.lean` checks its Lean names).
+  the model and its contracts, the parts of the sieve, the link to the C code, the fast search with
+  its proofs and, generated from the record, the table of the correspondence (`leanblueprint pdf`,
+  `leanblueprint web`; then `lake env lean blueprint/checkdecls.lean` checks its Lean names).
 - `formalization.yaml`: the metadata of the formalization in the schema of
   [formalization.yaml](https://github.com/mathlib-initiative/formalization.yaml) (v0.4).
 - `scripts/`: the checks, each script with its tests (`test_*.py`):
@@ -273,7 +273,7 @@ Then:
 ```sh
 lake exe cache get                        # Mathlib's build
 lake build --wfail JPointsModel           # the model, without Mathlib
-lake build --wfail JPoints                # the specification and the proofs
+lake build --wfail JPoints                # the specification, the proofs and the fast search
 lake build j-points-model j-points-brute j-points-lean  # the three programs
 python3 scripts/check_layout.py
 python3 scripts/style_lint.py JPoints BruteMain.lean FastMain.lean ModelMain.lean

@@ -69,6 +69,8 @@ a triple of residues admits it when the condition at 2 holds (`JPoints.twoadicAd
   `JPoints.twoadicPowers_spec`, `JPoints.twoadicK0_spec`, `JPoints.twoadicAdmits_spec`,
   `JPoints.twoadicCell_spec`, `JPoints.twoadicRow_spec`, `JPoints.twoadicClasses_spec`,
   `JPoints.twoadicTable_spec`: the contracts of the components of `twoadic_table`.
+* `JPoints.isTwoadicTable_twoadicTable`: the table modulo `64` of `twoadic_table` for arrays of
+  `64 × 64` entries of any content keeps the classes of the condition at 2.
 * `JPoints.TwoAdic.sound_of_isTwoadicTable`: tables that keep the classes of the condition at 2
   admit every point.
 * `JPoints.TwoAdic.sound_of_use2_eq_false`, `JPoints.TwoAdic.sound_initial`: the condition at 2
@@ -80,9 +82,10 @@ The contracts are on the modulus `64`, the only one that `twoadic_init` uses. Th
 `JPoints.twoadicRow` that repeats the word of a modulus below `64` is never entered. The contracts
 that a caller with computed arguments uses take the facts on them as preconditions, those of the
 components that their callers pass on (the tables, the powers) as hypotheses outside the triple; a
-private form with these hypotheses outside the triple is the one that `vcgen` proves. The value of
-the table, `JPoints.isTwoadicTable_twoadicTable`, holds for arrays of any content, so that its
-instance at the arrays of zeros of a caller needs no kernel to compute the table.
+private form with these hypotheses outside the triple is the one that `vcgen` proves. The theorem
+on the value of the table, `JPoints.isTwoadicTable_twoadicTable`, holds for arrays of `64 × 64`
+entries of any content, so that a kernel that checks its instance at the arrays of zeros of a
+caller does not have to compute the table.
 -/
 
 @[expose] public section
