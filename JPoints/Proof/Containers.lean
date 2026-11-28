@@ -8,24 +8,29 @@ module
 import Std.Internal.ForIn.Lemmas
 
 /-!
-# Lemmas on arrays, lists, ranges and numbers for the contracts
+# Lemmas on arrays, lists, ranges and numbers for the contracts and the fast search
 
-Lemmas that Lean core lacks, under their names in the namespaces of core, on arrays (the entries
-after `Array.set!`, `Array.push` and `Array.replicate`, an array determined by its entries read by
-`getElem!`, the entries after a loop of `Array.set!`, flags set twice, the first entries of the list
-of an array, the list of an array read by `List.getD`), natural numbers (a step of Horner's rule,
-the residue by one conditional subtraction, the residue that completes a sum to a multiple, the next
-position in a ring, the remainder and the quotient by a reciprocal, the multiples rounded up, the
-positions of the entries of tables of blocks, the values of a loop with a step, the binary logarithm
-of `2 ^ n k` beside core's `Nat.log2_two_mul`), lists (a list read by its indices, tests that agree
-on a list, two filters of a list in order, the numbers below a bound in a residue class, the array
-of a list of values), ranges (the list of a loop over `[a:m]` and its cursor, the lists of the loops
-over `[0:n:2]` and `[1:m:2]`), integers (residues, the residue of `n i + t`, the halving shift and
-the odd parts, the Euclidean remainder by its bounds, the quotient rounded up, the list of a range
-from `1`, the step of a loop that lowers a degree, the remainder of C, which truncates, against the
-Euclidean one, the test `!=` of natural numbers as integers), the invariants of the loops with an
-early return, strings (the concatenation of the texts of a list) and `Except`. The lemmas on 64-bit
-words are in `JPoints.Proof.Bits`.
+Lemmas that the contracts of the model and the proofs of the fast search need and Lean core lacks,
+under their names in the namespaces of core, on arrays (the entries after `Array.set!`,
+`Array.push` and `Array.replicate`, an array determined by its entries read by `getElem!`, the
+entries after a loop of `Array.set!`, flags set twice, the first entries of the list of an array,
+the list of an array read by `List.getD`, the entries read by `Array.uget` and written by
+`Array.uset`, the size as a `USize`), byte arrays (the bytes after `ByteArray.set!`, a loop of
+writes or a fold, the reads by `uget`, the writes by `uset`, the size as a `USize`), natural
+numbers (a step of Horner's rule, the residue by one conditional subtraction, the residue that
+completes a sum to a multiple, the next position in a ring, the remainder and the quotient by a
+reciprocal, the multiples and the quotients rounded up, the quotient of `a b + c` by `b`, the
+positions of the entries of tables of blocks, the values of a loop with a step, the binary
+logarithm of `2 ^ n k` beside core's `Nat.log2_two_mul`), lists (a list read by its indices, tests
+that agree on a list, two filters of a list in order, the numbers below a bound in a residue class,
+the array of a list of values, the numbers below `k m` by blocks of `k`, a filter of a range that
+keeps only a window, a fold that counts), ranges (the list of a loop over `[a:m]` and its cursor,
+the lists of the loops over `[0:n:2]` and `[1:m:2]`), integers (residues, the residue of `n i + t`,
+the halving shift and the odd parts, the Euclidean remainder by its bounds, the quotient rounded
+up, the list of a range from `1`, the step of a loop that lowers a degree, the remainder of C,
+which truncates, against the Euclidean one, the test `!=` of natural numbers as integers), the
+invariants of the loops with an early return, strings (the concatenation of the texts of a list)
+and `Except`. The lemmas on words are in `JPoints.Proof.Bits`.
 
 ## Implementation notes
 
@@ -152,7 +157,134 @@ theorem getD_toList_eq_getElem! (xs : Array Int) (i : Nat) : xs.toList.getD i 0 
   rw [← getElem!_toList, List.getElem!_eq_getElem?_getD, List.getD_eq_getElem?_getD]
   rfl
 
+theorem toNat_usize_of_lt {α : Type u} {xs : Array α} (h : xs.size < 2 ^ 32) :
+    xs.usize.toNat = xs.size :=
+  USize.toNat_ofNat_of_lt_32 h
+
+theorem toNat_eq_size_of_not_lt_usize {α : Type u} {xs : Array α} (hs : xs.size < 2 ^ 32)
+    {k : USize} (hk : k.toNat ≤ xs.size) (h : ¬k < xs.usize) : k.toNat = xs.size := by
+  lia [mt USize.lt_iff_toNat_lt.2 h, toNat_usize_of_lt hs]
+
+theorem uget_eq_getElem {α : Type u} (xs : Array α) (i : USize) (h : i.toNat < xs.size) :
+    xs.uget i h = xs[i.toNat] :=
+  rfl
+
+theorem uget_eq_getElem! {α : Type u} [Inhabited α] (xs : Array α) (i : USize)
+    (h : i.toNat < xs.size) : xs.uget i h = xs[i.toNat]! :=
+  (getElem!_pos xs i.toNat h).symm
+
+theorem getElem!_uset {α : Type u} [Inhabited α] (xs : Array α) (i : USize) (v : α)
+    (h : i.toNat < xs.size) (j : Nat) :
+    (xs.uset i v h)[j]! = if i.toNat = j then v else xs[j]! := by
+  grind
+
 end Array
+
+/-! ### Byte arrays -/
+
+namespace ByteArray
+
+theorem get!_eq_getElem! (a : ByteArray) (i : Nat) : a.get! i = a[i]! := by
+  by_cases h : i < a.size
+  · rw [getElem!_pos a i h]
+    exact getElem!_pos a.data i h
+  · rw [getElem!_neg a i h]
+    exact getElem!_neg a.data i h
+
+@[simp]
+theorem size_mk (data : Array UInt8) : (ByteArray.mk data).size = data.size := rfl
+
+theorem getElem!_mk (data : Array UInt8) (i : Nat) : (ByteArray.mk data)[i]! = data[i]! :=
+  (get!_eq_getElem! ⟨data⟩ i).symm
+
+/-- The byte at an index `j` in range after a write at any index `i`, in range or not: `v` at
+`i = j`, the byte of `t` otherwise; compare `ByteArray.getElem!_set!`, which asks for the index
+written in range instead. -/
+theorem getElem!_set!_of_lt (t : ByteArray) (i : Nat) (v : UInt8) {j : Nat} (hj : j < t.size) :
+    (t.set! i v)[j]! = if i = j then v else t[j]! := by
+  by_cases h : i = j
+  · simp only [h, ↓reduceIte, getElem!_set!_self t j v hj]
+  · simp only [h, ↓reduceIte, getElem!_set!_ne t i j v h]
+
+/-- After the writes of `v y` at `k y` for the `y` of `l` with `P y`, in order, the byte at an index
+`x` of `t` is the last value written at `x`, or the byte of `t` when none is. -/
+theorem getElem!_foldl_set! {α : Type u} (l : List α) (P : α → Prop) [DecidablePred P]
+    (k : α → Nat) (v : α → UInt8) {t : ByteArray} {x : Nat} (hx : x < t.size) :
+    (l.foldl (fun t y ↦ if P y then t.set! (k y) (v y) else t) t)[x]! =
+      ((l.filter fun y ↦ P y ∧ k y = x).map v).getLastD t[x]! := by
+  induction l generalizing t with
+  | nil => rfl
+  | cons y l ih =>
+    rw [List.foldl_cons, ih (by split <;> simp [hx])]
+    by_cases h : P y ∧ k y = x
+    · rw [List.filter_cons_of_pos (by simpa using h), List.map_cons, List.getLastD_cons]
+      simp only [h.1, ↓reduceIte, h.2, getElem!_set!_self _ _ _ hx]
+    · rw [List.filter_cons_of_neg (by simpa using h)]
+      by_cases hP : P y
+      · simp only [hP, ↓reduceIte, getElem!_set!_ne _ _ _ _ (fun e ↦ h ⟨hP, e⟩)]
+      · simp only [hP, ↓reduceIte]
+
+theorem size_natFold_set! (n : Nat) (P : Nat → Prop) [DecidablePred P] (v : UInt8) (t : ByteArray) :
+    (Nat.fold n (fun i _ t ↦ if P i then t.set! i v else t) t).size = t.size := by
+  induction n with
+  | zero => rw [Nat.fold_zero]
+  | succ n ih => rw [Nat.fold_succ]; split <;> simp [ih]
+
+/-- After the writes of `v` at the `i < n` with `P i`, by `Nat.fold`, the byte at an index `j` of
+`t` is `v` when `j < n` and `P j`, and the byte of `t` otherwise. -/
+theorem getElem!_natFold_set! (n : Nat) (P : Nat → Prop) [DecidablePred P] (v : UInt8)
+    {t : ByteArray} {j : Nat} (hj : j < t.size) :
+    (Nat.fold n (fun i _ t ↦ if P i then t.set! i v else t) t)[j]! =
+      if j < n ∧ P j then v else t[j]! := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Nat.fold_succ]
+    by_cases h : P n
+    · simp only [h, ↓reduceIte]
+      rw [getElem!_set!_of_lt _ _ _ (by rwa [size_natFold_set!]), ih]
+      grind
+    · simp only [h, ↓reduceIte, ih]
+      grind
+
+-- The loop of `ByteArray.foldlM` in `Id` from the index `j`, for at most `i` steps up to `stop`.
+private theorem run_foldlM_loop {β : Type u} (f : β → UInt8 → β) (as : ByteArray) (stop : Nat)
+    (h : stop ≤ as.size) (i j : Nat) (b : β) :
+    (foldlM.loop (m := Id) (fun x y ↦ pure (f x y)) as stop h i j b).run =
+      ((as.data.toList.drop j).take (min i (stop - j))).foldl f b := by
+  induction i generalizing j b with
+  | zero => rw [foldlM.loop.eq_1]; split <;> simp
+  | succ i ih =>
+    rw [foldlM.loop.eq_1]
+    split
+    · have hj : j < as.data.toList.length := by simp; lia
+      rw [List.drop_eq_getElem_cons hj,
+        show min (i + 1) (stop - j) = min i (stop - (j + 1)) + 1 by lia, List.take_succ_cons,
+        List.foldl_cons]
+      exact ih (j + 1) _
+    · simp [show stop - j = 0 by lia]
+
+theorem foldl_eq_foldl_data {β : Type u} (f : β → UInt8 → β) (init : β) (as : ByteArray) :
+    as.foldl f init = as.data.foldl f init := by
+  simp only [foldl, foldlM, Nat.le_refl, ↓reduceDIte, run_foldlM_loop, Nat.sub_zero,
+    List.drop_zero, Nat.min_self]
+  rw [List.take_of_length_le (by simp), Array.foldl_toList]
+
+theorem uget_eq_getElem! (a : ByteArray) (i : USize) (h : i.toNat < a.size) :
+    a.uget i h = a[i.toNat]! :=
+  (getElem!_pos a i.toNat h).symm
+
+theorem uset_eq_set! (a : ByteArray) (i : USize) (v : UInt8) (h : i.toNat < a.size) :
+    a.uset i v h = a.set! i.toNat v := by
+  cases a with | mk data =>
+  have h' : i.toNat < data.size := h
+  simp only [ByteArray.uset, ByteArray.set!, Array.uset_eq_set, Array.set!_eq_setIfInBounds,
+    Array.setIfInBounds_def, dite_eq_left h']
+
+theorem toNat_usize_of_lt {a : ByteArray} (h : a.size < 2 ^ 32) : a.usize.toNat = a.size :=
+  USize.toNat_ofNat_of_lt_32 h
+
+end ByteArray
 
 /-! ### Natural numbers -/
 
@@ -208,6 +340,15 @@ theorem le_mul_add_sub_one_div (R : Nat) {m : Nat} (hm : 0 < m) : R ≤ m * ((R 
 /-- The multiple `m ⌈R / m⌉ = m ((R + m - 1) / m)` of `m > 0` is below `R + m`. -/
 theorem mul_add_sub_one_div_lt (R : Nat) {m : Nat} (hm : 0 < m) : m * ((R + m - 1) / m) < R + m :=
   Nat.lt_of_le_of_lt (Nat.mul_div_le _ m) (by lia)
+
+/-- A number `c` with `c m < n` is below the quotient `⌈n / m⌉ = (n + m - 1) / m` rounded up. -/
+theorem lt_add_sub_one_div_of_mul_lt {c m n : Nat} (hm : 0 < m) (h : c * m < n) :
+    c < (n + m - 1) / m :=
+  Nat.lt_of_succ_le ((Nat.le_div_iff_mul_le hm).2 (by rw [Nat.succ_mul]; lia))
+
+/-- The quotient of `a b + c` by `b` for `c < b`, the counterpart of `Nat.mul_add_mod_of_lt`. -/
+theorem mul_add_div_of_lt {a b c : Nat} (h : c < b) : (a * b + c) / b = a := by
+  rw [Nat.mul_comm, Nat.mul_add_div (Nat.zero_lt_of_lt h), Nat.div_eq_of_lt h, Nat.add_zero]
 
 /-- The residue `k < m` with `x + k ≡ 0 (mod m)` is `(m - x mod m) mod m`. -/
 theorem sub_mod_mod_eq_of_add_mod_eq_zero {m x k : Nat} (hk : k < m) (h : (x + k) % m = 0) :
@@ -391,6 +532,45 @@ theorem filter_range_mod_eq {m r : Nat} (hr : r < m) (N : Nat) :
     · rw [Nat.succ_div_of_mod_ne_zero (by rw [e']; exact mt (Nat.add_sub_mod_eq_zero_iff hr).mp hN)]
       simp [hN]
 
+/-- The numbers below `k m` that pass a filter, before a `List.flatMap`, by blocks of `k`: the
+block `j` holds the numbers `k j + t`, `t < k`. -/
+theorem flatMap_filter_range_mul {α : Type u} (P : Nat → Bool) (g : Nat → List α) (k m : Nat) :
+    ((List.range (k * m)).filter P).flatMap g = (List.range m).flatMap fun j ↦
+      ((List.range k).filter fun t ↦ P (k * j + t)).flatMap fun t ↦ g (k * j + t) := by
+  induction m with
+  | zero => rfl
+  | succ m ih =>
+    rw [Nat.mul_succ, List.range_add, List.filter_append,
+      List.flatMap_append, ih, List.range_succ (n := m), List.flatMap_append, List.filter_map,
+      List.flatMap_map, List.flatMap_singleton]
+    rfl
+
+/-- A filter of `[0, N)` that keeps only positions of the window `[C - H, C + H]` is the filter
+of the window. -/
+theorem filter_range'_eq_of_window {N C H : Nat} (hC : H ≤ C) (hN : C + H < N) {Q : Nat → Bool}
+    (hQ : ∀ n, Q n = true → C ≤ n + H ∧ n ≤ C + H) :
+    (List.range' 0 N).filter Q = ((List.range (2 * H + 1)).map (C - H + ·)).filter Q := by
+  have e : List.range' 0 N = List.range' 0 (C - H) ++ (List.range' (0 + (C - H)) (2 * H + 1) ++
+      List.range' (0 + (C - H) + (2 * H + 1)) (N - (C + H + 1))) := by
+    rw [List.range'_append_1, List.range'_append_1]
+    congr 1
+    lia
+  have h1 : (List.range' 0 (C - H)).filter Q = [] :=
+    List.filter_eq_nil_iff.2 fun n hn h ↦ by lia [hQ n h, List.mem_range'_1.1 hn]
+  have h2 : (List.range' (0 + (C - H) + (2 * H + 1)) (N - (C + H + 1))).filter Q = [] :=
+    List.filter_eq_nil_iff.2 fun n hn h ↦ by lia [hQ n h, List.mem_range'_1.1 hn]
+  rw [e, List.filter_append, List.filter_append, h1, h2, List.nil_append, List.append_nil,
+    Nat.zero_add, List.range'_eq_map_range]
+
+/-- A fold that adds `1` for every element `x` with `¬p x` counts them. -/
+theorem foldl_ite_add_one_eq_add_countP {α : Type u} (p : α → Bool) (l : List α) (k : Nat) :
+    l.foldl (fun n x ↦ if p x then n else n + 1) k = k + l.countP (fun x ↦ !p x) := by
+  induction l generalizing k with
+  | nil => simp
+  | cons x l ih =>
+    rw [List.foldl_cons, ih, List.countP_cons]
+    cases p x <;> simp only [Bool.not_false, Bool.not_true, ↓reduceIte] <;> lia
+
 end List
 
 /-! ### Ranges -/
@@ -525,6 +705,17 @@ theorem toNat_emod_add_mod (a : Int) (x : Nat) {p : Nat} (hp : 0 < p) :
   congr 1
   push_cast
   rw [toNat_of_nonneg (emod_nonneg a (by lia)), emod_add_emod]
+
+/-- The residue of `b + H + (-H mod p)`, the residue of `b` that the class offsets of a row take
+from `b + H`. -/
+theorem toNat_add_sub_mod_mod (b : Int) {H p : Nat} (hp : 0 < p) (hb : -(H : Int) ≤ b) :
+    ((b + H).toNat + (p - H % p) % p) % p = (b % p).toNat := by
+  obtain ⟨m, hm⟩ := Nat.dvd_of_mod_eq_zero (show (H + (p - H % p) % p) % p = 0 by
+    rw [Nat.add_mod_mod]; exact (Nat.add_sub_mod_eq_zero_iff (Nat.mod_lt H hp)).2 rfl)
+  have key : ((((b + H).toNat + (p - H % p) % p) % p : Nat) : Int) = b % p := by
+    rw [natCast_emod, natCast_add, toNat_of_nonneg (by lia), Int.add_assoc, ← natCast_add, hm,
+      natCast_mul, add_mul_emod_self_left]
+  rw [← toNat_natCast (_ % p), key]
 
 /-- C's remainder `a.tmod p`, which truncates, plus `p` if it is negative, is the Euclidean
 remainder `a % p`, for `p > 0`. -/

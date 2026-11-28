@@ -21,6 +21,17 @@ public import JPoints.Proof.DoubleArith
 public import JPoints.Proof.DoubleError
 public import JPoints.Proof.DoublePoints
 public import JPoints.Proof.DoubleSieve
+public import JPoints.Proof.FastBits
+public import JPoints.Proof.FastBlocks
+public import JPoints.Proof.FastCli
+public import JPoints.Proof.FastConic
+public import JPoints.Proof.FastOffsets
+public import JPoints.Proof.FastRegion
+public import JPoints.Proof.FastRows
+public import JPoints.Proof.FastSearch
+public import JPoints.Proof.FastSound
+public import JPoints.Proof.FastTables
+public import JPoints.Proof.FastWords
 public import JPoints.Proof.Filters
 public import JPoints.Proof.Globals
 public import JPoints.Proof.Input
@@ -75,7 +86,8 @@ public import JPoints.Proof.Walk
 /-!
 # The proofs
 
-The proofs that the model meets the specification, by layer.
+The proofs that the model meets the specification, by layer, and that the fast search lists the
+points of the brute force.
 
 * The main theorems (`JPoints.Proof.Main`): what the program prints under `-q` and without it, the
   points read back from its text, and the points of the specification, each once, proved from the
@@ -125,14 +137,26 @@ The proofs that the model meets the specification, by layer.
   (`JPoints.Proof.RowRegionEnds`), the points of the curve in the real region
   (`JPoints.Proof.RealRegion`), and the rows and the units of work, which hold the points
   (`JPoints.Proof.UnitPoints`).
-* The lemmas the contracts need: the facts about the compile-time constants
-  (`JPoints.Proof.Constants`), on 64-bit words (`JPoints.Proof.Bits`), on arrays, lists, ranges and
-  numbers (`JPoints.Proof.Containers`), the invariants of the loops that fill arrays
-  (`JPoints.Proof.Loops`), the sort of the C library (`JPoints.Proof.Qsort`), the values and the
-  rounding of the doubles of the model (`JPoints.Proof.Double`, `JPoints.Proof.Rounding`), the
-  truncation of rational numbers to doubles (`JPoints.Proof.Truncation`), the arithmetic of the
-  doubles and the integers that the search computes in them (`JPoints.Proof.DoubleArith`), the
-  error bounds of computations in doubles (`JPoints.Proof.DoubleError`), the Taylor shifts of the
-  tube (`JPoints.Proof.TaylorShift`), and the simplification of the verification conditions
-  (`JPoints.Proof.VCSimp`).
+* The fast search (`JPoints.Fast`, the program `j-points-lean`, which does not model `j-points`):
+  the program prints the points of the specification in their order (`JPoints.Proof.FastCli`), as
+  for every input and every tuning the search lists the points of the brute force, in the same
+  order, and with its early exits finds the first of them (`JPoints.Proof.FastSearch`), since its
+  tests keep every point (`JPoints.Proof.FastSound`); these rest on the tables modulo an odd prime
+  and the long table of the word primes (`JPoints.Proof.FastTables`), the triples on the conic and
+  the conic pass over their parameters (`JPoints.Proof.FastConic`), the offsets of the word primes
+  in the rows (`JPoints.Proof.FastOffsets`), the sieve of a row (`JPoints.Proof.FastRows`) and of
+  its blocks, runs and chunks (`JPoints.Proof.FastBlocks`), the tests of the bit primes in words
+  (`JPoints.Proof.FastBits`), the intervals of the real region, on which `f < 0`, and the cuts of
+  the rows by them (`JPoints.Proof.FastRegion`), and the words and byte arrays of the search
+  (`JPoints.Proof.FastWords`).
+* The lemmas that the contracts and the proofs of the fast search need: the facts about the
+  compile-time constants (`JPoints.Proof.Constants`), on words (`JPoints.Proof.Bits`), on arrays,
+  byte arrays, lists, ranges and numbers (`JPoints.Proof.Containers`), the invariants of the loops
+  that fill arrays (`JPoints.Proof.Loops`), the sort of the C library (`JPoints.Proof.Qsort`), the
+  values and the rounding of the doubles of the model (`JPoints.Proof.Double`,
+  `JPoints.Proof.Rounding`), the truncation of rational numbers to doubles
+  (`JPoints.Proof.Truncation`), the arithmetic of the doubles and the integers that the search
+  computes in them (`JPoints.Proof.DoubleArith`), the error bounds of computations in doubles
+  (`JPoints.Proof.DoubleError`), the Taylor shifts of the tube (`JPoints.Proof.TaylorShift`), and
+  the simplification of the verification conditions (`JPoints.Proof.VCSimp`).
 -/

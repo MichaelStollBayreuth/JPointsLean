@@ -8,13 +8,16 @@ module
 import JPoints.Proof.Containers
 
 /-!
-# Lemmas on 64-bit words for the contracts
+# Lemmas on words for the contracts and the fast search
 
-Lemmas on the unsigned 64-bit words that the contracts of the model need and Lean core lacks, under
-their names in the namespaces of Lean core: their bits, masks and shifts, the words with one bit
-set, the lowest bit of a word shifted, the bits of the words of an array with a bit set, and the
-reciprocal of a number below `2 ^ 32` in words. The lemmas on arrays, lists, ranges, natural numbers
-and integers are in `JPoints.Proof.Containers`.
+Lemmas on words that the contracts of the model and the proofs of the fast search need and Lean
+core lacks, under their names in the namespaces of Lean core: the bits, masks and shifts of
+unsigned 64-bit words, the words with one bit set, the lowest bit of a word shifted, the bits of
+the words of an array with a bit set, the reciprocal of a number below `2 ^ 32` in words, the bits
+of a word as those of its value and of its bytes, a word without set bits, the sums, products and
+residues of words of type `UInt64` and `USize` that do not wrap around, and the sums, arithmetic
+shifts, minima and maxima of words of type `Int64`. The lemmas on arrays, lists, ranges, natural
+numbers and integers are in `JPoints.Proof.Containers`.
 
 ## Main statements
 
@@ -36,6 +39,8 @@ and integers are in `JPoints.Proof.Containers`.
 * `UInt64.toNat_one_shiftLeft_toUInt64`, `UInt64.ofInt_natCast`,
   `UInt64.toNat_one_shiftLeft_add_ofNat_sub_one_div`: the value `2 ^ n` of the word `1 <<< n`, the
   word of a natural number given as an integer, and the reciprocal `⌈2 ^ 32 / p⌉` of `p < 2 ^ 32`.
+* `USize.toNat_add_of_lt`, `UInt64.toNat_mod_mul_add_mod`: a sum of words that does not wrap
+  around, and the index of a table of `m²` entries.
 
 ## Implementation notes
 
@@ -188,6 +193,22 @@ theorem toNat_one_shiftLeft_add_ofNat_sub_one_div {p : Nat} (hp : p < 2 ^ 32) :
     UInt64.toNat_one]
   lia
 
+/-- The bits of a word are those of its value: `BitVec.testBit_toNat` at `x.toBitVec`, reversed and
+stated with `UInt64.toNat`, which `rw` does not unfold. -/
+theorem getLsbD_toBitVec (x : UInt64) (i : Nat) : x.toBitVec.getLsbD i = x.toNat.testBit i :=
+  rfl
+
+theorem getLsbD_toUInt8_shiftRight (v : UInt64) {r m : Nat} (hr : r < 8) (hm : m < 8) :
+    (v >>> (8 * r).toUInt64).toUInt8.toBitVec.getLsbD m = v.toBitVec.getLsbD (8 * r + m) := by
+  rw [UInt64.toBitVec_toUInt8, BitVec.getLsbD_setWidth, Nat.toUInt64_eq,
+    UInt64.getLsbD_shiftRight_ofNat _ (by lia)]
+  simp [hm]
+
+theorem eq_zero_of_filter_getLsbD_eq_nil {x : UInt64}
+    (h : (List.range 64).filter (x.toBitVec.getLsbD ·) = []) : x = 0 :=
+  UInt64.toBitVec_inj.mp <| BitVec.eq_of_getLsbD_eq fun i hi ↦ by
+    simpa using List.filter_eq_nil_iff.1 h i (List.mem_range.2 hi)
+
 end UInt64
 
 theorem Nat.or_or_and_one_eq_zero_iff (a b c : Nat) :
@@ -237,5 +258,124 @@ theorem getLsbD_getElem!_set!_and_not {A : Array UInt64} {t : Nat} (ht : t < A.s
   · simp [BitVec.getLsbD_of_ge _ _ hj]
 
 end Array
+
+/-! ### The arithmetic of words -/
+
+namespace UInt64
+
+theorem toNat_add_of_lt {x y : UInt64} (h : x.toNat + y.toNat < 2 ^ 64) :
+    (x + y).toNat = x.toNat + y.toNat :=
+  (UInt64.toNat_add x y).trans (Nat.mod_eq_of_lt h)
+
+theorem toNat_mul_of_lt {x y : UInt64} (h : x.toNat * y.toNat < 2 ^ 64) :
+    (x * y).toNat = x.toNat * y.toNat :=
+  (UInt64.toNat_mul x y).trans (Nat.mod_eq_of_lt h)
+
+theorem beq_eq_toNat_beq (x y : UInt64) : (x == y) = (x.toNat == y.toNat) := rfl
+
+/-- The index `(x mod m) m + (y mod m)` of a table of `m²` entries does not wrap around for
+`m ≤ 2 ^ 32`. -/
+theorem toNat_mod_mul_add_mod (x y : UInt64) {m : UInt64} (hm : 0 < m.toNat)
+    (hm' : m.toNat ≤ 2 ^ 32) :
+    (x % m * m + y % m).toNat = x.toNat % m.toNat * m.toNat + y.toNat % m.toNat := by
+  have hs := Nat.mul_le_mul (Nat.le_sub_one_of_lt (Nat.mod_lt x.toNat hm)) hm'
+  have hy := Nat.mod_lt y.toNat hm
+  have hx : (x % m).toNat * m.toNat < 2 ^ 64 := by rw [UInt64.toNat_mod]; lia
+  have hxy : (x % m * m).toNat + (y % m).toNat < 2 ^ 64 := by
+    rw [UInt64.toNat_mul_of_lt hx, UInt64.toNat_mod, UInt64.toNat_mod]; lia
+  rw [UInt64.toNat_add_of_lt hxy, UInt64.toNat_mul_of_lt hx, UInt64.toNat_mod, UInt64.toNat_mod]
+
+theorem toNat_toUSize_of_lt {x : UInt64} (h : x.toNat < 2 ^ 32) : x.toUSize.toNat = x.toNat := by
+  rw [UInt64.toNat_toUSize, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h USize.le_size)]
+
+end UInt64
+
+namespace USize
+
+theorem toNat_add_of_lt {x y : USize} (h : x.toNat + y.toNat < 2 ^ 32) :
+    (x + y).toNat = x.toNat + y.toNat := by
+  rw [USize.toNat_add, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h USize.le_size)]
+
+theorem toNat_mul_of_lt {x y : USize} (h : x.toNat * y.toNat < 2 ^ 32) :
+    (x * y).toNat = x.toNat * y.toNat := by
+  rw [USize.toNat_mul, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h USize.le_size)]
+
+theorem toUInt64_eq_toNat_toUInt64 (n : USize) : n.toUInt64 = n.toNat.toUInt64 :=
+  (UInt64.ofNat_uSizeToNat n).symm
+
+theorem toNat_add_ofNat_of_lt {w : USize} {n : Nat} (h : w.toNat + n < 2 ^ 32) :
+    (w + OfNat.ofNat n).toNat = w.toNat + n := by
+  rw [USize.toNat_add, USize.toNat_ofNat, Nat.add_mod_mod,
+    Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h USize.le_size)]
+
+theorem toNat_ofNat_mul_of_lt {j : USize} {n : Nat} (h : n * j.toNat < 2 ^ 32) :
+    (OfNat.ofNat n * j).toNat = n * j.toNat := by
+  rw [USize.toNat_mul, USize.toNat_ofNat, Nat.mod_mul_mod,
+    Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h USize.le_size)]
+
+theorem one_lt_toNat_of_not_le {nb : USize} (h : ¬nb ≤ 1) : 1 < nb.toNat :=
+  Nat.lt_of_not_le fun h' ↦ h (USize.le_iff_toNat_le.2 (by rwa [USize.toNat_one]))
+
+theorem toNat_sub_one_of_not_le {nb : USize} (h : ¬nb ≤ 1) : (nb - 1).toNat = nb.toNat - 1 := by
+  rw [USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.2 (by
+    rw [USize.toNat_one]; lia [one_lt_toNat_of_not_le h])), USize.toNat_one]
+
+/-- The index `(x mod m) m + (y mod m)` of a table of `m²` entries does not wrap around for
+`m ≤ 2 ^ 16`. -/
+theorem toNat_mod_mul_add_mod (x y : USize) {m : USize} (hm : 0 < m.toNat)
+    (hm' : m.toNat ≤ 2 ^ 16) :
+    (x % m * m + y % m).toNat = x.toNat % m.toNat * m.toNat + y.toNat % m.toNat := by
+  have hs := Nat.mul_le_mul (Nat.le_sub_one_of_lt (Nat.mod_lt x.toNat hm)) hm'
+  have hy := Nat.mod_lt y.toNat hm
+  have hx : (x % m).toNat * m.toNat < 2 ^ 32 := by rw [USize.toNat_mod]; lia
+  have e : (x % m * m).toNat = x.toNat % m.toNat * m.toNat := by
+    rw [USize.toNat_mul_of_lt hx, USize.toNat_mod]
+  rw [USize.toNat_add_of_lt (by rw [e, USize.toNat_mod]; lia), e, USize.toNat_mod]
+
+theorem toNat_add_mul_add_of_lt {b c s f : USize}
+    (h : b.toNat + c.toNat * s.toNat + f.toNat < 2 ^ 32) :
+    (b + c * s + f).toNat = b.toNat + c.toNat * s.toNat + f.toNat := by
+  have h1 : (c * s).toNat = c.toNat * s.toNat := USize.toNat_mul_of_lt (by lia)
+  have h2 : (b + c * s).toNat = b.toNat + c.toNat * s.toNat := by
+    rw [USize.toNat_add_of_lt (by rw [h1]; lia), h1]
+  rw [USize.toNat_add_of_lt (by rw [h2]; lia), h2]
+
+theorem toNat_mul_add_of_lt {x y z : USize}
+    (h : x.toNat * y.toNat + z.toNat < 2 ^ 32) :
+    (x * y + z).toNat = x.toNat * y.toNat + z.toNat := by
+  rw [USize.toNat_add_of_lt (by rw [USize.toNat_mul_of_lt (by lia)]; lia),
+    USize.toNat_mul_of_lt (by lia)]
+
+theorem toNat_toUInt32_mul_of_lt {x y : USize} (h : x.toNat * y.toNat < 2 ^ 32) :
+    (x * y).toUInt32.toNat = x.toNat * y.toNat := by
+  rw [USize.toNat_toUInt32, USize.toNat_mul_of_lt h, Nat.mod_eq_of_lt h]
+
+end USize
+
+namespace Int64
+
+theorem toInt_add_of_lt {x y : Int64} (h1 : -2 ^ 63 ≤ x.toInt + y.toInt)
+    (h2 : x.toInt + y.toInt < 2 ^ 63) : (x + y).toInt = x.toInt + y.toInt := by
+  rw [Int64.toInt_add, Int.bmod_eq_of_le (by lia) (by lia)]
+
+theorem toNat_toUInt32_toUInt64 {x : Int64} (h0 : 0 ≤ x.toInt) (h1 : x.toInt < 2 ^ 32) :
+    x.toUInt64.toUInt32.toNat = x.toInt.toNat := by
+  rw [UInt64.toNat_toUInt32, Int64.toNat_toUInt64_of_le (Int64.le_iff_toInt_le.2 (by simpa)),
+    Int64.toNatClampNeg, Nat.mod_eq_of_lt (by lia)]
+
+theorem toInt_shiftRight_ofNat (x : Int64) {k : Nat} (hk : k < 64) :
+    (x >>> Int64.ofNat k).toInt = x.toInt / 2 ^ k := by
+  have h : ((Int64.ofNat k).toBitVec.smod 64).toNat = k := by decide +revert
+  rw [← Int64.toInt_toBitVec, Int64.toBitVec_shiftRight, BitVec.toInt_sshiftRight', h,
+    Int64.toInt_toBitVec, Int.shiftRight_eq_div_pow, Int.natCast_pow]
+  rfl
+
+theorem toInt_min (x y : Int64) : (min x y).toInt = min x.toInt y.toInt := by
+  simp only [Int64.min_def, Int.min_def, apply_ite Int64.toInt, Int64.le_iff_toInt_le]
+
+theorem toInt_max (x y : Int64) : (max x y).toInt = max x.toInt y.toInt := by
+  simp only [Int64.max_def, Int.max_def, apply_ite Int64.toInt, Int64.le_iff_toInt_le]
+
+end Int64
 
 end

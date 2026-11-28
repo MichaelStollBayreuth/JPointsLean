@@ -11,6 +11,8 @@ public import JPoints.Mathlib.Algebra.BigOperators.Ring.Finset
 public import JPoints.Mathlib.Algebra.GCDMonoid.Nat
 public import JPoints.Mathlib.Algebra.Group.Defs
 public import JPoints.Mathlib.Algebra.Group.Nat.Even
+public import JPoints.Mathlib.Algebra.Order.BigOperators.Group.List
+public import JPoints.Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import JPoints.Mathlib.Algebra.Order.Floor.Semifield
 public import JPoints.Mathlib.Algebra.Order.Ring.Pow
 public import JPoints.Mathlib.Algebra.Order.Ring.Rat
@@ -26,6 +28,7 @@ public import JPoints.Mathlib.Basic.Sign.Basic
 public import JPoints.Mathlib.Data.Int.GCD
 public import JPoints.Mathlib.Data.Int.Sqrt
 public import JPoints.Mathlib.Data.List.Basic
+public import JPoints.Mathlib.Data.List.GetD
 public import JPoints.Mathlib.Data.List.Nodup
 public import JPoints.Mathlib.Data.List.Sort
 public import JPoints.Mathlib.Data.Nat.Digits.Defs
@@ -78,6 +81,17 @@ public import JPoints.Proof.DoubleArith
 public import JPoints.Proof.DoubleError
 public import JPoints.Proof.DoublePoints
 public import JPoints.Proof.DoubleSieve
+public import JPoints.Proof.FastBits
+public import JPoints.Proof.FastBlocks
+public import JPoints.Proof.FastCli
+public import JPoints.Proof.FastConic
+public import JPoints.Proof.FastOffsets
+public import JPoints.Proof.FastRegion
+public import JPoints.Proof.FastRows
+public import JPoints.Proof.FastSearch
+public import JPoints.Proof.FastSound
+public import JPoints.Proof.FastTables
+public import JPoints.Proof.FastWords
 public import JPoints.Proof.Filters
 public import JPoints.Proof.Globals
 public import JPoints.Proof.Input

@@ -15,8 +15,9 @@ import Mathlib.Data.Int.Basic
 Candidates for `Mathlib.Data.Int.GCD`: the factors `2` of an integer do not change its gcd with an
 odd integer (`Int.gcd_two_pow_mul_of_emod_two_eq_one`), so that the gcd of two integers, or of
 three, one of them odd, is that of their odd parts (`Int.gcd_eq_gcd_of_two_pow_mul_eq`,
-`Int.gcd_gcd_eq_of_two_pow_mul_eq`), and a divisor of an odd integer is odd
-(`Int.emod_two_eq_one_of_dvd`, the form for `ℤ` of `Odd.of_dvd_nat`).
+`Int.gcd_gcd_eq_of_two_pow_mul_eq`), a divisor of an odd integer is odd
+(`Int.emod_two_eq_one_of_dvd`, the form for `ℤ` of `Odd.of_dvd_nat`), and a coprime triple with its
+first two entries even has its third odd (`Int.emod_two_eq_one_of_gcd_gcd_eq_one`).
 
 ## Implementation notes
 
@@ -30,6 +31,8 @@ The statements need only the gcd of core; the proofs reduce modulo `2` by `Int.g
 * `Int.gcd_eq_gcd_of_two_pow_mul_eq`, `Int.gcd_gcd_eq_of_two_pow_mul_eq`: the gcd of two and of
   three integers, one of them odd, from their odd parts.
 * `Int.emod_two_eq_one_of_dvd`: a divisor of an odd integer is odd.
+* `Int.emod_two_eq_one_of_gcd_gcd_eq_one`: a coprime triple with two even entries has the third
+  odd.
 -/
 
 @[expose] public section
@@ -58,6 +61,17 @@ theorem Int.emod_two_eq_one_of_dvd {d m : ℤ} (hd : d ∣ m) (hm : m % 2 = 1) :
   rcases Int.emod_two_eq_zero_or_one d with h | h
   · lia [Int.emod_eq_zero_of_dvd (Int.dvd_trans (Int.dvd_of_emod_eq_zero h) hd)]
   · exact h
+
+/-- A coprime triple with `a` and `b` even has `c` odd. -/
+theorem Int.emod_two_eq_one_of_gcd_gcd_eq_one {a b c : ℤ} (h : Int.gcd a (Int.gcd b c) = 1)
+    (ha : a % 2 = 0) (hb : b % 2 = 0) : c % 2 = 1 := by
+  rcases Int.emod_two_eq c with hc | hc
+  · have h2 : 2 ∣ Int.gcd a (Int.gcd b c) := Int.dvd_gcd (Int.dvd_of_emod_eq_zero ha)
+      (Int.natCast_dvd_natCast.2 (Int.dvd_gcd (Int.dvd_of_emod_eq_zero hb)
+        (Int.dvd_of_emod_eq_zero hc)))
+    rw [h] at h2
+    exact absurd h2 (by decide)
+  · exact hc
 
 /-- The factors `2` of two integers do not change the gcd of their gcd with an odd `m`. -/
 theorem Int.gcd_gcd_two_pow_mul_of_emod_two_eq_one {m : ℤ} (hm : m % 2 = 1) (r s : ℕ)

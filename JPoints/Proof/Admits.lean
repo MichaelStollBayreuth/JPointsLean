@@ -94,6 +94,9 @@ theorem refSquareRoot_le (p x : ℕ) : refSquareRoot p x ≤ p := by
 the square roots: the root of its residue (`JPoints.refSquareRoot`) is not `p`. -/
 def refIsSquare (p : ℕ) (x : ℤ) : Bool := refSquareRoot p (x % p).toNat != p
 
+theorem refIsSquare_emod (p : ℕ) (a : ℤ) : refIsSquare p (a % p) = refIsSquare p a := by
+  rw [refIsSquare, refIsSquare, Int.emod_emod]
+
 /-! ### The tables of the curve -/
 
 /-- Whether the curve with the coefficients `cs` has points at infinity modulo `p`, as
