@@ -38,8 +38,8 @@ class `(a, b, 64 j + kk)` modulo `p` is admitted (`JPoints.Fast.getLsbD_getElem!
 the word primes of `JPoints.Fast.wordPrimes` hold the positions of their blocks
 (`JPoints.Fast.getElem_wordPrimes`). The bit `c` of the pattern of a class is the byte of the table
 `t1` or `t0` that `JPoints.Fast.PrimeData.classAdmits` reads, at the index that
-`JPoints.Fast.patternLoop` steps by the inverse instead of taking a remainder; the bytes of a class
-block repeat with the period `p`, as its bits do, so that the copies of its first bytes by
+`JPoints.Fast.patternLoop` steps by the inverse, taking no remainder; the bytes of a class block
+repeat with the period `p`, as its bits do, so that the copies of its first bytes by
 `JPoints.Fast.copyRepeated` write it.
 
 ## Main statements
@@ -54,13 +54,13 @@ block repeat with the period `p`, as its bits do, so that the copies of its firs
 
 The lemmas on byte arrays and folds that Lean core lacks are in `JPoints.Proof.Containers`
 (`ByteArray.getElem!_foldl_set!`, `ByteArray.getElem!_natFold_set!`,
-`ByteArray.foldl_eq_foldl_data`, `ByteArray.getElem!_copySlice`,
-`ByteArray.size_copySlice_of_le_size`, `List.foldl_ite_add_one_eq_add_countP`); Horner's rule modulo
-`p`, which Mathlib lacks, is stated here (`Nat.foldr_range_mod_eq_sum_mod`). A byte of a `ByteArray`
-is read by `getElem!` in the lemmas (`ByteArray.get!_eq_getElem!`), whose lemmas core has. The
-tables hold values below `p < 256`, so that their bytes are exact. The residues of the fast tables
-are natural numbers where those of the references are integers; the references reduce them by `%`,
-so that they are nonnegative and the casts agree.
+`ByteArray.foldl_eq_foldl_data`, `ByteArray.size_emptyWithCapacity`,
+`List.foldl_ite_add_one_eq_add_countP`); Horner's rule modulo `p`, which Mathlib lacks, is stated
+here (`Nat.foldr_range_mod_eq_sum_mod`). A byte of a `ByteArray` is read by `getElem!` in the lemmas
+(`ByteArray.get!_eq_getElem!`), whose lemmas core has. The tables hold values below `p < 256`, so
+that their bytes are exact. The residues of the fast tables are natural numbers where those of the
+references are integers; the references reduce them by `%`, so that they are nonnegative and the
+casts agree.
 -/
 
 @[expose] public section
@@ -87,6 +87,13 @@ namespace JPoints.Fast
 private theorem getElem!_zeroBytes {n : ℕ} (h : n ≤ 2 ^ 64) (j : ℕ) : (zeroBytes n)[j]! = 0 := by
   rw [zeroBytes_eq h, ByteArray.getElem!_mk]
   exact Array.getElem!_replicate_default n j
+
+/-- The byte `j < n` of a table of `n` zeros with the bytes `i` with `P i` set to `1`. -/
+private theorem getElem!_natFold_set!_zeroBytes_bne_zero {n : ℕ} (hn : n ≤ 2 ^ 64) {P : ℕ → Bool}
+    {j : ℕ} (hj : j < n) :
+    ((Nat.fold n (fun i _ t ↦ if P i then t.set! i 1 else t) (zeroBytes n))[j]! != 0) = P j := by
+  rw [ByteArray.getElem!_natFold_set! _ _ _ (by rwa [size_zeroBytes hn]), getElem!_zeroBytes hn]
+  by_cases h : P j <;> simp [h, hj]
 
 private theorem getElem!_eq_zero_of_countOnes_eq_zero {t : ByteArray} (h : countOnes t = 0)
     (j : ℕ) :
@@ -125,6 +132,11 @@ private theorem toNat_getElem!_invTable {p a : ℕ} (hp : p < 256) (ha : a < p) 
 private theorem getElem!_coeffsMod (cs : List ℤ) (p : ℕ) {k : ℕ} (hk : k < 7) :
     (coeffsMod cs p)[k]! = (cs.getD k 0 % p).toNat := by
   rw [coeffsMod, List.getElem!_toArray_map_range hk]
+
+private theorem isSq_sqrtTable_coeffsMod_six (cs : List ℤ) {p : ℕ} (hp0 : 0 < p) (hp : p < 256) :
+    isSq (sqrtTable p) p (coeffsMod cs p)[6]! = refHasInfinity cs p := by
+  rw [isSq_sqrtTable hp0 hp, getElem!_coeffsMod cs p (by lia),
+    Int.toNat_of_nonneg (Int.emod_nonneg _ (by lia)), refIsSquare_emod, refHasInfinity]
 
 /-! ### The values of the curve -/
 
@@ -196,10 +208,8 @@ private theorem t1_primeData (cs : List ℤ) (deg p : ℕ) :
   rfl
 
 private theorem t0_primeData (cs : List ℤ) (deg p : ℕ) :
-    (primeData cs deg p).t0 = Nat.fold p (fun c _ t ↦
-      if isSq (sqrtTable p) p (coeffsMod cs p)[6]! &&
-          isSq (sqrtTable p) p (evalMod (coeffsMod cs p) p c) then t.set! c 1 else t)
-      (zeroBytes p) :=
+    (primeData cs deg p).t0 = if isSq (sqrtTable p) p (coeffsMod cs p)[6]! then
+      squareValues (coeffsMod cs p) (sqrtTable p) p else zeroBytes p :=
   rfl
 
 private theorem getElem!_t1_primeData_bne_zero (cs : List ℤ) {deg p : ℕ} (hdeg : deg ≤ 6)
@@ -207,24 +217,24 @@ private theorem getElem!_t1_primeData_bne_zero (cs : List ℤ) {deg p : ℕ} (hd
     ((primeData cs deg p).t1[b * p + c]! != 0) = refIsPointOnJ cs deg p b c := by
   have hp0 : 0 < p := Nat.zero_lt_of_lt hb
   have hpp : p * p ≤ 2 ^ 64 := (Nat.mul_le_mul hp.le hp.le).trans (by norm_num)
-  have hbc : c + b * p < p * p := by lia [Nat.mul_add_lt_mul_of_lt hb le_rfl hc]
-  rw [t1_primeData, add_comm (b * p) c,
-    ByteArray.getElem!_natFold_set! _ _ _ (by rwa [size_zeroBytes hpp]),
-    getElem!_zeroBytes hpp, Nat.add_mul_div_right _ _ hp0, Nat.add_mul_mod_self_right,
-    Nat.div_eq_of_lt hc, Nat.mod_eq_of_lt hc, zero_add,
-    isPointOnJ_eq_refIsPointOnJ cs hdeg hp0 hp b hc.le]
-  by_cases h : refIsPointOnJ cs deg p b c <;> simp [h, hbc]
+  rw [t1_primeData, add_comm (b * p) c, getElem!_natFold_set!_zeroBytes_bne_zero hpp
+      (by lia [Nat.mul_add_lt_mul_of_lt hb le_rfl hc]),
+    Nat.add_mul_div_right _ _ hp0, Nat.add_mul_mod_self_right, Nat.div_eq_of_lt hc,
+    Nat.mod_eq_of_lt hc, zero_add, isPointOnJ_eq_refIsPointOnJ cs hdeg hp0 hp b hc.le]
+
+private theorem getElem!_squareValues_bne_zero (cs : List ℤ) {p : ℕ} (hp : p < 256) {u : ℕ}
+    (hu : u < p) :
+    ((squareValues (coeffsMod cs p) (sqrtTable p) p)[u]! != 0) = refIsFSquare cs p u := by
+  have hp0 : 0 < p := Nat.zero_lt_of_lt hu
+  rw [squareValues, getElem!_natFold_set!_zeroBytes_bne_zero (by lia) hu, isSq_sqrtTable hp0 hp,
+    natCast_evalMod_coeffsMod cs hp0, refIsSquare_emod, ← refIsFSquare]
 
 private theorem getElem!_t0_primeData_bne_zero (cs : List ℤ) (deg : ℕ) {p : ℕ} (hp : p < 256)
     {x : ℕ} (hx : x < p) :
     ((primeData cs deg p).t0[x]! != 0) = (refHasInfinity cs p && refIsFSquare cs p x) := by
-  have hp0 : 0 < p := Nat.zero_lt_of_lt hx
-  rw [t0_primeData, ByteArray.getElem!_natFold_set! _ _ _ (by rwa [size_zeroBytes (by lia)]),
-    getElem!_zeroBytes (by lia), isSq_sqrtTable hp0 hp, isSq_sqrtTable hp0 hp,
-    natCast_evalMod_coeffsMod cs hp0, refIsSquare_emod, getElem!_coeffsMod cs p (by lia),
-    Int.toNat_of_nonneg (Int.emod_nonneg _ (by lia)), refIsSquare_emod, ← refHasInfinity,
-    ← refIsFSquare]
-  by_cases h : (refHasInfinity cs p && refIsFSquare cs p x) <;> simp [h, hx]
+  rw [t0_primeData, isSq_sqrtTable_coeffsMod_six cs (Nat.zero_lt_of_lt hx) hp]
+  cases refHasInfinity cs p <;>
+    simp [getElem!_zeroBytes (n := p) (by lia), getElem!_squareValues_bne_zero cs hp hx]
 
 theorem pos_of_mem_oddPrimes {p : ℕ} (hp : p ∈ oddPrimes) : 0 < p :=
   (by decide : ∀ p ∈ oddPrimes, 0 < p) p hp
@@ -276,27 +286,17 @@ theorem refAdmits12_eq_false_of_dead0 (cs : List ℤ) {deg : ℕ} (hdeg : deg �
 
 /-! ### The tables of the conic -/
 
-private theorem getElem!_squareValues_bne_zero (cs : List ℤ) {p : ℕ} (hp : p < 256) {u : ℕ}
-    (hu : u < p) :
-    ((squareValues (coeffsMod cs p) (sqrtTable p) p)[u]! != 0) = refIsFSquare cs p u := by
-  have hp0 : 0 < p := Nat.zero_lt_of_lt hu
-  rw [squareValues, ByteArray.getElem!_natFold_set! _ _ _ (by rwa [size_zeroBytes (by lia)]),
-    getElem!_zeroBytes (by lia), isSq_sqrtTable hp0 hp, natCast_evalMod_coeffsMod cs hp0,
-    refIsSquare_emod, ← refIsFSquare]
-  by_cases h : refIsFSquare cs p u <;> simp [h, hu]
-
 private theorem getElem!_conicTable_bne_zero {p : ℕ} (hp : p < 256) (hasInf : Bool)
     (fsq inv : ByteArray) {i j : ℕ} (hi : i < p) (hj : j < p) :
     ((conicTable p hasInf fsq inv)[i * p + j]! != 0) =
       if i = 0 then hasInf else fsq[j * (inv[i]!).toNat % p]! != 0 := by
   have hp0 : 0 < p := Nat.zero_lt_of_lt hi
   have hpp : p * p ≤ 2 ^ 64 := (Nat.mul_le_mul hp.le hp.le).trans (by norm_num)
-  have hk : j + i * p < p * p := by lia [Nat.mul_add_lt_mul_of_lt hi le_rfl hj]
-  rw [conicTable, add_comm (i * p) j,
-    ByteArray.getElem!_natFold_set! _ _ _ (by rwa [size_zeroBytes hpp]),
-    getElem!_zeroBytes hpp, Nat.add_mul_div_right _ _ hp0, Nat.add_mul_mod_self_right,
-    Nat.div_eq_of_lt hj, Nat.mod_eq_of_lt hj, zero_add]
-  split_ifs <;> simp_all [ByteArray.get!_eq_getElem!]
+  rw [conicTable, add_comm (i * p) j, getElem!_natFold_set!_zeroBytes_bne_zero hpp
+      (by lia [Nat.mul_add_lt_mul_of_lt hi le_rfl hj]),
+    Nat.add_mul_div_right _ _ hp0, Nat.add_mul_mod_self_right, Nat.div_eq_of_lt hj,
+    Nat.mod_eq_of_lt hj, zero_add]
+  simp only [ByteArray.get!_eq_getElem!]
 
 private theorem tab_conicPrime (cs : List ℤ) (p : ℕ) :
     (conicPrime cs p).tab = conicTable p (conicPrime cs p).hasInf
@@ -306,9 +306,8 @@ private theorem tab_conicPrime (cs : List ℤ) (p : ℕ) :
 theorem p_conicPrime (cs : List ℤ) (p : ℕ) : (conicPrime cs p).p = p := rfl
 
 theorem hasInf_conicPrime (cs : List ℤ) {p : ℕ} (hp0 : 0 < p) (hp : p < 256) :
-    (conicPrime cs p).hasInf = refHasInfinity cs p := by
-  rw [conicPrime, isSq_sqrtTable hp0 hp, getElem!_coeffsMod cs p (by lia),
-    Int.toNat_of_nonneg (Int.emod_nonneg _ (by lia)), refIsSquare_emod, refHasInfinity]
+    (conicPrime cs p).hasInf = refHasInfinity cs p :=
+  isSq_sqrtTable_coeffsMod_six cs hp0 hp
 
 /-- The byte of the classes `i` of `s` and `j` of `t` modulo `p` in the table of
 `JPoints.Fast.conicPrime`: for `p ∣ s` whether the curve has points at infinity modulo `p`,
@@ -323,18 +322,6 @@ theorem getElem!_tab_conicPrime_bne_zero (cs : List ℤ) {p : ℕ} (hp : p < 256
 
 /-! ### The long table of the word primes -/
 
-/-- The index `col < p` stepped by `s < p` modulo `p`, as `JPoints.Fast.patternLoop` steps it. -/
-private theorem toNat_ite_add_lt {p s col : USize} (hs : s.toNat < p.toNat) (hp : p.toNat ≤ 64)
-    (hcol : col.toNat < p.toNat) :
-    (if col + s < p then col + s else col + s - p).toNat = (col.toNat + s.toNat) % p.toNat := by
-  have h := USize.toNat_add_of_lt (x := col) (y := s) (by lia)
-  rw [Nat.mod_eq_ite_of_lt_two_mul (by lia)]
-  split_ifs with h1 h2 h2
-  · lia [USize.lt_iff_toNat_lt.1 h1]
-  · exact h
-  · rw [USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.2 (by lia)), h]
-  · exact absurd (USize.lt_iff_toNat_lt.2 (by lia)) h1
-
 private theorem getLsbD_patternLoop (t : ByteArray) {p s row : USize} (hs : s.toNat < p.toNat)
     (hp : p.toNat ≤ 64) (hrow : row.toNat + p.toNat < 2 ^ 32) {c col : USize}
     (hcol : col.toNat = c.toNat * s.toNat % p.toNat) (w : UInt64) (k : ℕ) :
@@ -347,7 +334,8 @@ private theorem getLsbD_patternLoop (t : ByteArray) {p s row : USize} (hs : s.to
     have hc1 := USize.toNat_add_one_of_lt hc
     have hcp : col.toNat < p.toNat := hcol ▸ Nat.mod_lt _ (by lia)
     simp only [dite_eq_ite] at ih
-    rw [ih (by rw [toNat_ite_add_lt hs hp hcp, hcol, hc1, Nat.mod_add_mod, Nat.succ_mul]),
+    rw [ih (by rw [USize.toNat_ite_add_lt hs hcp (by lia), hcol, hc1, Nat.mod_add_mod,
+          Nat.succ_mul]),
       UInt64.getLsbD_or_toUInt64_shiftLeft _ _ (by rw [USize.toNat_toUInt64]; lia), rd8_eq_getElem!,
       USize.toNat_add_of_lt (by lia), hcol, USize.toNat_toUInt64, hc1]
     grind
@@ -417,7 +405,7 @@ private theorem getElem!_copyRepeated_classWords {pat : UInt64} {p : ℕ} (hpat 
     (htab : o ≤ tab.size) (x : ℕ) :
     (copyRepeated (copyRepeated (classWords pat (combWord p) p (64 % p) 0 nw 0 0 sc) ℓ 0 ℓ₂ sc₂)
       ℓ₂ o n tab)[x]! = if o ≤ x ∧ x < o + n then blockByte pat p (x - o) else tab[x]! := by
-  rw [getElem!_copyRepeated hℓ₂0 (by rw [size_copyRepeated (by simpa)]; exact hsc₂) htab]
+  rw [getElem!_copyRepeated hℓ₂0 (by rwa [size_copyRepeated (by simpa)]) htab]
   split_ifs with hx
   · rw [getElem!_copyRepeated hℓ (by rw [size_classWords]; lia) (Nat.zero_le _),
       ite_eq_left ⟨Nat.zero_le _, by simpa using Nat.mod_lt _ hℓ₂0⟩, Nat.sub_zero,
@@ -445,12 +433,12 @@ private theorem size_classBlocksLoop (d : PrimeData) (comb : UInt64) (nw : USize
     (classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab).size =
       max tab.size (base + n * stride) := by
   fun_induction classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab with
-  | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
+  | case1 ci _ _ _ hci _ _ sc₂' ih =>
     have hs₂ : ℓ₂ ≤ sc₂'.size := by rwa [size_copyRepeated (by simpa)]
     rw [ih hs₂ (by rw [size_copyRepeated_of_le_size hℓ₂ hs₂ h]; lia [Nat.succ_mul ci stride]),
       size_copyRepeated_of_le_size hℓ₂ hs₂ h]
     lia [Nat.succ_mul ci stride, Nat.mul_le_mul_right stride hci]
-  | case2 ci sc sc₂ tab hci => lia [Nat.mul_le_mul_right stride (Nat.not_lt.1 hci)]
+  | case2 _ _ _ _ hci => lia [Nat.mul_le_mul_right stride (Nat.not_lt.1 hci)]
 
 private theorem getElem!_classBlocksLoop_of_lt (d : PrimeData) (comb : UInt64) (nw : USize)
     (ℓ : ℕ) {ℓ₂ : ℕ} (hℓ₂ : 0 < ℓ₂) {stride base n ci : ℕ} (sc : ByteArray) {sc₂ tab : ByteArray}
@@ -458,7 +446,7 @@ private theorem getElem!_classBlocksLoop_of_lt (d : PrimeData) (comb : UInt64) (
     (hx : x < base + ci * stride) :
     (classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab)[x]! = tab[x]! := by
   fun_induction classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab with
-  | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
+  | case1 ci _ _ _ _ _ _ sc₂' ih =>
     have hs₂ : ℓ₂ ≤ sc₂'.size := by rwa [size_copyRepeated (by simpa)]
     rw [ih hs₂ (by rw [size_copyRepeated_of_le_size hℓ₂ hs₂ h]; lia [Nat.succ_mul ci stride])
       (by lia [Nat.succ_mul ci stride]), getElem!_copyRepeated hℓ₂ hs₂ h, ite_eq_right (by lia)]
@@ -474,17 +462,17 @@ private theorem getElem!_classBlocksLoop (d : PrimeData) (hp0 : 0 < d.p) (hp : d
         classBlockByte d L (x - base)
       else tab[x]! := by
   fun_induction classBlocksLoop d (combWord d.p) nw ℓ ℓ₂ (8 * (d.p + L)) base n ci sc sc₂ tab with
-  | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
+  | case1 ci _ _ _ hci _ _ sc₂' ih =>
     have := Nat.mul_le_mul_right (8 * (d.p + L)) hci
     have hs₂ : ℓ₂ ≤ sc₂'.size := by rwa [size_copyRepeated (by simpa)]
-    rw [ih (by rw [size_classWords]; exact hsc) (by rwa [size_classWords]) hs₂
+    rw [ih (by rwa [size_classWords]) (by rwa [size_classWords]) hs₂
         (by rw [size_copyRepeated_of_le_size hℓ₂0 hs₂ htab]; lia [Nat.succ_mul ci (8 * (d.p + L))]),
       getElem!_copyRepeated_classWords (toNat_classPattern_lt d hp0 hp _ _) hp0 hp hpℓ hℓ hℓnw hℓ₂
         hℓ₂0 hsc hsc32 hsc₂ htab]
     split_ifs <;> first | rfl | lia |
       rw [show x - base = ci * (8 * (d.p + L)) + (x - (base + ci * (8 * (d.p + L)))) by lia,
         classBlockByte_mul_add d L (by lia)]
-  | case2 ci sc sc₂ tab hci =>
+  | case2 _ _ _ _ hci =>
     exact (ite_eq_right (by lia [Nat.mul_le_mul_right (8 * (d.p + L)) (Nat.not_lt.1 hci)])).symm
 
 private theorem classBlocks_of_p_eq_zero {d : PrimeData} (h0 : d.p = 0) (L base : ℕ)
@@ -552,8 +540,7 @@ private theorem getElem!_foldl_classBlocks_of_lt {ds : List PrimeData} {tab : By
   | nil => rfl
   | cons d ds ih =>
     simp only [List.foldl_cons]
-    rw [ih (by rw [size_classBlocks d L hn]; lia) (by lia),
-      getElem!_classBlocks_of_lt d L hn hx]
+    rw [ih (by rw [size_classBlocks d L hn]; lia) (by lia), getElem!_classBlocks_of_lt d L hn hx]
 
 private theorem getElem!_foldl_classBlocks {ds : List PrimeData} {tab : ByteArray} {base : ℕ}
     (hn : base ≤ tab.size) {k : ℕ} (hk : k < ds.length) (hp0 : 0 < ds[k].p) (hp : ds[k].p < 64)

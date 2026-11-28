@@ -313,6 +313,18 @@ theorem toNat_div_mul (x y : USize) : (x / y * y).toNat = x.toNat / y.toNat * y.
   rw [USize.toNat_mul, USize.toNat_div, Nat.mod_eq_of_lt
     (Nat.lt_of_le_of_lt (Nat.div_mul_le_self _ _) (USize.toNat_lt_two_pow_numBits x))]
 
+/-- An index `x < p` stepped by `s < p` modulo `p` by one conditional subtraction. -/
+theorem toNat_ite_add_lt {p s x : USize} (hs : s.toNat < p.toNat) (hx : x.toNat < p.toNat)
+    (hp : p.toNat ≤ 2 ^ 31) :
+    (if x + s < p then x + s else x + s - p).toNat = (x.toNat + s.toNat) % p.toNat := by
+  have h := toNat_add_of_lt (x := x) (y := s) (by lia)
+  rw [Nat.mod_eq_ite_of_lt_two_mul (by lia)]
+  split <;> split
+  · lia [lt_iff_toNat_lt.1 ‹x + s < p›]
+  · exact h
+  · rw [USize.toNat_sub_of_le _ _ (le_iff_toNat_le.2 (by lia)), h]
+  · exact absurd (lt_iff_toNat_lt.2 (by lia)) ‹¬x + s < p›
+
 theorem toUInt64_eq_toNat_toUInt64 (n : USize) : n.toUInt64 = n.toNat.toUInt64 :=
   (UInt64.ofNat_uSizeToNat n).symm
 

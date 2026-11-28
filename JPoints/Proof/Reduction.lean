@@ -331,8 +331,8 @@ theorem refIsFSquare_of_isSquare [Fact p.Prime] (hp2 : p ≠ 2) {cs : List ℤ} 
   push_cast [sexticForm, Finset.sum_range_succ, Finset.sum_range_zero, ZMod.natCast_zmod_val]
   field
 
-/-- `f₆` is a square modulo `p` when `F(t, s) ≡ f₆ t⁶` is a square, for `p ∣ s` and `s` coprime
-to `t`, which `p` then does not divide. -/
+/-- `f₆` is a square modulo `p` when `F(t, s) ≡ f₆ t⁶` is a square, for `p ∣ s` and `s` coprime to
+`t`, which `p` then does not divide. -/
 theorem isSquare_intCast_of_isSquare_sexticForm [Fact p.Prime] {f : ℕ → ℤ} {s t : ℤ}
     (hst : Int.gcd s t = 1) (hps : (p : ℤ) ∣ s) (h : IsSquare (sexticForm f t s)) :
     IsSquare (f 6 : ZMod p) := by

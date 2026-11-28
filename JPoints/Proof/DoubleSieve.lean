@@ -8,16 +8,12 @@ module
 public import JPoints.Proof.Globals
 public import Std.WP
 
-import JPoints.Mathlib.Algebra.GCDMonoid.Nat
 import JPoints.Mathlib.Data.Int.GCD
 import JPoints.Proof.Constants
 import JPoints.Proof.Containers
-import JPoints.Proof.Kummer
-import JPoints.Proof.Order
 import JPoints.Proof.Reduction
 import JPoints.Proof.Sift
 import JPoints.Proof.VCSimp
-import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.RingTheory.Int.Basic
 import Std.Tactic.Do
 
@@ -47,8 +43,6 @@ point over the triple makes `F(b, a) = a⁶ f(b / a)` a square
 
 ## Main statements
 
-* `JPoints.isSquare_sexticForm_of_hasPointOver`: a point over a double point makes `F(t, s)` a
-  square.
 * `JPoints.isSquare_of_isSquare_sexticForm`: the first coordinates of the double points of a monic
   quintic.
 * `JPoints.relprimeLoop_spec`, `JPoints.relprime_spec`: the loop of the binary algorithm and the
@@ -78,23 +72,6 @@ open scoped Std.WP
 namespace JPoints
 
 /-! ### The squares of the double points -/
-
-/-- A point of the Kummer surface that lifts over the triple `(s², 2st, t²)` of a double point,
-`s ≠ 0`, makes `F(t, s) = s⁶ f(t / s)` a square, by
-`JPoints.pow_four_mul_pow_four_mul_sexticForm_eq`: the point `(t / s, y)` of the curve whose double
-it is has `y` rational. -/
-theorem isSquare_sexticForm_of_hasPointOver {cs : List ℤ} {s t : ℤ} (hs : s ≠ 0)
-    (h : HasPointOver cs (s ^ 2, 2 * s * t, t ^ 2)) : IsSquare (sexticForm (cs.getD · 0) t s) := by
-  obtain ⟨p, hp, hl⟩ := h
-  have hK := kummer_eq_zero_of_mem_kummerPoints hp
-  obtain ⟨x, -, rfl⟩ := mem_kummerPoints_iff.1 hp
-  have hm : (x.den : ℤ) ≠ 0 := by positivity
-  simp only [Lifts, mul_ne_zero hm (pow_ne_zero 2 hs), ↓reduceIte] at hl
-  obtain ⟨α, β, hα, hβ, hC⟩ := exists_sq_auxA2_auxB2 hK hl.1 hl.2
-  refine Int.isSquare_of_sq_mul_eq_sq (a := x.den ^ 2 * s ^ 2) (b := t * α + s * β)
-    (by positivity) ?_
-  linear_combination pow_four_mul_pow_four_mul_sexticForm_eq _ x.den s t x.num - t ^ 2 * hα -
-    s * t * hC - s ^ 2 * hβ
 
 /-- For a quintic with a unit leading coefficient, `F(t, s) = s G` with `G ≡ f₅ t⁵` modulo `s`, so
 that a square `F(t, s)` with coprime `s > 0` and `t` makes `s` a square: the double points of a

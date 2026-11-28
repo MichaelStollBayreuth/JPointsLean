@@ -104,9 +104,10 @@ Which primes and tables the search uses changes its speed, never its result, sin
 which a point lies passes the tests of every odd prime (`JPoints.refAdmits12_of_hasPointOver`) and
 of the condition at 2 (`JPoints.TwoAdic.sound_of_isTwoadicTable`); so does the real region, whose
 intervals are those that pass the exact check `JPoints.Fast.NegInterval.check`; and so do the primes
-of the conic pass and their order, since every pair whose triple has a point over it passes the
-tests of their tables (`JPoints.Fast.conicAdmits_conicPrimes_of_exactPoints_ne_nil`,
-`JPoints.Fast.conicSkips_conicPrimes_eq_false_of_exactPoints_ne_nil`). The search runs for
+of the conic pass and their order, since every pair whose triple has a point over it, which makes
+`s⁶ f(t / s)` a square (`JPoints.isSquare_sexticForm_of_hasPointOver`), passes the tests of their
+tables (`JPoints.Fast.conicAdmits_conicPrimes_of_isSquare_sexticForm`,
+`JPoints.Fast.conicSkips_conicPrimes_eq_false_of_isSquare_sexticForm`). The search runs for
 coefficient lists of at most seven entries, of degree at least 5 and for height bounds up to
 `JPoints.maxSearchHeight`, the bound `2 ^ 26` of `j-points`; otherwise `JPoints.Fast.fastPoints` is
 the brute force.

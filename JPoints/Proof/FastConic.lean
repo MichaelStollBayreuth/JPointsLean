@@ -10,7 +10,6 @@ public import JPoints.Proof.Reference
 
 import JPoints.Proof.BruteForce
 import JPoints.Proof.Containers
-import JPoints.Proof.DoubleSieve
 import JPoints.Proof.FastTables
 import JPoints.Proof.Order
 import JPoints.Proof.Reduction
@@ -32,8 +31,8 @@ every odd prime `p ∤ s` the value `f(t / s)` is a square modulo `p`
 (`JPoints.refIsFSquare_of_isSquare`), and at every odd prime `p ∣ s`, which does not divide `t`, so
 is `f₆ ≡ F(t, s) / t⁶` (`JPoints.refHasInfinity_of_isSquare_sexticForm`); the tables of the pass
 decide these tests (`JPoints.Fast.getElem!_tab_conicPrime_bne_zero`,
-`JPoints.Fast.conicAdmits_conicPrimes_of_exactPoints_ne_nil`,
-`JPoints.Fast.conicSkips_conicPrimes_eq_false_of_exactPoints_ne_nil`). Without its early exit the
+`JPoints.Fast.conicAdmits_conicPrimes_of_isSquare_sexticForm`,
+`JPoints.Fast.conicSkips_conicPrimes_eq_false_of_isSquare_sexticForm`). Without its early exit the
 pass appends the points over the triples in their order (`JPoints.Fast.toList_conicPass_false`);
 with it, it stops as soon as there is a point, and its steps until then are those of the full pass,
 which only append, so that it has the first point of the full pass
@@ -44,9 +43,9 @@ which only append, so that it has the first point of the full pass
 * `JPoints.Fast.natGcd_eq_gcd`: Euclid's algorithm of the fast search computes the gcd.
 * `JPoints.Fast.hasPointOver_of_exactPoints_ne_nil`: a point lies over a triple whose exact check
   lists a point.
-* `JPoints.Fast.conicAdmits_conicPrimes_of_exactPoints_ne_nil`,
-  `JPoints.Fast.conicSkips_conicPrimes_eq_false_of_exactPoints_ne_nil`: the sieve and the skip of
-  the conic pass keep every pair with a point.
+* `JPoints.Fast.conicAdmits_conicPrimes_of_isSquare_sexticForm`,
+  `JPoints.Fast.conicSkips_conicPrimes_eq_false_of_isSquare_sexticForm`: the sieve and the skip of
+  the conic pass keep every coprime pair `(s, t)` with `F(t, s)` a square.
 * `JPoints.Fast.toList_conicPass_false`: the conic pass lists the points over the triples of the
   box on the conic.
 * `JPoints.Fast.head?_conicPass_true`: with its early exit, it has the first of these points.
@@ -104,66 +103,59 @@ private theorem exists_eq_conicPrime_of_mem_conicPrimes {cs : List ℤ} {d : Con
   obtain ⟨p, hp, rfl⟩ := List.mem_map.1 (List.mem_mergeSort.1 hd)
   exact ⟨p, (List.mem_filter.1 hp).1, rfl⟩
 
-/- At a prime `p ∣ s` of `JPoints.Fast.oddPrimes`, a pair `(s, t)` with `s > 0` coprime to `t` and
-a point over the triple `(s², 2 s t, t²)` has points at infinity modulo `p`. -/
-private theorem refHasInfinity_of_exactPoints_ne_nil {cs : List ℤ} {H : ℕ} {all : Bool}
-    {W : Option ℕ} {p : ℕ} (hp : p ∈ oddPrimes) {s : ℕ} {t : ℤ} (hs : 0 < s)
-    (hst : natGcd s t.natAbs = 1) (hps : p ∣ s)
-    (h : exactPoints cs H all W (s * s : ℕ) (2 * s * t) (t * t) ≠ []) :
+/- At a prime `p ∣ s` of `JPoints.Fast.oddPrimes`, the curve has points at infinity modulo `p` when
+`F(t, s)` is a square, for `s` coprime to `t`. -/
+private theorem refHasInfinity_of_mem_oddPrimes {cs : List ℤ} {p : ℕ} (hp : p ∈ oddPrimes) {s : ℕ}
+    {t : ℤ} (hst : natGcd s t.natAbs = 1) (hps : p ∣ s)
+    (h : IsSquare (sexticForm (cs.getD · 0) t s)) :
     refHasInfinity cs p = true := by
   have : Fact p.Prime := ⟨prime_of_mem_oddPrimes hp⟩
   refine refHasInfinity_of_isSquare_sexticForm (ne_two_of_mem_oddPrimes hp) ?_
-    (Int.natCast_dvd_natCast.2 hps) (isSquare_sexticForm_of_exactPoints_ne_nil hs h)
+    (Int.natCast_dvd_natCast.2 hps) h
   rwa [Int.gcd_eq_natAbs_gcd_natAbs, Int.natAbs_natCast, ← natGcd_eq_gcd]
 
-/- At a prime `p ∤ s` of `JPoints.Fast.oddPrimes`, a pair `(s, t)` with `s > 0` and a point over
-the triple `(s², 2 s t, t²)` has `f(t / s)` a square modulo `p`. -/
-private theorem refIsFSquare_of_exactPoints_ne_nil {cs : List ℤ} {H : ℕ} {all : Bool}
-    {W : Option ℕ} {p : ℕ} (hp : p ∈ oddPrimes) {s : ℕ} {t : ℤ} (hs : 0 < s) (hps : ¬p ∣ s)
-    (h : exactPoints cs H all W (s * s : ℕ) (2 * s * t) (t * t) ≠ []) :
+/- At a prime `p ∤ s` of `JPoints.Fast.oddPrimes`, `f(t / s)` is a square modulo `p` when
+`F(t, s)` is a square. -/
+private theorem refIsFSquare_of_mem_oddPrimes {cs : List ℤ} {p : ℕ} (hp : p ∈ oddPrimes) {s : ℕ}
+    {t : ℤ} (hps : ¬p ∣ s) (h : IsSquare (sexticForm (cs.getD · 0) t s)) :
     refIsFSquare cs p ((t % p).toNat * refInverse p (s % p) % p) = true := by
   have : Fact p.Prime := ⟨prime_of_mem_oddPrimes hp⟩
   have hs' : (s : ZMod p) ≠ 0 := by rwa [ne_eq, ZMod.natCast_eq_zero_iff]
   have := refIsFSquare_of_isSquare (ne_two_of_mem_oddPrimes hp) (b := s) (c := t) (mod_cast hs')
-    ((isSquare_sexticForm_of_exactPoints_ne_nil hs h).map (Int.castRingHom (ZMod p)))
+    (h.map (Int.castRingHom (ZMod p)))
   rwa [val_intCast_div_intCast (mod_cast hs'), ← Int.natCast_mod, Int.toNat_natCast] at this
 
-/-- The sieve of the conic pass keeps every coprime pair `(s, t)` with `s > 0` and a point over the
-triple `(s², 2 s t, t²)`: the tables of `JPoints.Fast.conicPrimes` are those of
-`JPoints.Fast.conicPrime` at primes of `JPoints.Fast.oddPrimes`
-(`JPoints.Fast.getElem!_tab_conicPrime_bne_zero`), and `F(t, s)` is a square
-(`JPoints.isSquare_sexticForm_of_hasPointOver`), so that for `p ∣ s` the curve has points at
-infinity modulo `p` (`JPoints.refHasInfinity_of_isSquare_sexticForm`), and otherwise `f(t / s)` is
-a square modulo `p` (`JPoints.refIsFSquare_of_isSquare`). -/
-theorem conicAdmits_conicPrimes_of_exactPoints_ne_nil {cs : List ℤ} {H : ℕ} {all : Bool}
-    {W : Option ℕ} {s : ℕ} {t : ℤ} (hs : 0 < s) (hst : natGcd s t.natAbs = 1)
-    (h : exactPoints cs H all W (s * s : ℕ) (2 * s * t) (t * t) ≠ []) :
+/-- The sieve of the conic pass keeps every coprime pair `(s, t)` with `F(t, s)` a square, as a
+point over the triple `(s², 2 s t, t²)` makes it (`JPoints.isSquare_sexticForm_of_hasPointOver`):
+the tables of `JPoints.Fast.conicPrimes` are those of `JPoints.Fast.conicPrime` at primes of
+`JPoints.Fast.oddPrimes` (`JPoints.Fast.getElem!_tab_conicPrime_bne_zero`), so that for `p ∣ s`
+the curve has points at infinity modulo `p` (`JPoints.refHasInfinity_of_isSquare_sexticForm`), and
+otherwise `f(t / s)` is a square modulo `p` (`JPoints.refIsFSquare_of_isSquare`). -/
+theorem conicAdmits_conicPrimes_of_isSquare_sexticForm {cs : List ℤ} {s : ℕ} {t : ℤ}
+    (hst : natGcd s t.natAbs = 1) (h : IsSquare (sexticForm (cs.getD · 0) t s)) :
     conicAdmits (conicPrimes cs) s t = true := by
-  rw [conicAdmits, List.all_eq_true]
-  intro d hd
+  refine List.all_eq_true.2 fun d hd ↦ ?_
   obtain ⟨p, hp, rfl⟩ := exists_eq_conicPrime_of_mem_conicPrimes hd
   have hp0 := pos_of_mem_oddPrimes hp
   simp only [p_conicPrime, ByteArray.get!_eq_getElem!]
   rw [getElem!_tab_conicPrime_bne_zero cs (lt_of_mem_oddPrimes hp) (Nat.mod_lt _ hp0)
     (Int.toNat_emod_lt t hp0)]
-  split_ifs with hd
-  · exact refHasInfinity_of_exactPoints_ne_nil hp hs hst (Nat.dvd_of_mod_eq_zero hd) h
-  · exact refIsFSquare_of_exactPoints_ne_nil hp hs (fun h' ↦ hd (Nat.mod_eq_zero_of_dvd h')) h
+  split_ifs with hs0
+  · exact refHasInfinity_of_mem_oddPrimes hp hst (Nat.dvd_of_mod_eq_zero hs0) h
+  · exact refIsFSquare_of_mem_oddPrimes hp (fun h' ↦ hs0 (Nat.mod_eq_zero_of_dvd h')) h
 
-/-- The conic pass skips no `s > 0` with a coprime `t` and a point over the triple
-`(s², 2 s t, t²)`: the curve has points at infinity modulo every prime of
-`JPoints.Fast.conicPrimes` that divides `s`, since `F(t, s)` is a square
+/-- The conic pass skips no `s` with a coprime `t` and `F(t, s)` a square, as a point over the
+triple `(s², 2 s t, t²)` makes it (`JPoints.isSquare_sexticForm_of_hasPointOver`): the curve has
+points at infinity modulo every prime of `JPoints.Fast.conicPrimes` that divides `s`
 (`JPoints.refHasInfinity_of_isSquare_sexticForm`). -/
-theorem conicSkips_conicPrimes_eq_false_of_exactPoints_ne_nil {cs : List ℤ} {H : ℕ} {all : Bool}
-    {W : Option ℕ} {s : ℕ} {t : ℤ} (hs : 0 < s) (hst : natGcd s t.natAbs = 1)
-    (h : exactPoints cs H all W (s * s : ℕ) (2 * s * t) (t * t) ≠ []) :
+theorem conicSkips_conicPrimes_eq_false_of_isSquare_sexticForm {cs : List ℤ} {s : ℕ} {t : ℤ}
+    (hst : natGcd s t.natAbs = 1) (h : IsSquare (sexticForm (cs.getD · 0) t s)) :
     conicSkips (conicPrimes cs) s = false := by
-  rw [conicSkips, List.any_eq_false]
-  intro d hd
+  refine List.any_eq_false.2 fun d hd ↦ ?_
   obtain ⟨p, hp, rfl⟩ := exists_eq_conicPrime_of_mem_conicPrimes hd
   simp only [p_conicPrime, hasInf_conicPrime cs (pos_of_mem_oddPrimes hp) (lt_of_mem_oddPrimes hp),
     Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', not_and, Bool.not_eq_false]
-  exact fun hd0 ↦ refHasInfinity_of_exactPoints_ne_nil hp hs hst (Nat.dvd_of_mod_eq_zero hd0) h
+  exact fun hd0 ↦ refHasInfinity_of_mem_oddPrimes hp hst (Nat.dvd_of_mod_eq_zero hd0) h
 
 /-! ### The rows of the double points -/
 
@@ -209,8 +201,8 @@ private theorem map_range_succ_add (t : ℤ) (n : ℕ) :
 
 /-- Without the early exit, the run of `JPoints.Fast.conicRun` over the `n` integers `t, t + 1, …`,
 `s > 0`, appends the points over the triples `(s², 2 s u, u²)` with `gcd(s, |u|) = 1`, in this
-order: its sieve keeps every pair with a point
-(`JPoints.Fast.conicAdmits_conicPrimes_of_exactPoints_ne_nil`). -/
+order: its sieve keeps every pair with a point, which makes `F(u, s)` a square
+(`JPoints.Fast.conicAdmits_conicPrimes_of_isSquare_sexticForm`). -/
 private theorem toList_conicRun_false (cs : List ℤ) (H : ℕ) (all : Bool) (W : Option ℕ) {s : ℕ}
     (hs : 0 < s) (t : ℤ) (out : Array Point) (n : ℕ) :
     (conicRun cs (conicPrimes cs) H all W false s t out n).toList = out.toList ++
@@ -225,7 +217,8 @@ private theorem toList_conicRun_false (cs : List ℤ) (H : ℕ) (all : Bool) (W 
     · by_cases hc : conicAdmits (conicPrimes cs) s t
       · simp [h, hc, ih, pushPoints]
       · have he : exactPoints cs H all W (s * s : ℕ) (2 * s * t) (t * t) = [] :=
-          by_contra fun he ↦ hc (conicAdmits_conicPrimes_of_exactPoints_ne_nil hs h he)
+          by_contra fun he ↦ hc (conicAdmits_conicPrimes_of_isSquare_sexticForm h
+            (isSquare_sexticForm_of_exactPoints_ne_nil hs he))
         simpa [h, hc, ih] using he
     · simp [h, ih]
 
@@ -235,8 +228,8 @@ private theorem map_range_neg_add_eq_intRange (T : ℕ) :
 
 /-- Without the early exit, the conic pass appends for the first coordinate `s²`, `s > 0`, the
 points over the triples `(s², 2 s t, t²)` with `|t| ≤ T` and `gcd(s, |t|) = 1`, whether it skips
-`s` or not: it skips no `s` with a point
-(`JPoints.Fast.conicSkips_conicPrimes_eq_false_of_exactPoints_ne_nil`). -/
+`s` or not: it skips no `s` with a point, which makes `F(t, s)` a square
+(`JPoints.Fast.conicSkips_conicPrimes_eq_false_of_isSquare_sexticForm`). -/
 private theorem toList_ite_conicSkips (cs : List ℤ) (H : ℕ) (all : Bool) (W : Option ℕ) {s : ℕ}
     (hs : 0 < s) (T : ℕ) (out : Array Point) :
     (if conicSkips (conicPrimes cs) s then out
@@ -250,7 +243,8 @@ private theorem toList_ite_conicSkips (cs : List ℤ) (H : ℕ) (all : Bool) (W 
     split_ifs at ht with hg
     obtain rfl := Option.some.inj ht
     exact by_contra fun he ↦ by
-      simp [conicSkips_conicPrimes_eq_false_of_exactPoints_ne_nil hs hg he] at hk
+      simp [conicSkips_conicPrimes_eq_false_of_isSquare_sexticForm hg
+        (isSquare_sexticForm_of_exactPoints_ne_nil hs he)] at hk
   · rw [toList_conicRun_false cs H all W hs, map_range_neg_add_eq_intRange]
 
 private theorem conicLoop_false_succ (cs : List ℤ) (cps : List ConicPrime) (H : ℕ) (all : Bool)

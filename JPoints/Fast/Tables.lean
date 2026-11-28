@@ -61,11 +61,11 @@ the word and repeated by a multiplication with the word whose bits `0, p, 2p, �
 (`JPoints.Fast.combWord`), which has no carries since the pattern has `p` bits.
 
 The pattern of a class `(a, b)` with `a ≠ 0` reads the row `b / a` of the table `t1` at the columns
-`c / a`, which `JPoints.Fast.patternLoop` steps by the inverse of `a` instead of taking a remainder
-for each bit, and it sets each bit without a branch; a class `(0, b)` reads `t0` in the same way.
-The bytes of a class block repeat with the period `p`, as its bits do (the bit `k` of the byte `y`
-is the bit `(8 y + k) mod p` of the pattern), so that the block is written from its first
-`ℓ = p ⌊64 / p⌋` bytes, computed as words into a small scratch array and repeated by copies
+`c / a`, which `JPoints.Fast.patternLoop` steps by the inverse of `a`, taking no remainder per bit,
+and it sets each bit without a branch; a class `(0, b)` reads `t0` in the same way. The bytes of a
+class block repeat with the period `p`, as its bits do (the bit `k` of the byte `y` is the bit
+`(8 y + k) mod p` of the pattern), so that the block is written from its first `ℓ = p ⌊64 / p⌋`
+bytes, computed as words into a small scratch array and repeated by copies
 (`JPoints.Fast.copyRepeated`, by `ByteArray.copySlice`) to `ℓ ⌊256 / ℓ⌋` bytes in a second scratch
 array and from there to the block: most bytes are copied, and only a few words per class are written
 by the eight byte stores of `JPoints.Fast.wr64u`. The scratch arrays are not the long table, so that
@@ -134,6 +134,12 @@ def isPointOnJ (cm : Array Nat) (sq : ByteArray) (deg p b c : Nat) : Bool :=
 def evalMod (cm : Array Nat) (p x : Nat) : Nat :=
   (List.range 7).foldr (fun k s ↦ (cm[k]! + x * s) % p) 0
 
+/-- The table of the `u < p` with `f(u)` a square modulo `p`, `0` included: at `u`, the byte `1`
+when `f(u)` is a square and `0` otherwise, for the reduced coefficients `cm` of `f` and the square
+roots `sq` modulo `p`. -/
+def squareValues (cm : Array Nat) (sq : ByteArray) (p : Nat) : ByteArray :=
+  Nat.fold p (fun u _ t ↦ if isSq sq p (evalMod cm p u) then t.set! u 1 else t) (zeroBytes p)
+
 /-- The tables of the curve modulo an odd prime `p < 256`. -/
 structure PrimeData where
   /-- The prime. -/
@@ -163,8 +169,7 @@ def primeData (cs : List Int) (deg p : Nat) : PrimeData :=
   let t1 := Nat.fold (p * p) (fun i _ t ↦
     if isPointOnJ cm sq deg p (i / p) (i % p) then t.set! i 1 else t) (zeroBytes (p * p))
   let hasInf := isSq sq p cm[6]!
-  let t0 := Nat.fold p (fun c _ t ↦
-    if hasInf && isSq sq p (evalMod cm p c) then t.set! c 1 else t) (zeroBytes p)
+  let t0 := if hasInf then squareValues cm sq p else zeroBytes p
   { p, inv := invTable p, t1, t0, count := (p - 1) * (countOnes t1 + countOnes t0) + p
     dead0 := countOnes t0 == 0 }
 
@@ -190,22 +195,16 @@ structure ConicPrime where
   p : Nat
   /-- Whether the curve has points at infinity modulo `p`: `f₆` is a square modulo `p`. -/
   hasInf : Bool
-  /-- At `i p + j`, for `i, j < p`, whether the pairs with `s ≡ i` and `t ≡ j` modulo `p` pass:
-  for `i = 0` the points at infinity modulo `p`, otherwise `f(j / i)` a square modulo `p`. -/
+  /-- At `i p + j`, for `i, j < p`, whether the pairs with `s ≡ i` and `t ≡ j` modulo `p` pass: for
+  `i = 0` the points at infinity modulo `p`, otherwise `f(j / i)` a square modulo `p`. -/
   tab : ByteArray
   /-- The number of the nonzero bytes of `tab`, by which the conic pass ranks the primes. -/
   count : Nat
 
-/-- The table of the `u < p` with `f(u)` a square modulo `p`, `0` included: at `u`, the byte `1`
-when `f(u)` is a square and `0` otherwise, for the reduced coefficients `cm` of `f` and the square
-roots `sq` modulo `p`. -/
-def squareValues (cm : Array Nat) (sq : ByteArray) (p : Nat) : ByteArray :=
-  Nat.fold p (fun u _ t ↦ if isSq sq p (evalMod cm p u) then t.set! u 1 else t) (zeroBytes p)
-
 /-- The table of the classes of the pairs `(s, t)` modulo `p` that the sieve of the conic pass
 admits: at `i p + j`, for `i, j < p`, the byte `1` when `i = 0` and `hasInf` is set, or when
-`i ≠ 0` and the table `fsq` has a nonzero byte at `j i⁻¹ mod p` for the inverse `i⁻¹` of the
-table `inv`; the byte `0` otherwise. -/
+`i ≠ 0` and the table `fsq` has a nonzero byte at `j i⁻¹ mod p` for the inverse `i⁻¹` of the table
+`inv`; the byte `0` otherwise. -/
 def conicTable (p : Nat) (hasInf : Bool) (fsq inv : ByteArray) : ByteArray :=
   Nat.fold (p * p) (fun k _ t ↦
     if (if k / p = 0 then hasInf else fsq.get! (k % p * (inv.get! (k / p)).toNat % p) != 0) then
@@ -293,8 +292,8 @@ def copyRepeated (src : ByteArray) (ℓ o n : Nat) (tab : ByteArray) : ByteArray
 termination_by n
 decreasing_by lia
 
-/-- The table `tab` with the class blocks of the classes `ci, ci + 1, …, n - 1` of the word prime
-`p = d.p` written from the byte `base`, each of `stride` bytes, for
+/-- The table `tab` with the class blocks of the classes `c = ci, ci + 1, …, n - 1` of the word
+prime `p = d.p`, each of `stride` bytes, written at the bytes `base + c · stride`, for
 `comb = JPoints.Fast.combWord p`: the first `nw` words of the block of a class written into the
 scratch array `sc` (`JPoints.Fast.classWords`), their first `ℓ` bytes, a multiple of the period `p`
 of the bytes of the block, repeated to the first `ℓ₂` bytes of the scratch array `sc₂`, and these
@@ -375,6 +374,12 @@ def wordPrimes (ds : List PrimeData) (L : Nat) (i₀ : Int) (H : Nat) : Array Wo
 -- `y² = -2 x⁶ - 4 x⁵ + x⁴ + 5 x³ + 6 x² + 4 x + 9`, at every prime of the conic pass.
 #guard ((oddPrimes.filter (· ≤ 61)).map (conicPrime [9, 4, 6, 5, 1, -4, -2])).all fun d ↦
   [(-2 : Int), -1].all fun t ↦ d.tab.get! (1 % d.p * d.p + (t % (d.p : Int)).toNat) != 0
+
+-- The row `i = 0` of the tables of the conic is the test of the points at infinity: `f₆ = -2` is
+-- a square modulo `3` and not modulo `5`.
+#guard [(3, true), (5, false)].all fun (p, b) ↦
+  let d := conicPrime [9, 4, 6, 5, 1, -4, -2] p
+  d.hasInf == b && (List.range p).all fun j ↦ (d.tab.get! j != 0) == b
 
 -- The long table of the primes `13` and `5` for chunks of `16` words: the class blocks of `5`
 -- after those of `13`, the bit `k` of the word `j` of the class `(a, b)` the bit

@@ -9,11 +9,14 @@ public import JPoints.Model.Check
 public import JPoints.Spec.Basic
 public import Mathlib.Order.Prod.Lex.Basic
 
+import JPoints.Mathlib.Algebra.GCDMonoid.Nat
 import JPoints.Mathlib.RingTheory.Int.Basic
+import JPoints.Proof.Kummer
 import JPoints.Proof.Order
 import JPoints.Proof.Poly
 import JPoints.Proof.Printf
 import Mathlib.Algebra.Order.Ring.Abs
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The reference layer
@@ -55,6 +58,8 @@ over which a point lies, so that the points over the triples it keeps are those 
 
 * `JPoints.orderedPoints_eq_map_flatMap_pointsOver`: the points of the specification are the
   points over the triples of the curve searched, taken back.
+* `JPoints.isSquare_sexticForm_of_hasPointOver`: a point over a double point makes `F(t, s)` a
+  square.
 * `JPoints.CheckGlobals.one_le_H`, `JPoints.CheckGlobals.degree_le_six`: the bounds of the
   globals of the exact check.
 * `JPoints.backPoint_eq_or_eq_neg`: the map back as a signed permutation.
@@ -120,6 +125,23 @@ theorem hasPointOver_of_pointsOver_ne_nil {cs : List ℤ} {H : ℕ} {all : Bool}
   obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ h
   obtain ⟨hk, hP⟩ := List.mem_filter.mp hp
   exact ⟨p, hk, (of_decide_eq_true hP).2.1⟩
+
+/-- A point of the Kummer surface that lifts over the triple `(s², 2st, t²)` of a double point,
+`s ≠ 0`, makes `F(t, s) = s⁶ f(t / s)` a square, by
+`JPoints.pow_four_mul_pow_four_mul_sexticForm_eq`: the point `(t / s, y)` of the curve whose double
+it is has `y` rational. -/
+theorem isSquare_sexticForm_of_hasPointOver {cs : List ℤ} {s t : ℤ} (hs : s ≠ 0)
+    (h : HasPointOver cs (s ^ 2, 2 * s * t, t ^ 2)) : IsSquare (sexticForm (cs.getD · 0) t s) := by
+  obtain ⟨p, hp, hl⟩ := h
+  have hK := kummer_eq_zero_of_mem_kummerPoints hp
+  obtain ⟨x, -, rfl⟩ := mem_kummerPoints_iff.1 hp
+  have hm : (x.den : ℤ) ≠ 0 := by positivity
+  simp only [Lifts, mul_ne_zero hm (pow_ne_zero 2 hs), ↓reduceIte] at hl
+  obtain ⟨α, β, hα, hβ, hC⟩ := exists_sq_auxA2_auxB2 hK hl.1 hl.2
+  refine Int.isSquare_of_sq_mul_eq_sq (a := x.den ^ 2 * s ^ 2) (b := t * α + s * β)
+    (by positivity) ?_
+  linear_combination pow_four_mul_pow_four_mul_sexticForm_eq _ x.den s t x.num - t ^ 2 * hα -
+    s * t * hC - s ^ 2 * hβ
 
 /-! ### The globals of the exact check -/
 
