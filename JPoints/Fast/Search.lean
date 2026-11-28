@@ -52,8 +52,8 @@ quadratic `a t² - b t + c` has a root in it) are skipped.
 * `JPoints.Fast.rowOffsets`, `JPoints.Fast.nextOffsets`: the class offsets of the rows in the long
   table, computed for the first row of each first coordinate and stepped from row to row.
 * `JPoints.Fast.chunkLoop`: the sieve of a row of more than one chunk, chunk by chunk.
-* `JPoints.Fast.regionRanges`, `JPoints.Fast.runLoop`: the blocks of a row in the cuts of the real
-  region, and the sieve of the others.
+* `JPoints.Fast.regionRanges`, `JPoints.Fast.runRanges`: the blocks of a row in the cuts of the
+  real region, and the sieve of the others.
 * `JPoints.Fast.search`: the points of both passes, in an array.
 * `JPoints.Fast.fastPointsWith`, `JPoints.Fast.fastPoints`: the points of the brute force by the
   sieve, with a tuning and with the default one.
@@ -82,8 +82,10 @@ moved from row to row by one addition, one comparison and one subtraction per pr
 chunks after the first are the class offsets plus the phase deltas of `ctx.dph`, computed into a
 second array (`JPoints.Fast.chunkOffsets`). After the class offsets come the ranges of the blocks
 in the cuts of the region; the cuts are computed in `Int64` (`JPoints.Fast.RegionEnds.cutLo`), and
-a chunk of a row runs the block loop once for each run of blocks between the ranges, with the masks
-of the row's ends where a run meets them. The points are pushed onto an array in the order of the
+a chunk of a row is cut by the range of each interval in turn, every part by the ranges of the next
+intervals (`JPoints.Fast.runRanges`), so that the block loop runs once for each run of blocks
+between the ranges, with the masks of the row's ends where a run meets them, and no range is read
+more than once for each part. The points are pushed onto an array in the order of the
 search. The arrays are threaded linearly, so that they are updated in place; `Array.markLinear`
 marks them, so that a run with `LEAN_ABORT_ON_NONLINEAR=1` stops at a copy.
 
@@ -359,14 +361,15 @@ def twoadicFor (cs : List Int) (use2 : Bool) : TwoadicTable :=
 /-- Whether the real region `rs` pays on the rows of `nb` blocks with the bit offset `cOff`, `w`
 word primes and only square `a` when `sq` is set: on a sample of `16 × 33` rows `(a, b)` of the
 search, the blocks inside the cuts (`JPoints.Fast.blocksInCut`, an interval at a time), each
-worth `3 w + 5` units of the sieve, outweigh the `10 (|rs| + 1)` units per row of the cuts. -/
+worth `3 w + 5` units of the sieve, outweigh the `8 (4 |rs| - 1)` units per row of the cuts and of
+the runs between their ranges. -/
 def regionPays (rs : Array RegionEnds) (H cOff nb w : Nat) (sq : Bool) : Bool :=
   let as := (List.range 16).map fun i ↦ if sq then (H.sqrt * (i + 1) / 16) ^ 2 else H * (i + 1) / 16
   let skipped := as.foldl (fun acc a ↦ (List.range 33).foldl (fun acc j ↦
     let b : Int := (2 * H * j / 32 : Nat) - H
     rs.foldl (fun acc r ↦ acc + (blocksInCut (.ofNat H) (.ofNat cOff) (.ofNat nb)
       (r.cutLo (.ofNat a) (.ofInt b)) (r.cutHi (.ofNat a) (.ofInt b))).toInt) acc) acc) 0
-  10 * (rs.size + 1) * (16 * 33) < skipped * (3 * w + 5)
+  8 * (4 * rs.size - 1) * (16 * 33) < skipped * (3 * w + 5)
 
 /-- Whether `f₆ = 0` and `f₅ = ±1` for the coefficient list `cs`: for a curve of degree at least
 `5`, a quintic with `f₅ = ±1`, the first coordinate of whose points is a square
@@ -695,27 +698,6 @@ theorem usize_regionRanges (ctx : Ctx) (a b : Int64) (co : Array UInt32) (i : US
     (regionRanges ctx a b co i).usize = co.usize := by
   simp only [Array.usize, size_regionRanges]
 
-/-- The largest end `h` of the ranges `[l, h)` of the region that contain the block `j`, among
-the ranges of the intervals `i, i + 1, …, n - 1` read from `co` at the indices `base + 2 i` and
-`base + 2 i + 1` (`JPoints.Fast.regionRanges`), or `e` if it is larger. -/
-def skipEnd (co : Array UInt32) (base n : Nat) (j : USize) (i : Nat) (e : USize) : USize :=
-  if i < n then
-    let l := (co[base + 2 * i]!).toUSize
-    let h := (co[base + 2 * i + 1]!).toUSize
-    skipEnd co base n j (i + 1) (if l ≤ j && j < h && e < h then h else e)
-  else e
-termination_by n - i
-
-/-- The least start `l > j` of the ranges `[l, h)` of the region, among the ranges of the
-intervals `i, i + 1, …, n - 1` read from `co` at the indices `base + 2 i` and `base + 2 i + 1`
-(`JPoints.Fast.regionRanges`), or `m` if it is smaller. -/
-def nextStart (co : Array UInt32) (base n : Nat) (j : USize) (i : Nat) (m : USize) : USize :=
-  if i < n then
-    let l := (co[base + 2 * i]!).toUSize
-    nextStart co base n j (i + 1) (if j < l && l < m then l else m)
-  else m
-termination_by n - i
-
 /-- The array `out` with the points of the `m` blocks from the block `j` of the row `(a, b)`
 pushed, in the chunk that starts at the block `cj` and whose offsets are `co`: by
 `JPoints.Fast.blockLoop` from the word `8 j` and the byte `64 (j - cj)` of the chunk, with the
@@ -735,29 +717,47 @@ masks of the block `j`: those of the first block for `j = 0`, those of the last 
     blockLoop ctx ctx.tab ctx.wps.usize co hco a b fill (8 * j) (64 * (j - cj)) m 0 fill fill fill
       fill fill fill fill fill out
 
-/-- The array `out` with the points of the blocks `j, j + 1, …, je - 1` of the chunk of the row
-`(a, b)` that starts at the block `cj` and whose offsets are `cw` pushed: when the block `j` lies
-inside a range of the region (`JPoints.Fast.skipEnd`, from the ranges that
-`JPoints.Fast.regionRanges` wrote into `co`), the blocks of that range from `j` on are skipped;
-otherwise the blocks from `j` up to the start of the next range (`JPoints.Fast.nextStart`) are
-sieved (`JPoints.Fast.runBlocks`); then the blocks after them, up to the end `je` of the chunk. -/
-def runLoop (ctx : Ctx) (co cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usize) (a b : Int)
-    (fill : UInt64) (cj je j : USize) (out : Array Point) : Array Point :=
-  if j < je then
-    let e := skipEnd co ctx.wps.size ctx.region.size j 0 j
-    let n := if j < e then e else nextStart co ctx.wps.size ctx.region.size j 0 je
-    let n := if j < n ∧ n ≤ je then n else je
-    runLoop ctx co cw hcw a b fill cj je n
-      (if j < e then out else runBlocks ctx cw hcw a b fill cj j (n - j) out)
-  else out
-termination_by je.toNat - j.toNat
-decreasing_by
-  have := USize.lt_iff_toNat_lt.1 ‹j < je›
-  repeat' split
-  all_goals first
-    | have := USize.lt_iff_toNat_lt.1 ‹_ ∧ _›.1
-      lia
-    | lia
+/-- The start of the range `[l, h)` of the interval `i` of the region that the row wrote into `co`
+after the class offsets (`JPoints.Fast.regionRanges`), clamped to the run `[j, je]`. -/
+@[inline] def rangeLo (ctx : Ctx) (co : Array UInt32) (i : Nat) (j je : USize) : USize :=
+  let l := (co[ctx.wps.size + 2 * i]!).toUSize
+  if l < j then j else if je < l then je else l
+
+/-- The end of the range `[l, h)` of the interval `i` of the region that the row wrote into `co`
+after the class offsets (`JPoints.Fast.regionRanges`), clamped to `[JPoints.Fast.rangeLo, je]`. -/
+@[inline] def rangeHi (ctx : Ctx) (co : Array UInt32) (i : Nat) (j je : USize) : USize :=
+  let l := rangeLo ctx co i j je
+  let h := (co[ctx.wps.size + 2 * i + 1]!).toUSize
+  if h < l then l else if je < h then je else h
+
+/-- The array `out` with the points of the blocks `j, …, je - 1` of the chunk of the row `(a, b)`
+that starts at the block `cj` and whose offsets are `cw` pushed, without those in the range of the
+interval `i` of the region that the row wrote into `co` (`JPoints.Fast.regionRanges`): the blocks
+below the range and those above it, its ends clamped to the run (`JPoints.Fast.rangeLo`,
+`JPoints.Fast.rangeHi`), each part sieved by `JPoints.Fast.runBlocks`. -/
+@[inline] def runLast (ctx : Ctx) (co cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usize)
+    (a b : Int) (fill : UInt64) (cj : USize) (i : Nat) (j je : USize) (out : Array Point) :
+    Array Point :=
+  let l := rangeLo ctx co i j je
+  let h := rangeHi ctx co i j je
+  let out := if j < l then runBlocks ctx cw hcw a b fill cj j (l - j) out else out
+  if h < je then runBlocks ctx cw hcw a b fill cj h (je - h) out else out
+
+/-- The array `out` with the points of the blocks `j, …, je - 1` of the chunk of the row `(a, b)`
+that starts at the block `cj` and whose offsets are `cw` pushed, without those in the ranges of the
+intervals `i, i + 1, …` of the region that the row wrote into `co`
+(`JPoints.Fast.regionRanges`): the run is cut by the range of the interval `i`
+(`JPoints.Fast.rangeLo`, `JPoints.Fast.rangeHi`), and the parts below and above it by the ranges of
+the next intervals, those of the last interval by `JPoints.Fast.runLast`. -/
+def runRanges (ctx : Ctx) (co cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usize) (a b : Int)
+    (fill : UInt64) (cj : USize) (i : Nat) (j je : USize) (out : Array Point) : Array Point :=
+  if i + 1 < ctx.region.size then
+    let l := rangeLo ctx co i j je
+    let h := rangeHi ctx co i j je
+    let out := if j < l then runRanges ctx co cw hcw a b fill cj (i + 1) j l out else out
+    if h < je then runRanges ctx co cw hcw a b fill cj (i + 1) h je out else out
+  else runLast ctx co cw hcw a b fill cj i j je out
+termination_by ctx.region.size - i
 
 /-- The end of the chunk of a row of `nb` blocks that starts at the block `j`, for chunks of `cb`
 blocks: `j + cb`, or `nb` for the last chunk. -/
@@ -778,11 +778,13 @@ theorem toNat_lt_toNat_chunkEnd {nb cb j : USize} (h : j < nb) :
 /-- The array `out` with the points of the blocks `j, …, je - 1` of a chunk of the row `(a, b)`
 pushed, the chunk starting at the block `j` and its offsets `cw`: all of them
 (`JPoints.Fast.runBlocks`) when the region has no intervals, otherwise those outside the ranges of
-the region in `co` (`JPoints.Fast.runLoop`). -/
+the region in `co`, by `JPoints.Fast.runLast` for one interval and by `JPoints.Fast.runRanges` for
+more. -/
 @[inline] def sieveChunk (ctx : Ctx) (co cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usize)
     (a b : Int) (fill : UInt64) (j je : USize) (out : Array Point) : Array Point :=
   if ctx.region.size = 0 then runBlocks ctx cw hcw a b fill j j (je - j) out
-  else runLoop ctx co cw hcw a b fill j je j out
+  else if ctx.region.size = 1 then runLast ctx co cw hcw a b fill j 0 j je out
+  else runRanges ctx co cw hcw a b fill j 0 j je out
 
 /-- The array `out` with the points of the chunks of the row `(a, b)` from the chunk `c` on,
 whose first block is `j`, pushed (`JPoints.Fast.sieveChunk`), and the offsets `cw` of the last of
@@ -812,7 +814,7 @@ it), with only the odd `c` when `a` and `b` are even, and the blocks of the row 
 `JPoints.Fast.blockLoop` from the offsets `co`, chunk by chunk when the row has more than one
 (`JPoints.Fast.chunkLoop`); when the region has intervals, the ranges of the blocks inside their
 cuts are written after the class offsets (`JPoints.Fast.regionRanges`), and only the other blocks
-are sieved (`JPoints.Fast.runLoop`). -/
+are sieved (`JPoints.Fast.sieveChunk`, by `JPoints.Fast.runRanges`). -/
 @[inline] def row (ctx : Ctx) (a : Int) (aU : USize) (b : Int) (bh : USize) (out : Array Point)
     (co cw : { co : Array UInt32 // ctx.wps.usize ≤ co.usize }) :
     Array Point × { co : Array UInt32 // ctx.wps.usize ≤ co.usize } ×
@@ -830,7 +832,7 @@ are sieved (`JPoints.Fast.runLoop`). -/
     else
       let cr := regionRanges ctx (.ofInt a) (.ofInt b) co.1 0
       have hcr : ctx.wps.usize ≤ cr.usize := by rw [usize_regionRanges]; exact co.2
-      if ctx.nb ≤ ctx.cb then (runLoop ctx cr cr hcr a b fill 0 ctx.nb 0 out, ⟨cr, hcr⟩, cw)
+      if ctx.nb ≤ ctx.cb then (sieveChunk ctx cr cr hcr a b fill 0 ctx.nb out, ⟨cr, hcr⟩, cw)
       else
         let (out, cw) := chunkLoop ctx cr hcr a b fill 0 0 out cw
         (out, ⟨cr, hcr⟩, cw)

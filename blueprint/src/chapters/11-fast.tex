@@ -190,7 +190,7 @@ estimate costs in \verb|Float|; no proof reads these estimates.
 \end{definition}
 
 \begin{definition}[The sieve of a row]\label{def:Fast.row}
-  \lean{JPoints.Fast.rowOffsets, JPoints.Fast.offsetIncrements, JPoints.Fast.nextOffsets, JPoints.Fast.chunkOffsets, JPoints.Fast.regionRanges, JPoints.Fast.runBlocks, JPoints.Fast.runLoop, JPoints.Fast.chunkLoop, JPoints.Fast.row}\leanok
+  \lean{JPoints.Fast.rowOffsets, JPoints.Fast.offsetIncrements, JPoints.Fast.nextOffsets, JPoints.Fast.chunkOffsets, JPoints.Fast.regionRanges, JPoints.Fast.runBlocks, JPoints.Fast.runLast, JPoints.Fast.runRanges, JPoints.Fast.sieveChunk, JPoints.Fast.chunkLoop, JPoints.Fast.row}\leanok
   \uses{def:Fast.longTable, def:Fast.negIntervals, def:Fast.mkCtx, def:Fast.blockLoop}
   The sieve of the row $(a, b)$ reads the words of the word prime~$p$ at an offset into the long
   table: for the first chunk the class offset, the byte of the word of the phase of the first word
@@ -204,7 +204,10 @@ estimate costs in \verb|Float|; no proof reads these estimates.
   its fill word is the word of the condition at~$2$ for $a \ne 0$, all ones without it, cut to the
   odd~$c$ when~$a$ and~$b$ are even; the ranges of the blocks inside the cuts of the region are
   written after the class offsets ($\mathrm{regionRanges}$), and the runs of blocks between them are
-  sieved ($\mathrm{runLoop}$, $\mathrm{runBlocks}$), chunk by chunk ($\mathrm{chunkLoop}$).
+  sieved ($\mathrm{runBlocks}$), chunk by chunk ($\mathrm{chunkLoop}$): a chunk is cut by the range
+  of each interval in turn, clamped to the part it cuts, and the parts below and above it by the
+  ranges of the next intervals ($\mathrm{sieveChunk}$, $\mathrm{runRanges}$, and
+  $\mathrm{runLast}$ for the last interval).
 \end{definition}
 
 \begin{definition}[The search]\label{def:Fast.search}
@@ -578,7 +581,7 @@ appends for them.
 \end{proof}
 
 \begin{definition}[The offsets and the blocks of a row]\label{def:Fast.RowOffsets}
-  \lean{JPoints.Fast.classOffset, JPoints.Fast.RowOffsets, JPoints.Fast.ChunkOffsets, JPoints.Fast.WordPrimeBounds, JPoints.Fast.survivorPoints, JPoints.Fast.BlockSieve, JPoints.Fast.RowEdges, JPoints.Fast.inRanges}\leanok
+  \lean{JPoints.Fast.classOffset, JPoints.Fast.RowOffsets, JPoints.Fast.ChunkOffsets, JPoints.Fast.WordPrimeBounds, JPoints.Fast.survivorPoints, JPoints.Fast.BlockSieve, JPoints.Fast.RowEdges, JPoints.Fast.inRange, JPoints.Fast.inRanges}\leanok
   \uses{def:Fast.exactPoints, def:Fast.longTable, def:Fast.mkCtx, def:Fast.blockLoop}
   $\mathrm{classOffset}(q, a, b)$ is the class offset of the row $(a, b)$ at the word prime~$q$;
   $\mathrm{RowOffsets}$ says that the first entries of an array are the class offsets of a row, and
@@ -589,8 +592,8 @@ appends for them.
   position~$n$. $\mathrm{BlockSieve}$ says that the reads of the word primes at the offsets of a
   chunk pass the test of $\mathrm{blockLoop}$ and give the bits~$P(k, n)$ that the first~$k$ word
   primes keep; $\mathrm{RowEdges}$ that the masks of the first and the last block keep the
-  bits~$E(n)$ of the positions of a row; $\mathrm{inRanges}$ that a block lies in a range of the
-  region.
+  bits~$E(n)$ of the positions of a row; $\mathrm{inRange}$ and $\mathrm{inRanges}$ that a block
+  lies in the range of an interval, or in one of the ranges, of the region.
 \end{definition}
 
 \begin{lemma}[The offsets of the word primes]\label{lem:Fast.rowOffsets_mkCtx}
@@ -625,7 +628,7 @@ appends for them.
 \end{proof}
 
 \begin{lemma}[The blocks, the runs and the chunks]\label{lem:Fast.toList_blockLoop}
-  \lean{JPoints.Fast.PrimeData.admitsWords_bitResidues, JPoints.Fast.bitPassWords_eq_bitPass, JPoints.Fast.toList_bitsLoop, JPoints.Fast.toList_blockBits, JPoints.Fast.toList_blockLoop, JPoints.Fast.toList_runBlocks, JPoints.Fast.toList_runLoop, JPoints.Fast.toList_chunkLoop}\leanok
+  \lean{JPoints.Fast.PrimeData.admitsWords_bitResidues, JPoints.Fast.bitPassWords_eq_bitPass, JPoints.Fast.toList_bitsLoop, JPoints.Fast.toList_blockBits, JPoints.Fast.toList_blockLoop, JPoints.Fast.toList_runBlocks, JPoints.Fast.toList_runLast, JPoints.Fast.toList_runRanges, JPoints.Fast.toList_sieveChunk, JPoints.Fast.toList_chunkLoop}\leanok
   \uses{def:Fast.primeData, def:Fast.mkCtx, def:Fast.blockLoop, def:Fast.row, def:Fast.RowOffsets}
   Let~$\phi$ be the fill word of a row and~$K$ the number of the word primes, and in~(2) to~(4) let
   the reads of the word primes satisfy $\mathrm{BlockSieve}$ with~$P$ and the masks
@@ -641,9 +644,10 @@ appends for them.
       $\mathrm{runBlocks}$ append the points $\mathrm{survivorPoints}(n)$ of the positions
       $512 j \le n < 512 (j + m)$ with the bit $n \bmod 64$ of~$\phi$, $E(n)$ and $P(K, n)$, in
       increasing order.
-    \item $\mathrm{runLoop}$ does so for the blocks of a chunk from~$j$ on, without those in the
-      ranges of the region, and $\mathrm{chunkLoop}$ for the chunks of a row whose offsets satisfy
-      $\mathrm{BlockSieve}$.
+    \item $\mathrm{runLast}$, $\mathrm{runRanges}$ and $\mathrm{sieveChunk}$ do so for the blocks
+      of a run of a chunk without those in the range of one interval, in the ranges of the
+      intervals from the~$i$-th on and in all ranges of the region, and $\mathrm{chunkLoop}$ for
+      the chunks of a row whose offsets satisfy $\mathrm{BlockSieve}$.
   \end{enumerate}
 \end{lemma}
 
@@ -655,9 +659,11 @@ appends for them.
   (\lname{JPoints.Fast.getLsbD\_and\_sub\_one}). (3) By the induction of $\mathrm{blockLoop}$: after
   the word prime~$k$ the eight words hold the bits of~$\phi$, of the masks and of the first~$k + 1$
   word primes, as~$\mathrm{rd64}$ reads the bits of eight bytes
-  (\lname{JPoints.Fast.getLsbD\_rd64}). (4) The ends that \lname{JPoints.Fast.skipEnd} finds skip
-  only blocks in a range, and the starts that \lname{JPoints.Fast.nextStart} finds end the runs at
-  the next range.
+  (\lname{JPoints.Fast.getLsbD\_rd64}). (4) The range of an interval clamped to a run cuts the run
+  into the part below the range, the range and the part above it, and a block of the run lies in
+  the range exactly when it lies in the middle part; the ranges of the intervals from the~$i$-th on
+  are those of the interval~$i$ and of the intervals from the $(i + 1)$-th on, by induction from
+  the last interval.
 \end{proof}
 
 \begin{lemma}[The sieve of a row]\label{lem:Fast.row_toList}

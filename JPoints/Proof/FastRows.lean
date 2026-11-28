@@ -341,9 +341,9 @@ private theorem fst_row (ctx : Ctx) (a : ℤ) (aU : USize) (b : ℤ) (bh : USize
         if ctx.nb ≤ ctx.cb then runBlocks ctx co.1 co.2 a b (rowFill ctx aU bh) 0 0 ctx.nb out
         else (chunkLoop ctx co.1 co.2 a b (rowFill ctx aU bh) 0 0 out cw).1
       else if ctx.nb ≤ ctx.cb then
-        runLoop ctx (regionRanges ctx (.ofInt a) (.ofInt b) co.1 0)
+        sieveChunk ctx (regionRanges ctx (.ofInt a) (.ofInt b) co.1 0)
           (regionRanges ctx (.ofInt a) (.ofInt b) co.1 0)
-          (by rw [usize_regionRanges]; exact co.2) a b (rowFill ctx aU bh) 0 ctx.nb 0 out
+          (by rw [usize_regionRanges]; exact co.2) a b (rowFill ctx aU bh) 0 ctx.nb out
       else (chunkLoop ctx (regionRanges ctx (.ofInt a) (.ofInt b) co.1 0)
         (by rw [usize_regionRanges]; exact co.2) a b (rowFill ctx aU bh) 0 0 out cw).1 := by
   rw [row]
@@ -516,12 +516,12 @@ private theorem toList_runBlocks_mkCtx (hH : H ≤ 2 ^ 26) {a : ℕ} {b : ℤ} {
 
 /-- The sieve of a row of one chunk, from the class offsets `X` of the row, which skips the blocks
 in the ranges of the region that `X` holds after them. -/
-private theorem toList_runLoop_mkCtx (hH : H ≤ 2 ^ 26) {a : ℕ} {b : ℤ} {X : Array UInt32}
+private theorem toList_sieveChunk_mkCtx (hH : H ≤ 2 ^ 26) {a : ℕ} {b : ℤ} {X : Array UInt32}
     (hXu : (mkCtx cs deg H rows all W tu).wps.usize ≤ X.usize)
     (hX : RowOffsets (mkCtx cs deg H rows all W tu) a b X)
     (h : (mkCtx cs deg H rows all W tu).nb ≤ (mkCtx cs deg H rows all W tu).cb) (fill : UInt64)
     (out : Array Point) :
-    (runLoop (mkCtx cs deg H rows all W tu) X X hXu a b fill 0 (mkCtx cs deg H rows all W tu).nb 0
+    (sieveChunk (mkCtx cs deg H rows all W tu) X X hXu a b fill 0 (mkCtx cs deg H rows all W tu).nb
       out).toList =
       out.toList ++ ((List.range' 0 (512 * ((H / 64 + (H + 63) / 64 + 1 + 7) / 8))).filter fun n ↦
         !inRanges (mkCtx cs deg H rows all W tu) X (n / 512) && fill.toBitVec.getLsbD (n % 64) &&
@@ -534,7 +534,8 @@ private theorem toList_runLoop_mkCtx (hH : H ≤ 2 ^ 26) {a : ℕ} {b : ℤ} {X 
   have hS := blockSieve_mkCtx (chunkOffsets_zero_mkCtx hX)
   have h' := USize.le_iff_toNat_le.1 h
   rw [hE.nb_eq] at hS h'
-  rw [toList_runLoop _ _ a b _ hS hE (min_le_right _ _) rfl (by rw [hE.nb_eq]; lia) 0 le_rfl out,
+  rw [toList_sieveChunk _ _ a b _ hS hE (min_le_right _ _)
+    (USize.lt_iff_toNat_lt.2 (by rw [hE.nb_eq]; lia)) (by rw [hE.nb_eq]; lia) out,
     hE.nb_eq, USize.toNat_zero, Nat.mul_zero, Nat.sub_zero]
 
 /-- The sieve of a row of several chunks, from the class offsets `X` of the row, which skips the
@@ -591,7 +592,7 @@ private theorem toList_row_mkCtx (hH : H ≤ 2 ^ 26) {a : ℕ} {b : ℤ} (out : 
     simp only [inRanges_eq_false_of_size_eq_zero h1, Bool.not_false, Bool.true_and]
   · rw [toList_chunkLoop_mkCtx hH co.2 hR]
     simp only [inRanges_eq_false_of_size_eq_zero h1, Bool.not_false, Bool.true_and]
-  · exact toList_runLoop_mkCtx hH _ hR' h2 _ out
+  · exact toList_sieveChunk_mkCtx hH _ hR' h2 _ out
   · exact toList_chunkLoop_mkCtx hH _ hR' _ out cw
 
 private theorem getLsbD_rowFill_of_rowAdmits (hH : H ≤ 2 ^ 26) {a : ℕ} (ha : a ≤ H) {b : ℤ}

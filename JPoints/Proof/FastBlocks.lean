@@ -20,8 +20,9 @@ The points of the set bits of a word and of a block (`JPoints.Fast.toList_bitsLo
 for the offsets of a chunk that meet `JPoints.Fast.BlockSieve` and the edges of
 `JPoints.Fast.RowEdges`), the blocks of a run with the masks of its first block
 (`JPoints.Fast.toList_runBlocks`), the runs of a chunk between the ranges of the region
-(`JPoints.Fast.toList_runLoop`, by the ends of `JPoints.Fast.skipEnd` and the starts of
-`JPoints.Fast.nextStart`) and the chunks of a row (`JPoints.Fast.toList_chunkLoop`).
+(`JPoints.Fast.toList_runLast` for the range of one interval, `JPoints.Fast.toList_runRanges` for
+those of the intervals from the `i`-th on, `JPoints.Fast.toList_sieveChunk` for all of them) and
+the chunks of a row (`JPoints.Fast.toList_chunkLoop`).
 
 ## Main definitions
 
@@ -30,13 +31,13 @@ for the offsets of a chunk that meet `JPoints.Fast.BlockSieve` and the edges of
 * `JPoints.Fast.BlockSieve`: the reads of the word primes in the long table for the blocks of a
   chunk, and the bits `P k` that the first `k` of them keep.
 * `JPoints.Fast.RowEdges`: the edge masks of the rows, which keep the bits `E` of their positions.
-* `JPoints.Fast.inRanges`: whether a block lies in a range of the region that a row wrote after its
-  class offsets.
+* `JPoints.Fast.inRange`, `JPoints.Fast.inRanges`: whether a block lies in the range of an
+  interval, or in one of the ranges, of the region that a row wrote after its class offsets.
 
 ## Main statements
 
-* `JPoints.Fast.toList_blockLoop`, `JPoints.Fast.toList_runLoop`, `JPoints.Fast.toList_chunkLoop`:
-  the points of the blocks, the runs and the chunks of a row.
+* `JPoints.Fast.toList_blockLoop`, `JPoints.Fast.toList_sieveChunk`,
+  `JPoints.Fast.toList_chunkLoop`: the points of the blocks, the runs and the chunks of a row.
 
 ## Implementation notes
 
@@ -46,7 +47,10 @@ positions of a `List.range'` that the fill word, the edge masks `E` and the word
 mapped to `JPoints.Fast.survivorPoints`, and the eight words of a block, which are parameters of
 `JPoints.Fast.blockLoop`, as the list `[x₀, …, x₇]` read by `getElem!`, so that one hypothesis
 `∀ i < 8, ∀ kk < 64, …` covers all of them. The ranges of the region that a row writes after the
-`K` class offsets lie at the indices `K + 2 i` and `K + 2 i + 1`.
+`K` class offsets lie at the indices `K + 2 i` and `K + 2 i + 1`. A run cut by the range of an
+interval, clamped to the run (`JPoints.Fast.rangeLo`, `JPoints.Fast.rangeHi`), falls into the part
+below the range, the range and the part above it, and a block of the run lies in the range exactly
+when it lies in the middle part.
 -/
 
 @[expose] public section
@@ -403,111 +407,42 @@ theorem toList_runBlocks {ctx : Ctx} {X : Array UInt32} (hX : ctx.wps.usize ≤ 
 
 /-! ### The runs of a chunk -/
 
+/-- Whether the block `j` lies in the range of the interval `i` of the region that a row wrote
+into `co` (`JPoints.Fast.regionRanges`), at the indices `K + 2 i` and `K + 2 i + 1` for the `K`
+word primes. -/
+def inRange (ctx : Ctx) (co : Array UInt32) (i j : ℕ) : Bool :=
+  (co[ctx.wps.size + 2 * i]!).toNat ≤ j && j < (co[ctx.wps.size + 2 * i + 1]!).toNat
+
 /-- Whether the block `j` lies in one of the ranges of the blocks in the cuts of the region that
 the row wrote into `co` (`JPoints.Fast.regionRanges`), the range of the interval `i` at the
-indices `K + 2 i` and `K + 2 i + 1` for the `K` word primes. -/
+indices `K + 2 i` and `K + 2 i + 1` for the `K` word primes (`JPoints.Fast.inRange`). -/
 def inRanges (ctx : Ctx) (co : Array UInt32) (j : ℕ) : Bool :=
-  (List.range ctx.region.size).any fun i ↦
-    (co[ctx.wps.size + 2 * i]!).toNat ≤ j && j < (co[ctx.wps.size + 2 * i + 1]!).toNat
+  (List.range ctx.region.size).any (inRange ctx co · j)
 
 theorem inRanges_eq_true_iff (ctx : Ctx) (co : Array UInt32) (j : ℕ) :
     inRanges ctx co j = true ↔ ∃ i < ctx.region.size,
       (co[ctx.wps.size + 2 * i]!).toNat ≤ j ∧ j < (co[ctx.wps.size + 2 * i + 1]!).toNat := by
-  simp [inRanges]
+  simp [inRanges, inRange]
 
-/-- The end that `JPoints.Fast.skipEnd` finds is at least `e` and at least the end of each range
-of the intervals `i, …, n - 1` that contains `j`. -/
-private theorem le_skipEnd (co : Array UInt32) (base n : ℕ) (j : USize) (i : ℕ) (e : USize) :
-    e.toNat ≤ (skipEnd co base n j i e).toNat ∧
-      ∀ i' ≥ i, i' < n → (co[base + 2 * i']!).toNat ≤ j.toNat →
-        j.toNat < (co[base + 2 * i' + 1]!).toNat →
-        (co[base + 2 * i' + 1]!).toNat ≤ (skipEnd co base n j i e).toNat := by
-  fun_induction skipEnd co base n j i e with
-  | case1 i e hi l h ih =>
-    simp only [dite_eq_ite] at ih
-    have hl : l.toNat = (co[base + 2 * i]!).toNat := UInt32.toNat_toUSize _
-    have hh : h.toNat = (co[base + 2 * i + 1]!).toNat := UInt32.toNat_toUSize _
-    by_cases hc : (decide (l ≤ j) && decide (j < h) && decide (e < h)) = true <;>
-      simp only [hc, ↓reduceIte, Bool.false_eq_true] at ih ⊢ <;>
-      simp only [Bool.and_eq_true, decide_eq_true_eq, USize.le_iff_toNat_le,
-        USize.lt_iff_toNat_lt, not_and, Nat.not_lt] at hc <;>
-      refine ⟨by lia, fun i' h1 h2 h3 h4 ↦ ?_⟩ <;>
-      rcases Nat.eq_or_lt_of_le h1 with rfl | h1 <;> first | lia | exact ih.2 i' h1 h2 h3 h4
-  | case2 i e hi =>
-    exact ⟨le_rfl, fun i' h1 h2 ↦ absurd (Nat.lt_of_le_of_lt h1 h2) hi⟩
+/-- The range of the interval `i` clamped to the run `[j, je]` lies in it. -/
+private theorem rangeLo_rangeHi_le (ctx : Ctx) (co : Array UInt32) (i : ℕ) {j je : USize}
+    (h : j ≤ je) :
+    j.toNat ≤ (rangeLo ctx co i j je).toNat ∧
+      (rangeLo ctx co i j je).toNat ≤ (rangeHi ctx co i j je).toNat ∧
+      (rangeHi ctx co i j je).toNat ≤ je.toNat := by
+  rw [USize.le_iff_toNat_le] at h
+  simp only [rangeHi, rangeLo]
+  split_ifs <;> simp only [USize.lt_iff_toNat_lt, Nat.not_lt] at * <;> lia
 
-/-- The end that `JPoints.Fast.skipEnd` finds is `e` or the end of a range of the intervals below
-`n` that contains `j`. -/
-private theorem skipEnd_eq_or (co : Array UInt32) (base n : ℕ) (j : USize) (i : ℕ) (e : USize) :
-    skipEnd co base n j i e = e ∨ ∃ i' < n, (co[base + 2 * i']!).toNat ≤ j.toNat ∧
-      j.toNat < (co[base + 2 * i' + 1]!).toNat ∧
-      (skipEnd co base n j i e).toNat = (co[base + 2 * i' + 1]!).toNat := by
-  fun_induction skipEnd co base n j i e with
-  | case1 i e hi l h ih =>
-    simp only [dite_eq_ite] at ih
-    have hl : l.toNat = (co[base + 2 * i]!).toNat := UInt32.toNat_toUSize _
-    have hh : h.toNat = (co[base + 2 * i + 1]!).toNat := UInt32.toNat_toUSize _
-    by_cases hc : (decide (l ≤ j) && decide (j < h) && decide (e < h)) = true
-    · simp only [hc, ↓reduceIte] at ih ⊢
-      simp only [Bool.and_eq_true, decide_eq_true_eq, USize.le_iff_toNat_le,
-        USize.lt_iff_toNat_lt] at hc
-      rcases ih with ih | ih
-      · exact .inr ⟨i, hi, by lia, by lia, by rw [ih, hh]⟩
-      · exact .inr ih
-    · simpa only [hc, ↓reduceIte, Bool.false_eq_true] using ih
-  | case2 i e hi => exact .inl rfl
-
-/-- The start that `JPoints.Fast.nextStart` finds is at most `m` and at most each start above `j`
-of the ranges of the intervals `i, …, n - 1`. -/
-private theorem nextStart_le (co : Array UInt32) (base n : ℕ) (j : USize) (i : ℕ) (m : USize) :
-    (nextStart co base n j i m).toNat ≤ m.toNat ∧
-      ∀ i' ≥ i, i' < n → j.toNat < (co[base + 2 * i']!).toNat →
-        (nextStart co base n j i m).toNat ≤ (co[base + 2 * i']!).toNat := by
-  fun_induction nextStart co base n j i m with
-  | case1 i m hi l ih =>
-    have hl : l.toNat = (co[base + 2 * i]!).toNat := UInt32.toNat_toUSize _
-    by_cases hc : (decide (j < l) && decide (l < m)) = true <;>
-      simp only [hc, ↓reduceIte, Bool.false_eq_true] at ih ⊢ <;>
-      simp only [Bool.and_eq_true, decide_eq_true_eq, USize.lt_iff_toNat_lt, not_and,
-        Nat.not_lt] at hc <;>
-      refine ⟨by lia, fun i' h1 h2 h3 ↦ ?_⟩ <;>
-      rcases Nat.eq_or_lt_of_le h1 with rfl | h1 <;> first | lia | exact ih.2 i' h1 h2 h3
-  | case2 i m hi =>
-    exact ⟨le_rfl, fun i' h1 h2 ↦ absurd (Nat.lt_of_le_of_lt h1 h2) hi⟩
-
-private theorem lt_nextStart (co : Array UInt32) (base n : ℕ) {j : USize} (i : ℕ) {m : USize}
-    (h : j < m) : j < nextStart co base n j i m := by
-  fun_induction nextStart co base n j i m with
-  | case1 i m hi l ih =>
-    by_cases hc : (decide (j < l) && decide (l < m)) = true <;>
-      simp only [hc, ↓reduceIte, Bool.false_eq_true] at ih ⊢
-    · exact ih (by simp only [Bool.and_eq_true, decide_eq_true_eq] at hc; exact hc.1)
-    · exact ih h
-  | case2 i m hi => exact h
-
-private theorem inRanges_of_lt_skipEnd (ctx : Ctx) (co : Array UInt32) {j : USize}
-    (h : j < skipEnd co ctx.wps.size ctx.region.size j 0 j) {j' : ℕ} (h1 : j.toNat ≤ j')
-    (h2 : j' < (skipEnd co ctx.wps.size ctx.region.size j 0 j).toNat) :
-    inRanges ctx co j' = true := by
-  rcases skipEnd_eq_or co ctx.wps.size ctx.region.size j 0 j with h0 | ⟨i, hi, hl, -, hh⟩
-  · exact absurd h (by rw [h0]; exact USize.lt_irrefl j)
-  · exact (inRanges_eq_true_iff ..).2 ⟨i, hi, by lia, by lia⟩
-
-private theorem lt_skipEnd_of_inRanges (ctx : Ctx) (co : Array UInt32) {j : USize}
-    (h : inRanges ctx co j.toNat = true) : j < skipEnd co ctx.wps.size ctx.region.size j 0 j := by
-  obtain ⟨i, hi, hl, hh⟩ := (inRanges_eq_true_iff ..).1 h
-  exact USize.lt_iff_toNat_lt.2
-    (Nat.lt_of_lt_of_le hh ((le_skipEnd co _ _ j 0 j).2 i (Nat.zero_le i) hi hl hh))
-
-private theorem inRanges_eq_false_of_lt_nextStart (ctx : Ctx) (co : Array UInt32) {j je : USize}
-    (hj : inRanges ctx co j.toNat = false) {j' : ℕ} (h1 : j.toNat ≤ j')
-    (h2 : j' < (nextStart co ctx.wps.size ctx.region.size j 0 je).toNat) :
-    inRanges ctx co j' = false := by
-  refine Bool.eq_false_iff.2 fun h ↦ ?_
-  obtain ⟨i, hi, hl, hh⟩ := (inRanges_eq_true_iff ..).1 h
-  by_cases hlj : (co[ctx.wps.size + 2 * i]!).toNat ≤ j.toNat
-  · exact absurd ((inRanges_eq_true_iff ..).2 ⟨i, hi, hlj, by lia⟩) (by rw [hj]; decide)
-  · lia [(nextStart_le co ctx.wps.size ctx.region.size j 0 je).2 i (Nat.zero_le i) hi (by lia)]
+/-- A block of the run `[j, je)` lies in the range of the interval `i` exactly when it lies in the
+range clamped to the run. -/
+private theorem inRange_eq_of_le_of_lt (ctx : Ctx) (co : Array UInt32) (i : ℕ) {j je : USize}
+    {x : ℕ} (hj : j.toNat ≤ x) (hje : x < je.toNat) :
+    inRange ctx co i x = (decide ((rangeLo ctx co i j je).toNat ≤ x) &&
+      decide (x < (rangeHi ctx co i j je).toNat)) := by
+  simp only [inRange, rangeHi, rangeLo]
+  split_ifs <;> simp only [USize.lt_iff_toNat_lt, Nat.not_lt, UInt32.toNat_toUSize] at * <;>
+    grind
 
 /-- The points of the blocks `j, …, je - 1` split at the block `n`. -/
 private theorem flatMap_filter_range'_eq_append {α : Type} (B : ℕ → Bool) (g : ℕ → List α)
@@ -518,79 +453,127 @@ private theorem flatMap_filter_range'_eq_append {α : Type} (B : ℕ → Bool) (
   rw [← List.flatMap_append, ← List.filter_append, show 512 * n = 512 * j + 512 * (n - j) by lia,
     List.range'_append_1, show 512 * (n - j) + 512 * (je - n) = 512 * (je - j) by lia]
 
-/-- The next block `n'` of `JPoints.Fast.runLoop` after the block `j < je`, a block `n > j` clamped
-to the end `je` of the chunk, lies above `j` and at most at `je` and at `n`. -/
-private theorem toNat_clamp {j n je n' : USize} (hj : j < je) (hn : j < n)
-    (hn' : n' = if j < n ∧ n ≤ je then n else je) :
-    j.toNat < n'.toNat ∧ n'.toNat ≤ je.toNat ∧ n'.toNat ≤ n.toNat := by
-  rw [USize.lt_iff_toNat_lt] at hj hn
-  rw [hn']
+/-- The filter of the positions of the blocks `j, …, je - 1` by a test that agrees with another on
+them. -/
+private theorem filter_range'_congr {B B' : ℕ → Bool} {j je : ℕ}
+    (h : ∀ n, j ≤ n / 512 → n / 512 < je → B n = B' n) :
+    (List.range' (512 * j) (512 * (je - j))).filter B =
+      (List.range' (512 * j) (512 * (je - j))).filter B' :=
+  List.filter_congr fun n hn ↦ by
+    rw [List.mem_range'_1] at hn
+    exact h n (by lia) (by lia)
+
+/-- The filter of the positions of the blocks `j, …, je - 1` by a test that fails on them. -/
+private theorem filter_range'_eq_nil {B : ℕ → Bool} {j je : ℕ}
+    (h : ∀ n, j ≤ n / 512 → n / 512 < je → B n = false) :
+    (List.range' (512 * j) (512 * (je - j))).filter B = [] :=
+  List.filter_eq_nil_iff.2 fun n hn ↦ by
+    rw [List.mem_range'_1] at hn
+    simp [h n (by lia) (by lia)]
+
+/-- A run that is sieved only when it is not empty. -/
+private theorem toList_ite_lt {F : ℕ → Bool} {g : ℕ → List Point} {j je : USize}
+    {f : Array Point → Array Point}
+    (hf : j < je → ∀ out, (f out).toList = out.toList ++
+      ((List.range' (512 * j.toNat) (512 * (je.toNat - j.toNat))).filter F).flatMap g)
+    (out : Array Point) :
+    (if j < je then f out else out).toList = out.toList ++
+      ((List.range' (512 * j.toNat) (512 * (je.toNat - j.toNat))).filter F).flatMap g := by
   split_ifs with h
-  · rw [USize.le_iff_toNat_le] at h
-    lia
-  · simp only [USize.lt_iff_toNat_lt, USize.le_iff_toNat_le, not_and, Nat.not_le] at h
-    lia
+  · exact hf h out
+  · rw [Nat.sub_eq_zero_of_le (by rw [USize.lt_iff_toNat_lt] at h; lia)]
+    simp
 
-private theorem lt_dite_nextStart {co : Array UInt32} {base n : ℕ} {j e je : USize} (hj : j < je) :
-    j < if _ : j < e then e else nextStart co base n j 0 je := by
-  split_ifs with he
-  exacts [he, lt_nextStart co base n 0 hj]
+/-- The run `[j, je)` cut by the range of the interval `i`: the parts below and above the range,
+sieved by `f` for the blocks outside `B`, are the blocks of the run outside the range and `B`. -/
+private theorem toList_rangeSplit {ctx : Ctx} (co : Array UInt32) (i : ℕ) {j je : USize}
+    (hjje : j ≤ je) {B F : ℕ → Bool} {g : ℕ → List Point}
+    {f : USize → USize → Array Point → Array Point}
+    (hf : ∀ j' je', j.toNat ≤ j'.toNat → je'.toNat ≤ je.toNat → j' < je' → ∀ out,
+      (f j' je' out).toList = out.toList ++
+        ((List.range' (512 * j'.toNat) (512 * (je'.toNat - j'.toNat))).filter fun n ↦
+          !B (n / 512) && F n).flatMap g)
+    (out : Array Point) :
+    (let out := if j < rangeLo ctx co i j je then f j (rangeLo ctx co i j je) out else out
+      if rangeHi ctx co i j je < je then f (rangeHi ctx co i j je) je out else out).toList =
+      out.toList ++ ((List.range' (512 * j.toNat) (512 * (je.toNat - j.toNat))).filter fun n ↦
+        !(inRange ctx co i (n / 512) || B (n / 512)) && F n).flatMap g := by
+  obtain ⟨h1, h2, h3⟩ := rangeLo_rangeHi_le ctx co i hjje
+  have e (x : ℕ) (hx : j.toNat ≤ x) (hx' : x < je.toNat) := inRange_eq_of_le_of_lt ctx co i hx hx'
+  dsimp only
+  rw [toList_ite_lt (hf _ _ (by lia) le_rfl), toList_ite_lt (hf _ _ le_rfl (by lia)),
+    List.append_assoc, flatMap_filter_range'_eq_append _ _ h1 (h2.trans h3),
+    flatMap_filter_range'_eq_append _ _ h2 h3,
+    filter_range'_eq_nil (j := (rangeLo ctx co i j je).toNat) fun n hn hn' ↦ by
+      simp [e (n / 512) (by lia) (by lia), hn, hn'],
+    List.flatMap_nil, List.nil_append,
+    filter_range'_congr (j := j.toNat) (je := (rangeLo ctx co i j je).toNat)
+      (B := fun n ↦ !(inRange ctx co i (n / 512) || B (n / 512)) && F n)
+      (B' := fun n ↦ !B (n / 512) && F n) fun n hn hn' ↦ by
+        simp [e (n / 512) (by lia) (by lia), Nat.not_le.2 hn'],
+    filter_range'_congr (j := (rangeHi ctx co i j je).toNat)
+      (B := fun n ↦ !(inRange ctx co i (n / 512) || B (n / 512)) && F n)
+      (B' := fun n ↦ !B (n / 512) && F n) fun n hn hn' ↦ by
+        simp [e (n / 512) (by lia) (by lia), Nat.not_lt.2 hn]]
 
-private theorem filter_not_inRanges_eq_nil_of_skipEnd (ctx : Ctx) (co : Array UInt32) {j : USize}
-    (h : j < skipEnd co ctx.wps.size ctx.region.size j 0 j) {n : ℕ}
-    (hn : n ≤ (skipEnd co ctx.wps.size ctx.region.size j 0 j).toNat) (F E P : ℕ → Bool) :
-    (List.range' (512 * j.toNat) (512 * (n - j.toNat))).filter
-      (fun x ↦ !inRanges ctx co (x / 512) && F x && E x && P x) = [] :=
-  List.filter_eq_nil_iff.2 fun x hx ↦ by
-    rw [List.mem_range'_1] at hx
-    simp [inRanges_of_lt_skipEnd ctx co h (j' := x / 512) (by lia) (by lia)]
-
-private theorem filter_not_inRanges_eq_of_nextStart (ctx : Ctx) (co : Array UInt32) {j je : USize}
-    (hj : inRanges ctx co j.toNat = false) {n : ℕ}
-    (hn : n ≤ (nextStart co ctx.wps.size ctx.region.size j 0 je).toNat) (F E P : ℕ → Bool) :
-    (List.range' (512 * j.toNat) (512 * (n - j.toNat))).filter
-        (fun x ↦ !inRanges ctx co (x / 512) && F x && E x && P x) =
-      (List.range' (512 * j.toNat) (512 * (n - j.toNat))).filter fun x ↦ F x && E x && P x := by
-  refine List.filter_congr fun x hx ↦ ?_
-  rw [List.mem_range'_1] at hx
-  rw [inRanges_eq_false_of_lt_nextStart ctx co (je := je) hj (j' := x / 512) (by lia) (by lia)]
-  simp
-
-/-- The sieve of the blocks `j, …, je - 1` of a chunk, those in the ranges of the region in `co`
-skipped. -/
-theorem toList_runLoop {ctx : Ctx} (co : Array UInt32) {X : Array UInt32}
+/-- The sieve of the blocks `j, …, je - 1` of a chunk, those in the range of the interval `i` of the
+region in `co` skipped. -/
+theorem toList_runLast {ctx : Ctx} (co : Array UInt32) {X : Array UInt32}
     (hX : ctx.wps.usize ≤ X.usize) (a b : ℤ) (fill : UInt64) {cj' JE NB : ℕ} {E : ℕ → Bool}
     {P : ℕ → ℕ → Bool} (hS : BlockSieve ctx X cj' JE P) (hE : RowEdges ctx NB E) (hJE : JE ≤ NB)
-    {cj je : USize} (hcj : cj.toNat = cj') (hje : je.toNat ≤ JE) (j : USize) (hj : cj' ≤ j.toNat)
-    (out : Array Point) :
-    (runLoop ctx co X hX a b fill cj je j out).toList = out.toList ++
+    {cj : USize} (hcj : cj.toNat = cj') (i : ℕ) {j je : USize} (hj : cj' ≤ j.toNat)
+    (hjje : j ≤ je) (hje : je.toNat ≤ JE) (out : Array Point) :
+    (runLast ctx co X hX a b fill cj i j je out).toList = out.toList ++
       ((List.range' (512 * j.toNat) (512 * (je.toNat - j.toNat))).filter fun n ↦
-        !inRanges ctx co (n / 512) && fill.toBitVec.getLsbD (n % 64) && E n &&
-          P ctx.wps.size n).flatMap (survivorPoints ctx a b) := by
-  fun_induction runLoop ctx co X hX a b fill cj je j out with
-  | case1 j out hj' e n n' ih =>
-    simp only [dite_eq_ite] at ih
-    obtain ⟨h1, h2, h3⟩ := toNat_clamp (n := n) (n' := n') hj' (lt_dite_nextStart hj') dite_eq_ite
-    rw [ih (by lia), flatMap_filter_range'_eq_append _ _ h1.le h2]
-    by_cases he : j < e
-    · have hne : n = e := dite_eq_left he
-      rw [ite_eq_left he, filter_not_inRanges_eq_nil_of_skipEnd ctx co he
-        (hne ▸ h3 : n'.toNat ≤ e.toNat), List.flatMap_nil, List.nil_append]
-    · have hne : n = nextStart co ctx.wps.size ctx.region.size j 0 je := dite_eq_right he
-      have hsub : (n' - j).toNat = n'.toNat - j.toNat :=
-        USize.toNat_sub_of_le _ _ (USize.le_of_lt (USize.lt_iff_toNat_lt.2 h1))
-      rw [ite_eq_right he, toList_runBlocks hX a b fill hS hE hJE hcj hj (by rw [hsub]; lia)
-        (by rw [hsub]; lia), List.append_assoc, hsub, filter_not_inRanges_eq_of_nextStart ctx co
-          (Bool.eq_false_iff.2 fun h ↦ he (lt_skipEnd_of_inRanges ctx co h)) (hne ▸ h3)]
-  | case2 j out hj' =>
-    simp [Nat.sub_eq_zero_of_le (Nat.not_lt.1 fun h ↦ hj' (USize.lt_iff_toNat_lt.2 h))]
+        !inRange ctx co i (n / 512) &&
+          (fill.toBitVec.getLsbD (n % 64) && E n && P ctx.wps.size n)).flatMap
+        (survivorPoints ctx a b) :=
+  (toList_rangeSplit co i hjje (B := fun _ ↦ false)
+    (F := fun n ↦ fill.toBitVec.getLsbD (n % 64) && E n && P ctx.wps.size n)
+    (g := survivorPoints ctx a b)
+    (f := fun j' je' out ↦ runBlocks ctx X hX a b fill cj j' (je' - j') out)
+    (fun j' je' h1 h2 h3 out ↦ by
+      have hsub := USize.toNat_sub_of_le _ _ (USize.le_of_lt h3)
+      have h3' := USize.lt_iff_toNat_lt.1 h3
+      rw [toList_runBlocks hX a b fill hS hE hJE hcj (by lia) (by rw [hsub]; lia)
+        (by rw [hsub]; lia), hsub, Bool.not_false]
+      simp only [Bool.true_and]) out).trans (by simp only [Bool.or_false])
+
+/-- The sieve of the blocks `j, …, je - 1` of a chunk, those in the ranges of the intervals
+`i, i + 1, …` of the region in `co` skipped. -/
+theorem toList_runRanges {ctx : Ctx} (co : Array UInt32) {X : Array UInt32}
+    (hX : ctx.wps.usize ≤ X.usize) (a b : ℤ) (fill : UInt64) {cj' JE NB : ℕ} {E : ℕ → Bool}
+    {P : ℕ → ℕ → Bool} (hS : BlockSieve ctx X cj' JE P) (hE : RowEdges ctx NB E) (hJE : JE ≤ NB)
+    {cj : USize} (hcj : cj.toNat = cj') {i : ℕ} (hi : i < ctx.region.size) {j je : USize}
+    (hj : cj' ≤ j.toNat) (hjje : j ≤ je) (hje : je.toNat ≤ JE) (out : Array Point) :
+    (runRanges ctx co X hX a b fill cj i j je out).toList = out.toList ++
+      ((List.range' (512 * j.toNat) (512 * (je.toNat - j.toNat))).filter fun n ↦
+        !(List.range' i (ctx.region.size - i)).any (inRange ctx co · (n / 512)) &&
+          (fill.toBitVec.getLsbD (n % 64) && E n && P ctx.wps.size n)).flatMap
+        (survivorPoints ctx a b) := by
+  rw [runRanges]
+  by_cases h : i + 1 < ctx.region.size
+  · simp only [h, ↓reduceIte]
+    rw [show ctx.region.size - i = ctx.region.size - (i + 1) + 1 by lia, List.range'_succ]
+    simp only [List.any_cons]
+    exact toList_rangeSplit co i hjje
+      (B := fun x ↦ (List.range' (i + 1) (ctx.region.size - (i + 1))).any (inRange ctx co · x))
+      (F := fun n ↦ fill.toBitVec.getLsbD (n % 64) && E n && P ctx.wps.size n)
+      (fun j' je' h1 h2 h3 out ↦ toList_runRanges co hX a b fill hS hE hJE hcj h (by lia)
+        (USize.le_of_lt h3) (by lia) out) out
+  · simp only [h, ↓reduceIte]
+    rw [show ctx.region.size - i = 1 by lia,
+      toList_runLast co hX a b fill hS hE hJE hcj i hj hjje hje]
+    simp
+termination_by ctx.region.size - i
 
 theorem inRanges_eq_false_of_size_eq_zero {ctx : Ctx} (h : ctx.region.size = 0)
     (co : Array UInt32) (j : ℕ) : inRanges ctx co j = false := by
   simp [inRanges, h]
 
-/-- The sieve of the blocks `j, …, je - 1` of the chunk that starts at the block `j`. -/
-private theorem toList_sieveChunk {ctx : Ctx} (co : Array UInt32) {X : Array UInt32}
+/-- The sieve of the blocks `j, …, je - 1` of the chunk that starts at the block `j`, those in the
+ranges of the region in `co` skipped. -/
+theorem toList_sieveChunk {ctx : Ctx} (co : Array UInt32) {X : Array UInt32}
     (hX : ctx.wps.usize ≤ X.usize) (a b : ℤ) (fill : UInt64) {JE NB : ℕ} {E : ℕ → Bool}
     {P : ℕ → ℕ → Bool} {j je : USize} (hS : BlockSieve ctx X j.toNat JE P)
     (hE : RowEdges ctx NB E) (hJE : JE ≤ NB) (hj : j < je) (hje : je.toNat ≤ JE)
@@ -602,11 +585,15 @@ private theorem toList_sieveChunk {ctx : Ctx} (co : Array UInt32) {X : Array UIn
   have hj' := USize.lt_iff_toNat_lt.1 hj
   have hsub := USize.toNat_sub_of_le _ _ (USize.le_of_lt hj)
   rw [sieveChunk]
-  split_ifs with h0
+  split_ifs with h0 h1
   · rw [toList_runBlocks hX a b fill hS hE hJE rfl le_rfl (by rw [hsub]; lia) (by rw [hsub]; lia),
       hsub]
     simp only [inRanges_eq_false_of_size_eq_zero h0, Bool.not_false, Bool.true_and]
-  · exact toList_runLoop co hX a b fill hS hE hJE rfl hje j le_rfl out
+  · rw [toList_runLast co hX a b fill hS hE hJE rfl 0 le_rfl (USize.le_of_lt hj) hje]
+    simp [inRanges, h1, Bool.and_assoc]
+  · rw [toList_runRanges co hX a b fill hS hE hJE rfl (i := 0) (by lia) le_rfl (USize.le_of_lt hj)
+      hje]
+    simp [inRanges, List.range_eq_range', Bool.and_assoc]
 
 private theorem toNat_chunkEnd {nb cb j : USize} (hcb : 0 < cb.toNat) (hj : j < nb)
     (h : nb.toNat + cb.toNat < 2 ^ 32) :
