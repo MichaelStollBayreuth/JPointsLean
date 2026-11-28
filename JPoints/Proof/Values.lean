@@ -17,21 +17,26 @@ has the contract that it returns its value (`Std.WP.Id.triple_eq_run`): the mess
 (`JPoints.message_spec`), the integers of the coefficients (`JPoints.Cli.scanMpz_spec`), the index
 of a constant of the cost model by its name (`JPoints.Cli.costIndex_spec`), the format of `-f`
 (`JPoints.Cli.unescape_spec`) and the text of a point on GMP integers
-(`JPoints.Printf.printfMpz_spec`).
+(`JPoints.Printf.printfMpz_spec`). Conversely, the value of a program in `Id` meets the
+postcondition of a contract of it (`Std.WP.Id.run_of_triple`).
 
 ## Main statements
 
 * `Std.WP.Id.triple_eq_run`: a program in `Id` returns its value.
 * `Std.WP.Id.triple_of_run`: a contract of a program in `Id` from its value.
+* `Std.WP.Id.run_of_triple`: the value of a program in `Id` meets the postcondition of a contract.
 * `JPoints.message_spec`, `JPoints.Cli.scanMpz_spec`, `JPoints.Cli.costIndex_spec`,
   `JPoints.Cli.unescape_spec`, `JPoints.Printf.printfMpz_spec`: the components that return their
   values.
 
 ## Implementation notes
 
-`Std.WP.Id.triple_eq_run` and `Std.WP.Id.triple_of_run` are candidates for `Std.WP`, next to
-`Std.WP.Id.of_run_eq_wp`. The contracts by value keep the components opaque in the verification
-conditions of their callers, which name their values by `Id.run`.
+`Std.WP.Id.triple_eq_run`, `Std.WP.Id.triple_of_run` and `Std.WP.Id.run_of_triple` are
+candidates for `Std.WP`, next to `Std.WP.Id.of_run_eq_wp`. The contracts by value keep the
+components opaque in the verification conditions of their callers, which name their values by
+`Id.run`. `Std.WP.Id.run_of_triple` is proved for a program that is a variable: its instances need
+no kernel to unfold the program in order to compare `wp x Q` with `Q x.run`, which some external
+checkers do by computing the program, a loop with fixed bounds over arrays of a known size in full.
 -/
 
 @[expose] public section
@@ -51,6 +56,13 @@ logic. -/
 theorem Std.WP.Id.triple_of_run {α : Type u} {P : Prop} {Q : α → Prop} {x : Id α}
     (h : P → Q x.run) : ⦃ P ⦄ x ⦃ Q ⦄ :=
   ⟨h⟩
+
+/-- The value `x.run` of a program `x` in `Id` meets the postcondition of a contract of `x` where
+the precondition holds. -/
+@[elab_without_expected_type]
+theorem Std.WP.Id.run_of_triple {α : Type u} {P : Prop} {Q : α → Prop} {x : Id α}
+    (h : ⦃ P ⦄ x ⦃ Q ⦄) (hp : P) : Q x.run :=
+  h.le_wp hp
 
 namespace JPoints
 

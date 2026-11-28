@@ -100,9 +100,8 @@ theorem isTwoadicTable_twoadicFor {cs : List ℤ} {u : Bool}
       (twoadicFor cs u).alive := by
   cases u
   · simp [twoadicFor] at h
-  · exact (twoadicTable_spec ((List.range 7).map (cs.getD · 0)).toArray
-      (kummerInit ((List.range 7).map (cs.getD · 0)).toArray) (.replicate 4096 0)
-      (.replicate 4096 false)).le_wp ⟨rfl, by simp, by simp⟩
+  · simp only [twoadicFor, ↓reduceIte]
+    exact isTwoadicTable_twoadicTable _ Array.size_replicate Array.size_replicate
 
 private theorem exists_mkCtx_eq_twoadicFor (cs : List ℤ) (deg H rows : ℕ) (all : Bool)
     (W : Option ℕ) (tu : Tuning) :

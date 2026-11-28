@@ -13,6 +13,7 @@ import JPoints.Proof.Bits
 import JPoints.Proof.Containers
 import JPoints.Proof.Kummer
 import JPoints.Proof.Order
+import JPoints.Proof.Values
 import JPoints.Proof.VCSimp
 import Mathlib.Data.Nat.Factorization.Basic
 import Mathlib.Tactic.IntervalCases
@@ -39,9 +40,10 @@ quadratic equations (`JPoints.twoadicSol_spec`), the coefficients of the curve a
 (`JPoints.twoadicPowers_spec`) and the value of the quartic (`JPoints.twoadicK0_spec`). The test of
 a triple of residues admits it when the condition at 2 holds (`JPoints.twoadicAdmits_spec`,
 `JPoints.twoadicCell_spec`), so that the row of a class (`JPoints.twoadicRow_spec`), the classes
-(`JPoints.twoadicClasses_spec`) and the table (`JPoints.twoadicTable_spec`) keep every class not
-all even at which it holds (`JPoints.IsTwoadicTable`): the condition at 2 that the sieve uses
-admits every point (`JPoints.TwoAdic.sound_of_isTwoadicTable`).
+(`JPoints.twoadicClasses_spec`) and the table (`JPoints.twoadicTable_spec`, for its value
+`JPoints.isTwoadicTable_twoadicTable`) keep every class not all even at which it holds
+(`JPoints.IsTwoadicTable`): the condition at 2 that the sieve uses admits every point
+(`JPoints.TwoAdic.sound_of_isTwoadicTable`).
 
 ## Main definitions
 
@@ -78,7 +80,9 @@ The contracts are on the modulus `64`, the only one that `twoadic_init` uses. Th
 `JPoints.twoadicRow` that repeats the word of a modulus below `64` is never entered. The contracts
 that a caller with computed arguments uses take the facts on them as preconditions, those of the
 components that their callers pass on (the tables, the powers) as hypotheses outside the triple; a
-private form with these hypotheses outside the triple is the one that `vcgen` proves.
+private form with these hypotheses outside the triple is the one that `vcgen` proves. The value of
+the table, `JPoints.isTwoadicTable_twoadicTable`, holds for arrays of any content, so that its
+instance at the arrays of zeros of a caller needs no kernel to compute the table.
 -/
 
 @[expose] public section
@@ -1169,6 +1173,15 @@ theorem twoadicTable_spec (coeffs : Array ℤ) (k : KummerCoeffs) (masks : Array
     twoadicTable coeffs k masks alive
     ⦃ fun r ↦ IsTwoadicTable coeffs r.masks r.alive ⦄ :=
   ⟨fun ⟨hk, hs⟩ ↦ hk ▸ (twoadicTable_spec_kummerInit coeffs masks alive).le_wp hs⟩
+
+/-- The table modulo `64` of `JPoints.twoadicTable` at the coefficients `kummer_init(coeffs)` of the
+quartic keeps the classes of the condition at 2 (`JPoints.IsTwoadicTable`), for arrays of the
+`64 × 64` classes of any content. -/
+theorem isTwoadicTable_twoadicTable (coeffs : Array ℤ) {masks : Array UInt64}
+    {alive : Array Bool} (hm : masks.size = 64 * 64) (ha : alive.size = 64 * 64) :
+    IsTwoadicTable coeffs (twoadicTable coeffs (kummerInit coeffs) masks alive).run.masks
+      (twoadicTable coeffs (kummerInit coeffs) masks alive).run.alive :=
+  Std.WP.Id.run_of_triple (twoadicTable_spec _ _ _ _) ⟨rfl, hm, ha⟩
 
 /-! ### The condition at 2 admits every point -/
 
