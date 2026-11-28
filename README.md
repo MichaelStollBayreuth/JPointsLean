@@ -11,7 +11,8 @@ that finds the rational points of bounded height on the Jacobian of a curve of g
 `y² = f(x)` with `f` of degree 5 or 6, by sieving the first three coordinates of their images on
 the Kummer surface; with proofs that the program of the model prints exactly the points of a short
 specification, in the order of the specification, for every choice of the sieve, and a record of
-which Lean definition models which lines of C. It does for `j-points` what
+which Lean definition models which lines of C; and with a fast search of its own, the program
+`j-points-lean`, proved to list the same points in the same order. It does for `j-points` what
 [RatpointsLean](https://github.com/MichaelStollBayreuth/RatpointsLean) does for `ratpoints`, from
 which `j-points` descends. Several parts are adapted from RatpointsLean, each file saying so in its
 header: the doubles of the model with their rounding and their proofs, the reading of the numbers
@@ -81,6 +82,19 @@ reference lists of `testbase4` in the C repository (the 61 curves of `testcurves
 with and without `-a`), which Magma made with its Kummer package by a brute force of its own,
 independently of `j-points` (`mkref4.m`), and with `j-points` itself (`scripts/brutetest.py`).
 
+The fast search of `j-points-lean` (`JPoints/Fast`), a sieve of its own on Lean core, `Std` and the
+model, built for speed and not a model of the C code, is proved to list the points of the
+brute-force reference in their order, for every tuning of its sieve and without hypotheses
+(`JPoints.Fast.fastPointsWith_eq_bruteForce`), and under `-1` the first of them
+(`JPoints.Fast.fastFirstWith_eq_head?`), in `JPoints/Proof/FastSearch.lean`. So the program, which
+runs it on the curve searched and takes the points back to the curve given, lists the points of the
+specification in the order of `j-points`, and under `-1` the first of them
+(`JPoints.Fast.orderedPoints_eq_map_fastPointsWith`,
+`JPoints.Fast.head?_orderedPoints_eq_map_fastFirstWith`, `JPoints/Proof/FastCli.lean`). Its real
+region rests on checks in exact arithmetic, so that these theorems do not assume Sturm's theorem;
+beyond at most seven coefficients, the degree at least 5 and `H ≤ 2 ^ 26` the fast search is the
+brute force.
+
 Comparator certifies fourteen statements: the four theorems on the program under `-q`, the points of
 the specification and their distinctness, four on the brute-force reference, and four on the fast
 search `j-points-lean` (it lists the points of the brute-force reference, under `-1` the first of
@@ -99,12 +113,16 @@ only, and none has a `sorry`.
   program (`JPoints.Program.run`), `read_input` and its globals (`JPoints.Cli.readInput`,
   `JPoints.Cli.Input`), the formats of `-f` (`JPoints.Printf.parseFormat`) with the rules of
   `printf` by which they print (`JPoints.Printf.render`, `JPoints.Printf.printLong`), and the
-  brute-force reference (`JPoints.bruteForce`).
+  brute-force reference (`JPoints.bruteForce`); and of the fast search the search with its tuning
+  (`JPoints.Fast.fastPointsWith`, `JPoints.Fast.fastFirstWith`, `JPoints.Fast.Tuning`) and its
+  copies of the curve searched and of the map back (`JPoints.Fast.searchedCoeffs`,
+  `JPoints.Fast.backPoint`).
 - Lean's kernel and Comparator.
-- That `j-points-model` writes the text of `JPoints.Program.run` and returns its exit status, and
-  that Lean's compiler and runtime run the definitions as they are: the model has no `partial`,
-  `unsafe`, `implemented_by` or `extern` (`scripts/check_layout.py`), so the compiled code is that
-  of the definitions that the proofs see.
+- That `j-points-model` writes the text of `JPoints.Program.run` and returns its exit status, that
+  `j-points-lean` prints the lines of `JPoints.Fast.Cli.lines`, and that Lean's compiler and runtime
+  run the definitions as they are: the model and the fast search have no `partial`, `unsafe`,
+  `implemented_by` or `extern` (`scripts/check_layout.py`), so the compiled code is that of the
+  definitions that the proofs see.
 - Sturm's theorem (`JPoints.SturmTheorem`), in the runs that assume it.
 
 ## What is not verified
@@ -139,6 +157,11 @@ only, and none has a `sorry`.
   admitted format.
 - The numbers of the survivors of the stages in the report without `-q`: the theorem on that report
   says only that some totals of the counters are printed.
+- The command line and the text of `j-points-lean`: that it reads the coefficients, the height bound
+  and its options as `j-points` does and prints each point as the line that `j-points -q` prints for
+  it. The theorems are about the lists of its points; `scripts/fasttest.py` compares the two
+  programs line by line on the test curves of the C repository, with Lean's runtime set to stop at a
+  panic.
 
 ## The programs
 
@@ -152,6 +175,24 @@ does not admit. For instance, the points of height at most 30 on
 ```console
 $ lake build j-points-model
 $ .lake/build/bin/j-points-model '21 116 171 128 55 12 1' 30 -q
+(0, 0, 1, -19)
+(0, 1, -2, 26)
+(1, -6, -1, -24)
+(1, -4, -3, 28)
+```
+
+`j-points-lean 'a_0 a_1 ... a_d' H [-a] [-w W] [-1] [-q]` prints the points that
+`j-points 'a_0 a_1 ... a_d' H -q` prints, with its options `-a`, `-w` and `-1`, one per line, by the
+fast search (`JPoints.Fast.Cli.run`); `-q` changes nothing. The options `-t2 0|1` (the
+condition at 2), `-tw n` (the largest number of the word primes), `-tb n` (the number of the bit
+primes), `-tr 0|1` (the real region) and `-tL n` (the largest number of the words of a chunk of a
+row) override the choices of its sieve (`JPoints.Fast.Tuning`) and never change what it prints. It
+refuses more than seven coefficients, a degree below 5, a polynomial that is not squarefree and a
+height bound outside `[1, 2^26]`. For instance, on the curve above:
+
+```console
+$ lake build j-points-lean
+$ .lake/build/bin/j-points-lean '21 116 171 128 55 12 1' 30
 (0, 0, 1, -19)
 (0, 1, -2, 26)
 (1, -6, -1, -24)
@@ -181,8 +222,11 @@ $ .lake/build/bin/j-points-brute '1 0 0 0 0 1' 10
   triple) for each component of the model, proved by `vcgen`, and the main theorems in
   `JPoints/Proof/Main.lean`.
 - `JPoints/Mathlib`: lemmas that belong in Mathlib.
+- `JPoints/Fast`: the fast search of `j-points-lean`, plain code on Lean core, `Std` and the model,
+  not a model of the C code; its proofs are `JPoints/Proof/Fast*.lean`.
 - `BruteMain.lean`: the program `j-points-brute`, the brute-force reference.
 - `ModelMain.lean`: the program `j-points-model`, the faithful model of `j-points`.
+- `FastMain.lean`: the program `j-points-lean`, the fast search.
 - `comparator/`: the comparator challenge, its solution and the description of the statements.
 - `correspondence/`: the record of which Lean declaration models which lines of the C code, and
   which lines are excluded from the model and why (`README.md` there).
@@ -194,7 +238,7 @@ $ .lake/build/bin/j-points-brute '1 0 0 0 0 1' 10
   [formalization.yaml](https://github.com/mathlib-initiative/formalization.yaml) (v0.4).
 - `scripts/`: the checks, each script with its tests (`test_*.py`):
   - `check_layout.py`: the imports of each part, no `partial`, `unsafe`, `implemented_by` or
-    `extern` in the model, no `native_decide` anywhere;
+    `extern` in the model and the fast search, no `native_decide` anywhere;
   - `style_lint.py`: the style lint;
   - `correspondence.py`: the check of the correspondence record, which reads the docstrings of the
     model with `Correspondence.lean`;
@@ -203,6 +247,8 @@ $ .lake/build/bin/j-points-brute '1 0 0 0 0 1' 10
     errors, random command lines and failed writes, compared byte for byte; on the formats of `-f`
     that the model refuses only the model runs, and its refusal is checked;
   - `brutetest.py`: the test of the brute-force reference;
+  - `fasttest.py`: the test of `j-points-lean` against `j-points -q`, line by line, on the curves of
+    `testcurves2` and `testcurves-rich` at a few heights, with the option sets of the script;
   - `constants_check.py`: the build of the model and the proofs with other values of the
     compile-time constants, each variant meeting the facts about them that the proofs use;
   - `run-comparator.sh`: the comparator run.
@@ -228,14 +274,15 @@ Then:
 lake exe cache get                        # Mathlib's build
 lake build --wfail JPointsModel           # the model, without Mathlib
 lake build --wfail JPoints                # the specification and the proofs
-lake build j-points-model j-points-brute  # the two programs
+lake build j-points-model j-points-brute j-points-lean  # the three programs
 python3 scripts/check_layout.py
-python3 scripts/style_lint.py JPoints BruteMain.lean ModelMain.lean
+python3 scripts/style_lint.py JPoints BruteMain.lean FastMain.lean ModelMain.lean
 python3 -m unittest discover -s scripts -p 'test_*.py'
 scripts/run-comparator.sh --paranoid      # comparator
 python3 scripts/correspondence.py check --complete --repo J   # the record of the C code
 python3 scripts/correspondence.py coverage --repo J           # the lines of C not recorded
 python3 scripts/brutetest.py --repo J --jpoints J/j-points    # the brute-force reference
+python3 scripts/fasttest.py --repo J --jpoints J/j-points     # the fast search against C
 python3 scripts/difftest.py --repo J --c J/j-points           # the model's program against C
 python3 scripts/difftest.py --repo J --c J/j-points --sets ci # the reduced set of CI
 python3 scripts/constants_check.py --workdir tmp/constants-check --targets JPointsModel,JPoints

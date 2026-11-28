@@ -18,7 +18,10 @@ project:
     program prints under -q exactly the points of a short specification on Mathlib, in the order of
     the C program, each once, only the first under -1, in a format of -f that the model admits, and
     exits with the status 0, assuming Sturm's theorem (unless the sieve has no primes at all, which
-    -N 0 gives); a correspondence record and differential tests link the model to the C code.
+    -N 0 gives); a correspondence record and differential tests link the model to the C code. Beside
+    the model, a fast search of its own, the program j-points-lean on Lean core, Std and the model,
+    is proved to list the same points in the same order, for every tuning of its sieve and without
+    hypotheses.
   authors: ["Michael Stoll"]
   responsible_maintainers: ["Michael Stoll"]
   license: "Apache-2.0"
@@ -153,7 +156,12 @@ status:
     suites of the C repository, random curves, the options, the errors, random command lines and
     failed writes; and the brute-force reference, run as j-points-brute, agrees with the 122 lists
     of points that Magma's Kummer package made independently for the curves of the C repository's
-    test4, and with j-points.
+    test4, and with j-points. The fast search j-points-lean (JPoints/Fast), a sieve not faithful to
+    the C code, is proved to list the points of the brute-force reference in their order for every
+    tuning, under -1 the first of them, and so to print the points of the specification in the order
+    of j-points (JPoints.Fast.fastPointsWith_eq_bruteForce,
+    JPoints.Fast.orderedPoints_eq_map_fastPointsWith), without Sturm's theorem, as its real region
+    rests on checks in exact arithmetic; scripts/fasttest.py compares it with j-points line by line.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -267,14 +275,15 @@ automation:
         the code, each finding checked by a second agent; mechanical sweeps (docstrings, the private
         modifiers, the facts of the lia calls, the spelling) and the checks of the blueprint ran on
         Claude Sonnet 5.5, the rest on Claude Opus 5.5. The model's program is compared with the C
-        program by the differential tests (scripts/difftest.py), and the library is also built with
-        other values of the compile-time constants of the C code, the doubles TUBE_EPS, TUBE_BIG and
-        ROW_BEYOND and the constants of the cost model among them, each set a build that the C code
-        admits (scripts/constants_check.py, run on demand), to check that no proof depends on their
-        values beyond the facts of JPoints.Proof.Constants. The statements of
-        comparator/challenges.json are certified with Lake's lake comparator --paranoid (Lean
-        v4.35.0 and later), which builds and exports the project in a sandbox and checks the export
-        with Lean's kernel and the five external checkers bundled with Lean.
+        program by the differential tests (scripts/difftest.py), and the fast search with it by
+        scripts/fasttest.py, and the library is also built with other values of the compile-time
+        constants of the C code, the doubles TUBE_EPS, TUBE_BIG and ROW_BEYOND and the constants of
+        the cost model among them, each set a build that the C code admits
+        (scripts/constants_check.py, run on demand), to check that no proof depends on their values
+        beyond the facts of JPoints.Proof.Constants. The statements of comparator/challenges.json
+        are certified with Lake's lake comparator --paranoid (Lean v4.35.0 and later), which builds
+        and exports the project in a sandbox and checks the export with Lean's kernel and the five
+        external checkers bundled with Lean.
       cost:
         wall_time: ""
         spend_usd: "subscription-based usage"
@@ -293,7 +302,12 @@ automation:
         simplified the proofs. The blueprint was written last, for the final state: a plan of its
         nodes with the edges taken from the Lean dependencies, the chapters drafted in parallel and
         each checked by a second agent, then read and corrected in the main session; its links to
-        the C code were checked against the C code and locked.
+        the C code were checked against the C code and locked. After the release, the fast search
+        j-points-lean was designed in the main session from the fast search of RatpointsLean and
+        from measurements, built and proved by sub-agents in separate copies against its contract
+        (the list of the brute-force reference, for every tuning), audited by file groups with the
+        findings applied by agents, and transplanted through the verification chain; its blueprint
+        chapter was drafted by an agent and read and corrected in the main session.
   spend_usd: "subscription-based usage (no metered API spend)"
   notes: >
     The model is that of j-points 3.0.2. Release 3.0.1 fixes the defects of the C code that an audit
@@ -355,7 +369,9 @@ alignment:
         JPoints.poly); the brute-force reference JPoints.bruteForce, which tests every coprime
         triple of the box by the exact check of j-points, lists exactly these points, each once,
         for every curve that the program does not refuse (JPoints.mem_bruteForce_iff,
-        JPoints.nodup_bruteForce), both certified by comparator
+        JPoints.nodup_bruteForce), both certified by comparator; the fast search j-points-lean lists
+        the same points in the same order (JPoints.Fast.fastPointsWith_eq_bruteForce,
+        JPoints.Fast.orderedPoints_eq_map_fastPointsWith), certified by comparator too
     - source: "the order in which j-points finds the points"
       lean: "JPoints.orderedPoints"
       module: "JPoints.Spec.Basic"
