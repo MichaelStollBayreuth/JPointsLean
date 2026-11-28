@@ -51,7 +51,8 @@ quadratic `a t² - b t + c` has a root in it) are skipped.
 * `JPoints.Fast.blockLoop`: the sieve of a row, eight words at a time, from the long table.
 * `JPoints.Fast.rowOffsets`, `JPoints.Fast.nextOffsets`: the class offsets of the rows in the long
   table, computed for the first row of each first coordinate and stepped from row to row.
-* `JPoints.Fast.chunkLoop`: the sieve of a row of more than one chunk, chunk by chunk.
+* `JPoints.Fast.chunkLoop`: the sieve of a row of more than one chunk, chunk by chunk, those in the
+  ranges of the real region skipped (`JPoints.Fast.coverEnd`).
 * `JPoints.Fast.regionRanges`, `JPoints.Fast.runRanges`: the blocks of a row in the cuts of the
   real region, and the sieve of the others.
 * `JPoints.Fast.search`: the points of both passes, in an array.
@@ -85,9 +86,12 @@ in the cuts of the region; the cuts are computed in `Int64` (`JPoints.Fast.Regio
 a chunk of a row is cut by the range of each interval in turn, every part by the ranges of the next
 intervals (`JPoints.Fast.runRanges`), so that the block loop runs once for each run of blocks
 between the ranges, with the masks of the row's ends where a run meets them, and no range is read
-more than once for each part. The points are pushed onto an array in the order of the
-search. The arrays are threaded linearly, so that they are updated in place; `Array.markLinear`
-marks them, so that a run with `LEAN_ABORT_ON_NONLINEAR=1` stops at a copy.
+more than once for each part. A chunk whose blocks all lie in the ranges is skipped without its
+offsets, with the chunks after it up to the one that contains the end of the ranges from its first
+block on (`JPoints.Fast.coverEnd`), so that a row that the region cuts whole costs its cuts and one
+test. The points are pushed onto an array in the order of the search. The arrays are threaded
+linearly, so that they are updated in place; `Array.markLinear` marks them, so that a run with
+`LEAN_ABORT_ON_NONLINEAR=1` stops at a copy.
 
 Which primes and tables the search uses changes its speed, never its result, since every triple over
 which a point lies passes the tests of every odd prime (`JPoints.refAdmits12_of_hasPointOver`) and
@@ -759,6 +763,21 @@ def runRanges (ctx : Ctx) (co cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usi
   else runLast ctx co cw hcw a b fill cj i j je out
 termination_by ctx.region.size - i
 
+/-- The end of the blocks from the block `j` on that lie in the ranges of the region that a row
+wrote into `co` after its class offsets (`JPoints.Fast.regionRanges`), by the ranges of the
+intervals `i, i + 1, …` in turn, the range of the interval `i` at the indices `k` and `k + 1` (the
+search starts from `i = 0` and `k = ctx.wps.size`): `j` moved to the end of each range that
+contains it, up to the last interval or the end of `co`, so that every block from `j` up to the
+result lies in a range. -/
+def coverEnd (ctx : Ctx) (co : Array UInt32) (i k j : USize) : USize :=
+  if h : i < ctx.region.usize ∧ k < co.usize ∧ k + 1 < co.usize then
+    let e := (co.uget (k + 1) (Array.toNat_lt_size_of_lt_usize h.2.2)).toUSize
+    coverEnd ctx co (i + 1) (k + 2)
+      (if (co.uget k (Array.toNat_lt_size_of_lt_usize h.2.1)).toUSize ≤ j ∧ j < e then e else j)
+  else j
+termination_by ctx.region.usize.toNat - i.toNat
+decreasing_by exact USize.toNat_sub_toNat_add_one_lt h.1
+
 /-- The end of the chunk of a row of `nb` blocks that starts at the block `j`, for chunks of `cb`
 blocks: `j + cb`, or `nb` for the last chunk. -/
 @[inline] def chunkEnd (nb cb j : USize) : USize :=
@@ -790,14 +809,26 @@ more. -/
 whose first block is `j`, pushed (`JPoints.Fast.sieveChunk`), and the offsets `cw` of the last of
 them: a chunk has `ctx.cb` blocks, the last one those up to the end of the row
 (`JPoints.Fast.chunkEnd`); the offsets of the chunk `0` are the class offsets `co`, those of a
-chunk `c ≥ 1` are computed into `cw` (`JPoints.Fast.chunkOffsets`). -/
+chunk `c ≥ 1` are computed into `cw` (`JPoints.Fast.chunkOffsets`). A chunk whose blocks all lie
+in the ranges of the region in `co` is skipped without its offsets, together with the chunks after
+it up to the one that contains the end `e` of the ranges from its first block on
+(`JPoints.Fast.coverEnd`): the loop goes on from the first block of the chunk `e / ctx.cb` (from
+the next chunk, should that block not lie after the chunk), or ends when `e` reaches the end of
+the row. -/
 def chunkLoop (ctx : Ctx) (co : Array UInt32) (hco : ctx.wps.usize ≤ co.usize) (a b : Int)
     (fill : UInt64) (c j : USize) (out : Array Point)
     (cw : { cw : Array UInt32 // ctx.wps.usize ≤ cw.usize }) :
     Array Point × { cw : Array UInt32 // ctx.wps.usize ≤ cw.usize } :=
   if j < ctx.nb then
     let je := chunkEnd ctx.nb ctx.cb j
-    if c = 0 then
+    let e := coverEnd ctx co 0 ctx.wps.usize j
+    if je ≤ e then
+      if e < ctx.nb then
+        let c' := e / ctx.cb
+        if je ≤ c' * ctx.cb then chunkLoop ctx co hco a b fill c' (c' * ctx.cb) out cw
+        else chunkLoop ctx co hco a b fill (c + 1) je out cw
+      else (out, cw)
+    else if c = 0 then
       chunkLoop ctx co hco a b fill 1 je (sieveChunk ctx co co hco a b fill j je out) cw
     else
       let ⟨cw, hcw⟩ := chunkOffsets ctx co hco c 0 cw.1 cw.2
@@ -1099,6 +1130,19 @@ private def directOffsets (ctx : Ctx) (a m : Nat) (b : Int) (n : Nat) : List (Li
     ctx.cb == (L / 8).toUSize && ctx₀.cb == 3 &&
       [(1, 600), (0, 600), (220, -600), (3, -600), (1, -1), (5, 77)].all fun (a, b) ↦
         rowPoints ctx a b == rowPoints ctx₀ a b
+
+-- Rows of three blocks at `H = 600` in chunks of one block on a curve with `f < 0` on the whole
+-- line, whose region cuts the rows of `a = 0` and some rows of `a > 0` whole and others from their
+-- first block up to the first, the second or the third block, so that the chunk loop ends or
+-- jumps over the chunks in the cut, against the rows of one chunk.
+#guard
+  let ctx₀ := mkCtx [-3, 0, 1, 0, 0, 0, -2] 6 600 1 true none
+    { words := some 2, bits := some 0, region := some true }
+  let ctx := mkCtx [-3, 0, 1, 0, 0, 0, -2] 6 600 1 true none
+    { words := some 2, bits := some 0, region := some true, chunk := some 8 }
+  ctx.cb == 1 && ctx.region.size == 1 &&
+    [(0, 5), (1, -1), (1, -40), (1, -60), (3, -40), (0, 0)].all fun (a, b) ↦
+      rowPoints ctx a b == rowPoints ctx₀ a b
 
 -- The search with rows of two blocks in chunks of one block, with the region, against the search
 -- with rows of one chunk.

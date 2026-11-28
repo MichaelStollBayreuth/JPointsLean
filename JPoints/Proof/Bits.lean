@@ -15,9 +15,9 @@ core lacks, under their names in the namespaces of Lean core: the bits, masks an
 unsigned 64-bit words, the words with one bit set, the lowest bit of a word shifted, the bits of
 the words of an array with a bit set, the reciprocal of a number below `2 ^ 32` in words, the bits
 of a word as those of its value and of its bytes, a word without set bits, the sums, products and
-residues of words of type `UInt64` and `USize` that do not wrap around, and the sums, arithmetic
-shifts, minima and maxima of words of type `Int64`. The lemmas on arrays, lists, ranges, natural
-numbers and integers are in `JPoints.Proof.Containers`.
+residues of words of type `UInt64` and `USize` that do not wrap around, the multiple `x / y * y` of
+words of type `USize`, and the sums, arithmetic shifts, minima and maxima of words of type `Int64`.
+The lemmas on arrays, lists, ranges, natural numbers and integers are in `JPoints.Proof.Containers`.
 
 ## Main statements
 
@@ -308,6 +308,10 @@ theorem toNat_add_of_lt {x y : USize} (h : x.toNat + y.toNat < 2 ^ 32) :
 theorem toNat_mul_of_lt {x y : USize} (h : x.toNat * y.toNat < 2 ^ 32) :
     (x * y).toNat = x.toNat * y.toNat := by
   rw [USize.toNat_mul, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h USize.le_size)]
+
+theorem toNat_div_mul (x y : USize) : (x / y * y).toNat = x.toNat / y.toNat * y.toNat := by
+  rw [USize.toNat_mul, USize.toNat_div, Nat.mod_eq_of_lt
+    (Nat.lt_of_le_of_lt (Nat.div_mul_le_self _ _) (USize.toNat_lt_two_pow_numBits x))]
 
 theorem toUInt64_eq_toNat_toUInt64 (n : USize) : n.toUInt64 = n.toNat.toUInt64 :=
   (UInt64.ofNat_uSizeToNat n).symm

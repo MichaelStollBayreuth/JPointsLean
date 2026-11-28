@@ -22,7 +22,8 @@ for the offsets of a chunk that meet `JPoints.Fast.BlockSieve` and the edges of
 (`JPoints.Fast.toList_runBlocks`), the runs of a chunk between the ranges of the region
 (`JPoints.Fast.toList_runLast` for the range of one interval, `JPoints.Fast.toList_runRanges` for
 those of the intervals from the `i`-th on, `JPoints.Fast.toList_sieveChunk` for all of them) and
-the chunks of a row (`JPoints.Fast.toList_chunkLoop`).
+the chunks of a row (`JPoints.Fast.toList_chunkLoop`), the blocks that it skips in the ranges of
+the region (`JPoints.Fast.inRanges_eq_true_of_le_of_lt_coverEnd`).
 
 ## Main definitions
 
@@ -50,7 +51,8 @@ mapped to `JPoints.Fast.survivorPoints`, and the eight words of a block, which a
 `K` class offsets lie at the indices `K + 2 i` and `K + 2 i + 1`. A run cut by the range of an
 interval, clamped to the run (`JPoints.Fast.rangeLo`, `JPoints.Fast.rangeHi`), falls into the part
 below the range, the range and the part above it, and a block of the run lies in the range exactly
-when it lies in the middle part.
+when it lies in the middle part. The chunk loop skips only blocks from `j` up to
+`JPoints.Fast.coverEnd`, which lie in the ranges, so that the filter keeps none of their positions.
 -/
 
 @[expose] public section
@@ -595,6 +597,47 @@ theorem toList_sieveChunk {ctx : Ctx} (co : Array UInt32) {X : Array UInt32}
       hje]
     simp [inRanges, List.range_eq_range', Bool.and_assoc]
 
+/-! ### The chunks of a row -/
+
+/-- The blocks from `j` up to `JPoints.Fast.coverEnd ctx co i k j` lie in the ranges of the region
+in `co`, when `k` is the index of the range of the interval `i`. -/
+theorem inRanges_eq_true_of_le_of_lt_coverEnd {ctx : Ctx} {co : Array UInt32} {i k j : USize}
+    {x : ℕ} (hk : k.toNat = ctx.wps.size + 2 * i.toNat) (hj : j.toNat ≤ x)
+    (hx : x < (coverEnd ctx co i k j).toNat) : inRanges ctx co x = true := by
+  fun_induction coverEnd ctx co i k j with
+  | case1 i k j h e ih =>
+    have hk1 := USize.toNat_add_one_of_lt h.2.1
+    have hk2 : (k + 2).toNat = k.toNat + 2 := by
+      rw [show k + 2 = k + 1 + 1 by grind, USize.toNat_add_one_of_lt h.2.2, hk1]
+    have hk' : (k + 2).toNat = ctx.wps.size + 2 * (i + 1).toNat := by
+      rw [hk2, USize.toNat_add_one_of_lt h.1]; lia
+    split_ifs at ih hx with hm
+    · by_cases hxe : x < e.toNat
+      · refine (inRanges_eq_true_iff ..).2 ⟨i.toNat, Array.toNat_lt_size_of_lt_usize h.1, ?_, ?_⟩
+        · have := USize.le_iff_toNat_le.1 hm.1
+          rw [UInt32.toNat_toUSize, Array.uget_eq_getElem!, hk] at this
+          lia
+        · rw [UInt32.toNat_toUSize, Array.uget_eq_getElem!, hk1, hk] at hxe
+          exact hxe
+      · exact ih hk' (by lia) hx
+    · exact ih hk' hj hx
+  | case2 => lia
+
+/-- The points of the positions from the block `j'` on that a filter keeps, after `ys`, are those
+from the block `j` on, when the filter keeps no position of a block in the ranges of the region in
+`co` and the blocks from `j` to `j'` lie in them (`JPoints.Fast.coverEnd`). -/
+private theorem eq_append_flatMap_filter_of_le_coverEnd (ctx : Ctx) (co : Array UInt32) {α : Type}
+    {B : ℕ → Bool} {g : ℕ → List α} {xs ys : List α} (hK : ctx.wps.size < 2 ^ 32)
+    (hB : ∀ n, inRanges ctx co (n / 512) = true → B n = false) {j : USize} {j' NB : ℕ}
+    (h1 : j.toNat ≤ j') (h2 : j' ≤ (coverEnd ctx co 0 ctx.wps.usize j).toNat) (h3 : j' ≤ NB)
+    (h : xs = ys ++ ((List.range' (512 * j') (512 * (NB - j'))).filter B).flatMap g) :
+    xs = ys ++ ((List.range' (512 * j.toNat) (512 * (NB - j.toNat))).filter B).flatMap g := by
+  have hk : ctx.wps.usize.toNat = ctx.wps.size + 2 * (0 : USize).toNat := by
+    rw [Array.toNat_usize_of_lt hK, USize.toNat_zero, Nat.mul_zero, Nat.add_zero]
+  rw [h, flatMap_filter_range'_eq_append B g h1 h3, filter_range'_eq_nil fun n hn hn' ↦
+    hB n (inRanges_eq_true_of_le_of_lt_coverEnd hk hn (by lia)), List.flatMap_nil,
+    List.nil_append]
+
 private theorem toNat_chunkEnd {nb cb j : USize} (hcb : 0 < cb.toNat) (hj : j < nb)
     (h : nb.toNat + cb.toNat < 2 ^ 32) :
     (chunkEnd nb cb j).toNat = min (j.toNat + cb.toNat) nb.toNat := by
@@ -655,8 +698,30 @@ theorem toList_chunkLoop {ctx : Ctx} (co : Array UInt32) (hco : ctx.wps.usize �
         !inRanges ctx co (n / 512) && fill.toBitVec.getLsbD (n % 64) && E n &&
           P ctx.wps.size n).flatMap (survivorPoints ctx a b) := by
   have hblk := hE.blocks_lt
+  have hK (h : 0 < NB) : ctx.wps.size < 2 ^ 32 := (hB 0 co (by lia) hQ0).size_wps_lt
   fun_induction chunkLoop ctx co hco a b fill c j out cw with
-  | case1 j out cw hjn je ih =>
+  | case1 c j out cw hjn je e hje he c' hc' ih =>
+    have he' : e.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 he
+    have hm : (c' * ctx.cb).toNat = e.toNat / ctx.cb.toNat * ctx.cb.toNat := USize.toNat_div_mul ..
+    have hme := Nat.div_mul_le_self e.toNat ctx.cb.toNat
+    exact eq_append_flatMap_filter_of_le_coverEnd ctx co (hK (by lia)) (fun n hn ↦ by simp [hn])
+      (by lia [toNat_lt_toNat_chunkEnd (cb := ctx.cb) hjn]) (by lia) (by lia)
+      (ih (fun _ ↦ by rw [hm, USize.toNat_div])
+        (by rw [USize.toNat_div]; lia [Nat.div_le_self e.toNat ctx.cb.toNat]))
+  | case2 c j out cw hjn je e hje he c' hc' ih =>
+    have hjn' : j.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 hjn
+    have he' : e.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 he
+    have hje' := toNat_chunkEnd_of_rowEdges hE hcb hcb' hjn
+    have hjc := hj hjn'
+    have hc1 : (c + 1).toNat = c.toNat + 1 := USize.toNat_add_ofNat_of_lt (by lia)
+    exact eq_append_flatMap_filter_of_le_coverEnd ctx co (hK (by lia)) (fun n hn ↦ by simp [hn])
+      (by lia) (USize.le_iff_toNat_le.1 hje) (by lia) (ih (by rw [hje', hc1, Nat.succ_mul]; lia)
+        (by rw [hc1]; lia [Nat.le_mul_of_pos_right c.toNat hcb]))
+  | case3 c j out cw hjn je e hje he =>
+    have hjn' : j.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 hjn
+    exact eq_append_flatMap_filter_of_le_coverEnd ctx co (hK (by lia)) (fun n hn ↦ by simp [hn])
+      hjn'.le (hE.nb_eq ▸ Nat.not_lt.1 (mt USize.lt_iff_toNat_lt.2 he)) le_rfl (by simp)
+  | case4 j out cw hjn je e hje ih =>
     have hjn' : j.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 hjn
     have hje := toNat_chunkEnd_of_rowEdges hE hcb hcb' hjn
     have hj0 : j.toNat = 0 := by rw [hj hjn', USize.toNat_zero, Nat.zero_mul]
@@ -664,7 +729,7 @@ theorem toList_chunkLoop {ctx : Ctx} (co : Array UInt32) (hco : ctx.wps.usize �
     rw [Nat.zero_mul, ← hj0] at hS
     rw [ih (by rw [hje, USize.toNat_one]; lia) (by rw [USize.toNat_one]; lia),
       toList_sieveChunk_append co hco a b fill hE hS hcb hjn' hje]
-  | case2 c j out cw hjn je hc0 cw' hcw' heq ih =>
+  | case5 c j out cw hjn je e hje hc0 cw' hcw' heq ih =>
     have hjn' : j.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 hjn
     have hje := toNat_chunkEnd_of_rowEdges hE hcb hcb' hjn
     have hjc := hj hjn'
@@ -674,7 +739,7 @@ theorem toList_chunkLoop {ctx : Ctx} (co : Array UInt32) (hco : ctx.wps.usize �
     rw [ih (by rw [hje, hc', Nat.succ_mul]; lia)
       (by rw [hc']; lia [Nat.le_mul_of_pos_right c.toNat hcb]),
       toList_sieveChunk_append co hcw' a b fill hE hS hcb hjn' hje]
-  | case3 c j out cw hj' =>
+  | case6 c j out cw hj' =>
     simp [Nat.sub_eq_zero_of_le (hE.nb_eq ▸ Nat.not_lt.1 (mt USize.lt_iff_toNat_lt.2 hj'))]
 
 end JPoints.Fast
