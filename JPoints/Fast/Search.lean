@@ -59,7 +59,8 @@ quadratic `a t² - b t + c` has a root in it) are skipped.
 * `JPoints.Fast.fastPointsWith`, `JPoints.Fast.fastPoints`: the points of the brute force by the
   sieve, with a tuning and with the default one.
 * `JPoints.Fast.fastFirstWith`, `JPoints.Fast.fastFirst`: the first of them, by the passes of the
-  search with an early exit (`JPoints.Fast.searchFirst`, `JPoints.Fast.mainFirst`).
+  search with an early exit (`JPoints.Fast.searchFirst`, `JPoints.Fast.mainFirst`), which stops
+  within the row of the first point (`JPoints.Fast.rowsFirst`).
 
 ## Implementation notes
 
@@ -89,9 +90,15 @@ between the ranges, with the masks of the row's ends where a run meets them, and
 more than once for each part. A chunk whose blocks all lie in the ranges is skipped without its
 offsets, with the chunks after it up to the one that contains the end of the ranges from its first
 block on (`JPoints.Fast.coverEnd`), so that a row that the region cuts whole costs its cuts and one
-test. The points are pushed onto an array in the order of the search. The arrays are threaded
-linearly, so that they are updated in place; `Array.markLinear` marks them, so that a run with
-`LEAN_ABORT_ON_NONLINEAR=1` stops at a copy.
+test. The points are pushed onto an array in the order of the search. The loops of a row take a
+flag `first`: with it set, as in the search for the first point (`JPoints.Fast.rowsFirst`), the
+loop over the bits stops at the first survivor that pushes a point, the bits of the blocks after
+it in its run are not read, and the runs and the chunks after it are not sieved, so that the row
+of the first point costs only its survivors up to that point. The loops are specialized to the
+value of the flag at their call (`@[specialize first]`), so that the full search runs them without
+the tests, and the block loop of either search compiles to the same code. The arrays are
+threaded linearly, so that they are updated in place; `Array.markLinear` marks them, so that a run
+with `LEAN_ABORT_ON_NONLINEAR=1` stops at a copy.
 
 Which primes and tables the search uses changes its speed, never its result, since every triple over
 which a point lies passes the tests of every odd prime (`JPoints.refAdmits12_of_hasPointOver`) and
@@ -493,26 +500,30 @@ is not on the conic `b² = 4ac` and is coprime. -/
   else out
 
 /-- The array `out` with the points of the set bits of `x`, the word of the bit positions from
-`base`, pushed in increasing order (`JPoints.Fast.survivor`), for at most `fuel` bits. -/
-def bitsLoop (ctx : Ctx) (a b : Int) (base : USize) (x : UInt64) (out : Array Point) :
-    Nat → Array Point
+`base`, pushed in increasing order (`JPoints.Fast.survivor`), for at most `fuel` bits; with `first`
+set, only as long as `out` is empty. -/
+@[specialize first] def bitsLoop (ctx : Ctx) (first : Bool) (a b : Int) (base : USize)
+    (x : UInt64) (out : Array Point) : Nat → Array Point
   | 0 => out
   | fuel + 1 =>
-    if x == 0 then out
-    else bitsLoop ctx a b base (x &&& (x - 1)) (survivor ctx a b (base + (ctz x).toUSize) out) fuel
+    if x == 0 || first && !out.isEmpty then out
+    else
+      bitsLoop ctx first a b base (x &&& (x - 1)) (survivor ctx a b (base + (ctz x).toUSize) out)
+        fuel
 
 /-- The array `out` with the points of the set bits of the eight words `x₀, …, x₇` of the bit
-positions from `base` pushed in increasing order. -/
-@[noinline] def blockBits (ctx : Ctx) (a b : Int) (base : USize)
+positions from `base` pushed in increasing order; with `first` set, only as long as `out` is empty
+(`JPoints.Fast.bitsLoop`). -/
+@[noinline, specialize first] def blockBits (ctx : Ctx) (first : Bool) (a b : Int) (base : USize)
     (x₀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ : UInt64) (out : Array Point) : Array Point :=
-  let out := bitsLoop ctx a b base x₀ out 64
-  let out := bitsLoop ctx a b (base + 64) x₁ out 64
-  let out := bitsLoop ctx a b (base + 128) x₂ out 64
-  let out := bitsLoop ctx a b (base + 192) x₃ out 64
-  let out := bitsLoop ctx a b (base + 256) x₄ out 64
-  let out := bitsLoop ctx a b (base + 320) x₅ out 64
-  let out := bitsLoop ctx a b (base + 384) x₆ out 64
-  bitsLoop ctx a b (base + 448) x₇ out 64
+  let out := bitsLoop ctx first a b base x₀ out 64
+  let out := bitsLoop ctx first a b (base + 64) x₁ out 64
+  let out := bitsLoop ctx first a b (base + 128) x₂ out 64
+  let out := bitsLoop ctx first a b (base + 192) x₃ out 64
+  let out := bitsLoop ctx first a b (base + 256) x₄ out 64
+  let out := bitsLoop ctx first a b (base + 320) x₅ out 64
+  let out := bitsLoop ctx first a b (base + 384) x₆ out 64
+  bitsLoop ctx first a b (base + 448) x₇ out 64
 
 /-! ### The words of a row -/
 
@@ -522,17 +533,20 @@ the word primes from the index `k` on, of the `K` of them, read from the long ta
 offset of the prime in the chunk (`co`) plus the byte `wo` of the block in the chunk, then the
 points of their set bits pushed onto `out` (`JPoints.Fast.blockBits`), then the next block, eight
 words and `64` bytes on, from the fill word `fill`, cut to the row when it is the last block of
-the row (`w + 8 = ctx.wl`). The search calls it with `tab = ctx.tab` and `K = ctx.wps.usize`,
-which are parameters so that the prime loop reads nothing of `ctx`. -/
+the row (`w + 8 = ctx.wl`); with `first` set, the points of a block only as long as `out` is
+empty (`JPoints.Fast.blockBits`). The search calls it with `tab = ctx.tab` and
+`K = ctx.wps.usize`, which are parameters so that the prime loop reads nothing of `ctx`; it has no
+test of `out` of its own, which would cost registers in the prime loop. -/
 -- lint: allow long-proof: the hot loop stays one function, since a call inside it spills the words
-def blockLoop (ctx : Ctx) (tab : ByteArray) (K : USize) (co : Array UInt32) (hco : K ≤ co.usize)
-    (a b : Int) (fill : UInt64) (w wo nb k : USize) (x₀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ : UInt64)
-    (out : Array Point) : Array Point :=
+@[specialize first] def blockLoop (ctx : Ctx) (first : Bool) (tab : ByteArray) (K : USize)
+    (co : Array UInt32) (hco : K ≤ co.usize) (a b : Int) (fill : UInt64) (w wo nb k : USize)
+    (x₀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ : UInt64) (out : Array Point) : Array Point :=
   if hk : k < K then
     let o :=
       (co.uget k (Array.toNat_lt_size_of_lt_usize (USize.lt_of_lt_of_le hk hco))).toUSize + wo
     if h : 64 ≤ tab.usize ∧ o < tab.usize - 64 then
-      blockLoop ctx tab K co hco a b fill w wo nb (k + 1) (x₀ &&& rd64 tab o (toNat_add_le_of_lt h))
+      blockLoop ctx first tab K co hco a b fill w wo nb (k + 1)
+        (x₀ &&& rd64 tab o (toNat_add_le_of_lt h))
         (x₁ &&& rd64 tab (o + 8) (toNat_add_add_le (by decide) h))
         (x₂ &&& rd64 tab (o + 16) (toNat_add_add_le (by decide) h))
         (x₃ &&& rd64 tab (o + 24) (toNat_add_add_le (by decide) h))
@@ -540,18 +554,18 @@ def blockLoop (ctx : Ctx) (tab : ByteArray) (K : USize) (co : Array UInt32) (hco
         (x₅ &&& rd64 tab (o + 40) (toNat_add_add_le (by decide) h))
         (x₆ &&& rd64 tab (o + 48) (toNat_add_add_le (by decide) h))
         (x₇ &&& rd64 tab (o + 56) (toNat_add_add_le (by decide) h)) out
-    else blockLoop ctx tab K co hco a b fill w wo nb (k + 1) x₀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ out
+    else blockLoop ctx first tab K co hco a b fill w wo nb (k + 1) x₀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ out
   else
     let out := if x₀ ||| x₁ ||| x₂ ||| x₃ ||| x₄ ||| x₅ ||| x₆ ||| x₇ == 0 then out
-      else blockBits ctx a b (64 * w) x₀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ out
+      else blockBits ctx first a b (64 * w) x₀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ out
     if hb : nb ≤ 1 then out
     else if w + 8 == ctx.wl then
-      blockLoop ctx tab K co hco a b fill (w + 8) (wo + 64) (nb - 1) 0 (fill &&& ctx.l₀)
+      blockLoop ctx first tab K co hco a b fill (w + 8) (wo + 64) (nb - 1) 0 (fill &&& ctx.l₀)
         (fill &&& ctx.l₁) (fill &&& ctx.l₂) (fill &&& ctx.l₃) (fill &&& ctx.l₄) (fill &&& ctx.l₅)
         (fill &&& ctx.l₆) (fill &&& ctx.l₇) out
     else
-      blockLoop ctx tab K co hco a b fill (w + 8) (wo + 64) (nb - 1) 0 fill fill fill fill fill
-        fill fill fill out
+      blockLoop ctx first tab K co hco a b fill (w + 8) (wo + 64) (nb - 1) 0 fill fill fill fill
+        fill fill fill fill out
 termination_by (nb.toNat, K.toNat - k.toNat)
 decreasing_by
   all_goals first
@@ -706,20 +720,23 @@ theorem usize_regionRanges (ctx : Ctx) (a b : Int64) (co : Array UInt32) (i : US
 pushed, in the chunk that starts at the block `cj` and whose offsets are `co`: by
 `JPoints.Fast.blockLoop` from the word `8 j` and the byte `64 (j - cj)` of the chunk, with the
 masks of the block `j`: those of the first block for `j = 0`, those of the last block for
-`j = nb - 1`, and the fill word for the blocks between. -/
-@[inline] def runBlocks (ctx : Ctx) (co : Array UInt32) (hco : ctx.wps.usize ≤ co.usize)
-    (a b : Int) (fill : UInt64) (cj j m : USize) (out : Array Point) : Array Point :=
-  if j == 0 then
-    blockLoop ctx ctx.tab ctx.wps.usize co hco a b fill 0 0 m 0 (fill &&& ctx.m₀)
+`j = nb - 1`, and the fill word for the blocks between; with `first` set, nothing when `out` is
+not empty. -/
+@[inline] def runBlocks (ctx : Ctx) (first : Bool) (co : Array UInt32)
+    (hco : ctx.wps.usize ≤ co.usize) (a b : Int) (fill : UInt64) (cj j m : USize)
+    (out : Array Point) : Array Point :=
+  if first && !out.isEmpty then out
+  else if j == 0 then
+    blockLoop ctx first ctx.tab ctx.wps.usize co hco a b fill 0 0 m 0 (fill &&& ctx.m₀)
       (fill &&& ctx.m₁) (fill &&& ctx.m₂) (fill &&& ctx.m₃) (fill &&& ctx.m₄) (fill &&& ctx.m₅)
       (fill &&& ctx.m₆) (fill &&& ctx.m₇) out
   else if j + 1 == ctx.nb then
-    blockLoop ctx ctx.tab ctx.wps.usize co hco a b fill (8 * j) (64 * (j - cj)) m 0
+    blockLoop ctx first ctx.tab ctx.wps.usize co hco a b fill (8 * j) (64 * (j - cj)) m 0
       (fill &&& ctx.l₀) (fill &&& ctx.l₁) (fill &&& ctx.l₂) (fill &&& ctx.l₃) (fill &&& ctx.l₄)
       (fill &&& ctx.l₅) (fill &&& ctx.l₆) (fill &&& ctx.l₇) out
   else
-    blockLoop ctx ctx.tab ctx.wps.usize co hco a b fill (8 * j) (64 * (j - cj)) m 0 fill fill fill
-      fill fill fill fill fill out
+    blockLoop ctx first ctx.tab ctx.wps.usize co hco a b fill (8 * j) (64 * (j - cj)) m 0 fill
+      fill fill fill fill fill fill fill out
 
 /-- The start of the range `[l, h)` of the interval `i` of the region that the row wrote into `co`
 after the class offsets (`JPoints.Fast.regionRanges`), clamped to the run `[j, je]`. -/
@@ -738,29 +755,30 @@ after the class offsets (`JPoints.Fast.regionRanges`), clamped to `[JPoints.Fast
 that starts at the block `cj` and whose offsets are `cw` pushed, without those in the range of the
 interval `i` of the region that the row wrote into `co` (`JPoints.Fast.regionRanges`): the blocks
 below the range and those above it, its ends clamped to the run (`JPoints.Fast.rangeLo`,
-`JPoints.Fast.rangeHi`), each part sieved by `JPoints.Fast.runBlocks`. -/
-@[inline] def runLast (ctx : Ctx) (co cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usize)
-    (a b : Int) (fill : UInt64) (cj : USize) (i : Nat) (j je : USize) (out : Array Point) :
-    Array Point :=
+`JPoints.Fast.rangeHi`), each part sieved by `JPoints.Fast.runBlocks`, with `first` passed on. -/
+@[inline] def runLast (ctx : Ctx) (first : Bool) (co cw : Array UInt32)
+    (hcw : ctx.wps.usize ≤ cw.usize) (a b : Int) (fill : UInt64) (cj : USize) (i : Nat)
+    (j je : USize) (out : Array Point) : Array Point :=
   let l := rangeLo ctx co i j je
   let h := rangeHi ctx co i j je
-  let out := if j < l then runBlocks ctx cw hcw a b fill cj j (l - j) out else out
-  if h < je then runBlocks ctx cw hcw a b fill cj h (je - h) out else out
+  let out := if j < l then runBlocks ctx first cw hcw a b fill cj j (l - j) out else out
+  if h < je then runBlocks ctx first cw hcw a b fill cj h (je - h) out else out
 
 /-- The array `out` with the points of the blocks `j, …, je - 1` of the chunk of the row `(a, b)`
 that starts at the block `cj` and whose offsets are `cw` pushed, without those in the ranges of the
 intervals `i, i + 1, …` of the region that the row wrote into `co`
 (`JPoints.Fast.regionRanges`): the run is cut by the range of the interval `i`
 (`JPoints.Fast.rangeLo`, `JPoints.Fast.rangeHi`), and the parts below and above it by the ranges of
-the next intervals, those of the last interval by `JPoints.Fast.runLast`. -/
-def runRanges (ctx : Ctx) (co cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usize) (a b : Int)
-    (fill : UInt64) (cj : USize) (i : Nat) (j je : USize) (out : Array Point) : Array Point :=
+the next intervals, those of the last interval by `JPoints.Fast.runLast`, with `first` passed on. -/
+@[specialize first] def runRanges (ctx : Ctx) (first : Bool) (co cw : Array UInt32)
+    (hcw : ctx.wps.usize ≤ cw.usize) (a b : Int) (fill : UInt64) (cj : USize) (i : Nat)
+    (j je : USize) (out : Array Point) : Array Point :=
   if i + 1 < ctx.region.size then
     let l := rangeLo ctx co i j je
     let h := rangeHi ctx co i j je
-    let out := if j < l then runRanges ctx co cw hcw a b fill cj (i + 1) j l out else out
-    if h < je then runRanges ctx co cw hcw a b fill cj (i + 1) h je out else out
-  else runLast ctx co cw hcw a b fill cj i j je out
+    let out := if j < l then runRanges ctx first co cw hcw a b fill cj (i + 1) j l out else out
+    if h < je then runRanges ctx first co cw hcw a b fill cj (i + 1) h je out else out
+  else runLast ctx first co cw hcw a b fill cj i j je out
 termination_by ctx.region.size - i
 
 /-- The end of the blocks from the block `j` on that lie in the ranges of the region that a row
@@ -798,12 +816,13 @@ theorem toNat_lt_toNat_chunkEnd {nb cb j : USize} (h : j < nb) :
 pushed, the chunk starting at the block `j` and its offsets `cw`: all of them
 (`JPoints.Fast.runBlocks`) when the region has no intervals, otherwise those outside the ranges of
 the region in `co`, by `JPoints.Fast.runLast` for one interval and by `JPoints.Fast.runRanges` for
-more. -/
-@[inline] def sieveChunk (ctx : Ctx) (co cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usize)
-    (a b : Int) (fill : UInt64) (j je : USize) (out : Array Point) : Array Point :=
-  if ctx.region.size = 0 then runBlocks ctx cw hcw a b fill j j (je - j) out
-  else if ctx.region.size = 1 then runLast ctx co cw hcw a b fill j 0 j je out
-  else runRanges ctx co cw hcw a b fill j 0 j je out
+more, with `first` passed on. -/
+@[inline] def sieveChunk (ctx : Ctx) (first : Bool) (co cw : Array UInt32)
+    (hcw : ctx.wps.usize ≤ cw.usize) (a b : Int) (fill : UInt64) (j je : USize)
+    (out : Array Point) : Array Point :=
+  if ctx.region.size = 0 then runBlocks ctx first cw hcw a b fill j j (je - j) out
+  else if ctx.region.size = 1 then runLast ctx first co cw hcw a b fill j 0 j je out
+  else runRanges ctx first co cw hcw a b fill j 0 j je out
 
 /-- The array `out` with the points of the chunks of the row `(a, b)` from the chunk `c` on,
 whose first block is `j`, pushed (`JPoints.Fast.sieveChunk`), and the offsets `cw` of the last of
@@ -814,29 +833,30 @@ in the ranges of the region in `co` is skipped without its offsets, together wit
 it up to the one that contains the end `e` of the ranges from its first block on
 (`JPoints.Fast.coverEnd`): the loop goes on from the first block of the chunk `e / ctx.cb` (from
 the next chunk, should that block not lie after the chunk), or ends when `e` reaches the end of
-the row. -/
-def chunkLoop (ctx : Ctx) (co : Array UInt32) (hco : ctx.wps.usize ≤ co.usize) (a b : Int)
-    (fill : UInt64) (c j : USize) (out : Array Point)
+the row. With `first` set, the loop ends at the first chunk that it reaches with `out` not empty,
+and the sieve of a chunk stops as soon as `out` is not empty (`JPoints.Fast.sieveChunk`). -/
+@[specialize first] def chunkLoop (ctx : Ctx) (first : Bool) (co : Array UInt32)
+    (hco : ctx.wps.usize ≤ co.usize) (a b : Int) (fill : UInt64) (c j : USize) (out : Array Point)
     (cw : { cw : Array UInt32 // ctx.wps.usize ≤ cw.usize }) :
     Array Point × { cw : Array UInt32 // ctx.wps.usize ≤ cw.usize } :=
-  if j < ctx.nb then
+  if j < ctx.nb ∧ (first && !out.isEmpty) = false then
     let je := chunkEnd ctx.nb ctx.cb j
     let e := coverEnd ctx co 0 ctx.wps.usize j
     if je ≤ e then
       if e < ctx.nb then
         let c' := e / ctx.cb
-        if je ≤ c' * ctx.cb then chunkLoop ctx co hco a b fill c' (c' * ctx.cb) out cw
-        else chunkLoop ctx co hco a b fill (c + 1) je out cw
+        if je ≤ c' * ctx.cb then chunkLoop ctx first co hco a b fill c' (c' * ctx.cb) out cw
+        else chunkLoop ctx first co hco a b fill (c + 1) je out cw
       else (out, cw)
     else if c = 0 then
-      chunkLoop ctx co hco a b fill 1 je (sieveChunk ctx co co hco a b fill j je out) cw
+      chunkLoop ctx first co hco a b fill 1 je (sieveChunk ctx first co co hco a b fill j je out) cw
     else
       let ⟨cw, hcw⟩ := chunkOffsets ctx co hco c 0 cw.1 cw.2
-      chunkLoop ctx co hco a b fill (c + 1) je (sieveChunk ctx co cw hcw a b fill j je out)
-        ⟨cw, hcw⟩
+      chunkLoop ctx first co hco a b fill (c + 1) je
+        (sieveChunk ctx first co cw hcw a b fill j je out) ⟨cw, hcw⟩
   else (out, cw)
 termination_by ctx.nb.toNat - j.toNat
-decreasing_by all_goals lia [toNat_lt_toNat_chunkEnd (cb := ctx.cb) ‹j < ctx.nb›]
+decreasing_by all_goals lia [toNat_lt_toNat_chunkEnd (cb := ctx.cb) ‹j < ctx.nb ∧ _›.1]
 
 /-- The array `out` with the points of the row `(a, b)` pushed (`aU = a`, `bh = b + H`), the class
 offsets `co` of the row and the chunk offsets `cw`: the row is skipped when the condition at 2
@@ -845,9 +865,10 @@ it), with only the odd `c` when `a` and `b` are even, and the blocks of the row 
 `JPoints.Fast.blockLoop` from the offsets `co`, chunk by chunk when the row has more than one
 (`JPoints.Fast.chunkLoop`); when the region has intervals, the ranges of the blocks inside their
 cuts are written after the class offsets (`JPoints.Fast.regionRanges`), and only the other blocks
-are sieved (`JPoints.Fast.sieveChunk`, by `JPoints.Fast.runRanges`). -/
-@[inline] def row (ctx : Ctx) (a : Int) (aU : USize) (b : Int) (bh : USize) (out : Array Point)
-    (co cw : { co : Array UInt32 // ctx.wps.usize ≤ co.usize }) :
+are sieved (`JPoints.Fast.sieveChunk`, by `JPoints.Fast.runRanges`). With `first` set, the sieve
+stops as soon as `out` is not empty: at the first point of the row when `out` starts empty. -/
+@[inline] def row (ctx : Ctx) (first : Bool) (a : Int) (aU : USize) (b : Int) (bh : USize)
+    (out : Array Point) (co cw : { co : Array UInt32 // ctx.wps.usize ≤ co.usize }) :
     Array Point × { co : Array UInt32 // ctx.wps.usize ≤ co.usize } ×
       { cw : Array UInt32 // ctx.wps.usize ≤ cw.usize } :=
   let i₂ := (aU % 64 * 64 + (bh + ctx.h64) % 64).toNat
@@ -856,16 +877,16 @@ are sieved (`JPoints.Fast.sieveChunk`, by `JPoints.Fast.runRanges`). -/
     let fill := if ctx.use2 && aU != 0 then ctx.mask2[i₂]! else ones
     let fill := if aU % 2 == 0 && (bh + ctx.hU) % 2 == 0 then fill &&& oddMask else fill
     if ctx.region.size = 0 then
-      if ctx.nb ≤ ctx.cb then (runBlocks ctx co.1 co.2 a b fill 0 0 ctx.nb out, co, cw)
+      if ctx.nb ≤ ctx.cb then (runBlocks ctx first co.1 co.2 a b fill 0 0 ctx.nb out, co, cw)
       else
-        let (out, cw) := chunkLoop ctx co.1 co.2 a b fill 0 0 out cw
+        let (out, cw) := chunkLoop ctx first co.1 co.2 a b fill 0 0 out cw
         (out, co, cw)
     else
       let cr := regionRanges ctx (.ofInt a) (.ofInt b) co.1 0
       have hcr : ctx.wps.usize ≤ cr.usize := by rw [usize_regionRanges]; exact co.2
-      if ctx.nb ≤ ctx.cb then (sieveChunk ctx cr cr hcr a b fill 0 ctx.nb out, ⟨cr, hcr⟩, cw)
+      if ctx.nb ≤ ctx.cb then (sieveChunk ctx first cr cr hcr a b fill 0 ctx.nb out, ⟨cr, hcr⟩, cw)
       else
-        let (out, cw) := chunkLoop ctx cr hcr a b fill 0 0 out cw
+        let (out, cw) := chunkLoop ctx first cr hcr a b fill 0 0 out cw
         (out, ⟨cr, hcr⟩, cw)
 
 /-- The array `out` with the points of the `n` rows `(a, b), (a, b + m), (a, b + 2 m), …` pushed
@@ -879,7 +900,7 @@ def rowsLoop (ctx : Ctx) (a : Int) (aU : USize) (b : Int) (bh : USize) (m : Nat)
       { cw : Array UInt32 // ctx.wps.usize ≤ cw.usize }
   | 0 => (out, co, cw)
   | n + 1 =>
-    let (out, co, cw) := row ctx a aU b bh out co cw
+    let (out, co, cw) := row ctx false a aU b bh out co cw
     rowsLoop ctx a aU (b + m) (bh + m.toUSize) m aux out (nextOffsets ctx.wps aux 0 co.1 co.2) cw
       n
 
@@ -919,8 +940,8 @@ def mainPass (ctx : Ctx) (as : List Nat) (out : Array Point) (aux : Array UInt32
 
 /-- The rows of `JPoints.Fast.rowsLoop` up to the first after which `out` is not empty: the array
 `out` with the points of at most `n` rows `(a, b), (a, b + m), (a, b + 2 m), …` pushed
-(`aU = a`, `bh = b + H`, by `JPoints.Fast.row`), and the offsets, stepped as in
-`JPoints.Fast.rowsLoop`. -/
+(`aU = a`, `bh = b + H`, by `JPoints.Fast.row` with `first` set, so that the sieve of a row stops
+at its first point), and the offsets, stepped as in `JPoints.Fast.rowsLoop`. -/
 def rowsFirst (ctx : Ctx) (a : Int) (aU : USize) (b : Int) (bh : USize) (m : Nat)
     (aux : Array UInt32) (out : Array Point)
     (co cw : { co : Array UInt32 // ctx.wps.usize ≤ co.usize }) :
@@ -928,7 +949,7 @@ def rowsFirst (ctx : Ctx) (a : Int) (aU : USize) (b : Int) (bh : USize) (m : Nat
       { cw : Array UInt32 // ctx.wps.usize ≤ cw.usize }
   | 0 => (out, co, cw)
   | n + 1 =>
-    let (out, co, cw) := row ctx a aU b bh out co cw
+    let (out, co, cw) := row ctx true a aU b bh out co cw
     if out.isEmpty then
       rowsFirst ctx a aU (b + m) (bh + m.toUSize) m aux out (nextOffsets ctx.wps aux 0 co.1 co.2)
         cw n
@@ -1049,21 +1070,24 @@ The search against the brute force, on curves with points at small heights, with
         (c + ctx.cOff).toNat.toUInt64 0 == bitPass ctx.bps a b c 0
 
 -- The first point by the early exit against the brute force: over `(0, 0, 1)`, over a triple of
--- the conic with `a = 1`, in the rows of `a = 0`, of `a = 1` and of `a = 3`, and none; also with
--- the real region forced (the rows with the condition at 2 are tested by the guard of
+-- the conic with `a = 1`, in the rows of `a = 0`, of `a = 1` and of `a = 3`, inside the row
+-- `(1, 0)` of two even curves, whose triples `(1, 0, c)` pass every test, and none; also with the
+-- real region forced (the rows with the condition at 2 are tested by the guard of
 -- `fastPointsWith` with `twoadic := some true`).
 #guard [[1, 6, 5, 22, 22, 8, 1], [1, 4, 3, -8, 2, 8, 7], [0, 1, -3, 2, 1, 1], [2, 0, 0, 0, 0, 0, 3],
-    [-1, 0, 4, -7, 4, 6, -2], [-10, 8, -3, -6, -9, 6, -7]].all fun cs ↦
+    [-1, 0, 4, -7, 4, 6, -2], [-10, 8, -3, -6, -9, 6, -7], [-1, 0, 0, 0, 0, 0, -1],
+    [-2, 0, 1, 0, 0, 0, -1]].all fun cs ↦
   [(false, none), (true, none), (true, some 3)].all fun (all, W) ↦
     [{}, { region := some true }].all fun tu ↦
       fastFirstWith tu cs 6 all W == (bruteForce cs 6 all W).head?
 
 -- The points of the row `(a, b)` of the search with the context `ctx`, from the class offsets of
--- `JPoints.Fast.rowOffsets`.
-private def rowPoints (ctx : Ctx) (a : Nat) (b : Int) : Array Point :=
+-- `JPoints.Fast.rowOffsets`: all of them, or with `first` set those of the first triple that has
+-- points.
+private def rowPoints (ctx : Ctx) (a : Nat) (b : Int) (first : Bool := false) : Array Point :=
   let (co, cw, _) := rowArrays ctx
   let bh := (b + ctx.H).toNat.toUSize
-  (row ctx a a.toUSize b bh #[] (rowOffsets ctx.wps a.toUSize bh 0 co.1 co.2) cw).1
+  (row ctx first a a.toUSize b bh #[] (rowOffsets ctx.wps a.toUSize bh 0 co.1 co.2) cw).1
 
 -- The class offsets of the rows `(a, b), (a, b + m), …, (a, b + (n - 1) m)` of the context `ctx`
 -- stepped from those of the first row (`JPoints.Fast.nextOffsets`).
@@ -1143,6 +1167,19 @@ private def directOffsets (ctx : Ctx) (a m : Nat) (b : Int) (n : Nat) : List (Li
   ctx.cb == 1 && ctx.region.size == 1 &&
     [(0, 5), (1, -1), (1, -40), (1, -60), (3, -40), (0, 0)].all fun (a, b) ↦
       rowPoints ctx a b == rowPoints ctx₀ a b
+
+-- Rows of three blocks at `H = 600` of the even curve `f = -x⁶ - 1`, whose region is the whole
+-- line, and of a sextic without real points over `x = ±1`, with and without the region, in one
+-- chunk and in chunks of one block: with `first` set the sieve of a row lists the points of its
+-- first triple with points, which start the points of the whole row and are empty only when those
+-- are.
+#guard [some true, some false].all fun r ↦ [none, some 8].all fun L ↦
+  [[-1, 0, 0, 0, 0, 0, -1], [1, 6, 5, 22, 22, 8, 1]].all fun cs ↦
+    let ctx := mkCtx cs 6 600 1 true none { words := some 2, region := r, chunk := L }
+    [(1, 0), (0, 1), (2, 0), (1, -1), (3, -5), (5, 77)].all fun (a, b) ↦
+      let p := rowPoints ctx a b
+      let q := rowPoints ctx a b true
+      q.size ≤ p.size && q == p.extract 0 q.size && p.isEmpty == q.isEmpty
 
 -- The search with rows of two blocks in chunks of one block, with the region, against the search
 -- with rows of one chunk.

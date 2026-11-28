@@ -33,11 +33,13 @@ first entries of its array `co` are the class offsets of the row: `JPoints.Fast.
 computes them for the first row of each `a` (`JPoints.Fast.rowOffsets_mkCtx`), the sieve keeps them
 (`JPoints.Fast.rowOffsets_row`) and `JPoints.Fast.nextOffsets` moves them to the next row
 (`JPoints.Fast.nextOffsets_mkCtx`). Each difference is closed by `List.flatMap_filter_of_ne` or,
-for a row, `List.flatMap_filter_eq_flatMap_filter_of_ne`. With its early exits the search stops
-after the first triple on the conic over which a point lies (`JPoints.Fast.head?_conicPass_true`),
-and when there is none after the first row that has a point (`JPoints.Fast.head?_rowsFirst`,
-`JPoints.Fast.head?_mainFirst`); every step until then only appends, so that it has the first point
-of the full search.
+for a row, `JPoints.Fast.pushFlatMap_filter_eq_pushFlatMap_filter_of_ne`. With its early exits the
+search stops after the first triple on the conic over which a point lies
+(`JPoints.Fast.head?_conicPass_true`), and when there is none at the first point of the first row
+that has one (`JPoints.Fast.head?_rowsFirst`, `JPoints.Fast.head?_mainFirst`): the sieve of that
+row stops as soon as it has a point (`JPoints.Fast.row` with `first` set), which leaves the first
+point of the row (`JPoints.Fast.head?_pushFlatMap`), and every step until then only appends, so
+that it has the first point of the full search.
 
 ## Main statements
 
@@ -153,24 +155,24 @@ private theorem rowThirds_pred_of_survivorTest {ctx : Ctx} {a : ℕ} {b c : ℤ}
     lia
 
 /-- The sieve of a row `(a, b)` with `a > 0` or `b > 0` lists the points over the triples of the
-row off the conic, when the first entries of `co` are the class offsets of the row: the bits that
-it drops are those of triples over which no point lies. -/
-private theorem toList_row_eq_flatMap_rowThirds {cs : List ℤ} (h7 : cs.length ≤ 7)
+row off the conic, all of them or, with `first` set, as long as `out` is empty, when the first
+entries of `co` are the class offsets of the row: the bits that it drops are those of triples over
+which no point lies. -/
+private theorem toList_row_eq_pushFlatMap_rowThirds {cs : List ℤ} (h7 : cs.length ≤ 7)
     (h5 : 5 ≤ degree cs) {H rows : ℕ} {all : Bool} {W : Option ℕ} {tu : Tuning}
-    (hH : H ≤ maxSearchHeight) {a : ℕ} (ha : a ≤ H) {b : ℤ} (hb : |b| ≤ H) (hab : 0 < a ∨ 0 < b)
-    (out : Array Point)
+    (hH : H ≤ maxSearchHeight) (first : Bool) {a : ℕ} (ha : a ≤ H) {b : ℤ} (hb : |b| ≤ H)
+    (hab : 0 < a ∨ 0 < b) (out : Array Point)
     (co cw : { co : Array UInt32 // (mkCtx cs (degree cs) H rows all W tu).wps.usize ≤ co.usize })
     (hR : RowOffsets (mkCtx cs (degree cs) H rows all W tu) a b co.1) :
-    (row (mkCtx cs (degree cs) H rows all W tu) a a.toUSize b (b + H).toNat.toUSize out co
+    (row (mkCtx cs (degree cs) H rows all W tu) first a a.toUSize b (b + H).toNat.toUSize out co
         cw).1.toList =
-      out.toList ++ (rowThirds H a b).flatMap (exactPoints cs H all W a b ·) := by
+      pushFlatMap first out.toList (rowThirds H a b) (exactPoints cs H all W a b ·) := by
   have hH' : H ≤ 2 ^ 26 := hH.trans maxSearchHeight_le_two_pow_26
-  obtain ⟨bit, hbit, hrow⟩ := row_toList hH ha hb out co cw hR
+  obtain ⟨bit, hbit, hrow⟩ := row_toList hH first ha hb out co cw hR
   rw [hrow]
-  congr 1
-  refine List.flatMap_filter_eq_flatMap_filter_of_ne
+  refine pushFlatMap_filter_eq_pushFlatMap_filter_of_ne
     (fun c _ h ↦ rowThirds_pred_of_survivorTest hab (Bool.and_eq_true_iff.1 h).2)
-    fun c hc hq hne ↦ ?_
+    (fun c hc hq hne ↦ ?_) first out.toList
   simp only [Bool.and_eq_true] at hq
   have hp := hasPointOver_of_exactPoints_ne_nil hne
   have hg : Int.gcd a (Int.gcd b c) = 1 := by simpa using hq.2.1
@@ -214,11 +216,13 @@ private theorem toList_rowsLoop {cs : List ℤ} (h7 : cs.length ≤ 7) (h5 : 5 �
   | succ n ih =>
     rw [map_range_succ_add_mul, List.forall_mem_cons] at hb hab
     rw [rowsLoop]
-    rcases hr : row (mkCtx cs (degree cs) H rows all W tu) a a.toUSize b (b + H).toNat.toUSize out
-      co cw with ⟨out', co', cw'⟩
-    have h1 := hr ▸ toList_row_eq_flatMap_rowThirds h7 h5 hH ha hb.1 hab.1 out co cw (hR (by lia))
-    have h2 := hr ▸ rowOffsets_row out co cw (hR (by lia))
+    rcases hr : row (mkCtx cs (degree cs) H rows all W tu) false a a.toUSize b
+      (b + H).toNat.toUSize out co cw with ⟨out', co', cw'⟩
+    have h1 := hr ▸ toList_row_eq_pushFlatMap_rowThirds h7 h5 hH false ha hb.1 hab.1 out co cw
+      (hR (by lia))
+    have h2 := hr ▸ rowOffsets_row false out co cw (hR (by lia))
     dsimp only at h1 h2 ⊢
+    rw [pushFlatMap_false] at h1
     rw [toUSize_toNat_add (by lia [abs_le.1 hb.1]), ih (fun h ↦ hm (by lia)) hb.2 hab.2 _ _ _
       (fun h ↦ nextOffsets_mkCtx hH ha (hm (by lia)) aux haux haux' _ _ h2), map_range_succ_add_mul,
       List.flatMap_cons, ← List.append_assoc, h1]
@@ -245,12 +249,15 @@ theorem head?_rowsFirst {cs : List ℤ} (h7 : cs.length ≤ 7) (h5 : 5 ≤ degre
   | succ n ih =>
     rw [map_range_succ_add_mul, List.forall_mem_cons] at hb hab
     rw [rowsFirst]
-    rcases hr : row (mkCtx cs (degree cs) H rows all W tu) a a.toUSize b (b + H).toNat.toUSize out
-      co cw with ⟨out', co', cw'⟩
-    have h1 := hr ▸ toList_row_eq_flatMap_rowThirds h7 h5 hH ha hb.1 hab.1 out co cw (hR (by lia))
-    have h2 := hr ▸ rowOffsets_row out co cw (hR (by lia))
+    rcases hr : row (mkCtx cs (degree cs) H rows all W tu) true a a.toUSize b
+      (b + H).toNat.toUSize out co cw with ⟨out', co', cw'⟩
+    have h1 := hr ▸ toList_row_eq_pushFlatMap_rowThirds h7 h5 hH true ha hb.1 hab.1 out co cw
+      (hR (by lia))
+    have h2 := hr ▸ rowOffsets_row true out co cw (hR (by lia))
     dsimp only at h1 h2 ⊢
-    rw [map_range_succ_add_mul, List.flatMap_cons, ← List.append_assoc, ← h1]
+    rw [map_range_succ_add_mul, List.flatMap_cons, ← List.append_assoc,
+      List.head?_append (l := out.toList ++ _), ← head?_pushFlatMap true, ← h1,
+      ← List.head?_append]
     split_ifs with h0
     · rw [toUSize_toNat_add (by lia [abs_le.1 hb.1]), ih (fun h ↦ hm (by lia)) hb.2 hab.2 _ _ _
         (fun h ↦ nextOffsets_mkCtx hH ha (hm (by lia)) aux haux haux' _ _ h2)]

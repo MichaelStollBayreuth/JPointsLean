@@ -564,17 +564,16 @@ theorem filter_range_mod_eq {m r : Nat} (hr : r < m) (N : Nat) :
     · rw [Nat.succ_div_of_mod_ne_zero (by rw [e']; exact mt (Nat.add_sub_mod_eq_zero_iff hr).mp hN)]
       simp [hN]
 
-/-- The numbers below `k m` that pass a filter, before a `List.flatMap`, by blocks of `k`: the
-block `j` holds the numbers `k j + t`, `t < k`. -/
-theorem flatMap_filter_range_mul {α : Type u} (P : Nat → Bool) (g : Nat → List α) (k m : Nat) :
-    ((List.range (k * m)).filter P).flatMap g = (List.range m).flatMap fun j ↦
-      ((List.range k).filter fun t ↦ P (k * j + t)).flatMap fun t ↦ g (k * j + t) := by
+/-- The numbers below `k m` that pass a filter, by blocks of `k`: the block `j` holds the numbers
+`k j + t`, `t < k`. -/
+theorem filter_range_mul (P : Nat → Bool) (k m : Nat) :
+    (range (k * m)).filter P = (range m).flatMap fun j ↦
+      ((range k).filter fun t ↦ P (k * j + t)).map (k * j + ·) := by
   induction m with
   | zero => rfl
   | succ m ih =>
-    rw [Nat.mul_succ, List.range_add, List.filter_append,
-      List.flatMap_append, ih, List.range_succ (n := m), List.flatMap_append, List.filter_map,
-      List.flatMap_map, List.flatMap_singleton]
+    rw [Nat.mul_succ, range_add, filter_append, ih, range_succ (n := m), flatMap_append,
+      filter_map, flatMap_singleton]
     rfl
 
 /-- A filter of `[0, N)` that keeps only positions of the window `[C - H, C + H]` is the filter
