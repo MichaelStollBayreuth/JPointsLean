@@ -11,26 +11,26 @@ import Std.Internal.ForIn.Lemmas
 # Lemmas on arrays, lists, ranges and numbers for the contracts and the fast search
 
 Lemmas that the contracts of the model and the proofs of the fast search need and Lean core lacks,
-under their names in the namespaces of core, on arrays (the entries after `Array.set!`,
-`Array.push` and `Array.replicate`, an array determined by its entries read by `getElem!`, the
-entries after a loop of `Array.set!`, flags set twice, the first entries of the list of an array,
-the list of an array read by `List.getD`, the entries read by `Array.uget` and written by
-`Array.uset`, the size as a `USize`), byte arrays (the bytes after `ByteArray.set!`, a loop of
-writes or a fold, the reads by `uget`, the writes by `uset`, the size as a `USize`), natural
-numbers (a step of Horner's rule, the residue by one conditional subtraction, the residue that
-completes a sum to a multiple, the next position in a ring, the remainder and the quotient by a
-reciprocal, the multiples and the quotients rounded up, the quotient of `a b + c` by `b`, the
-positions of the entries of tables of blocks, the values of a loop with a step, the binary
-logarithm of `2 ^ n k` beside core's `Nat.log2_two_mul`), lists (a list read by its indices, tests
-that agree on a list, two filters of a list in order, the numbers below a bound in a residue class,
-the array of a list of values, the numbers below `k m` by blocks of `k`, a filter of a range that
-keeps only a window, a fold that counts), ranges (the list of a loop over `[a:m]` and its cursor,
-the lists of the loops over `[0:n:2]` and `[1:m:2]`), integers (residues, the residue of `n i + t`,
-the halving shift and the odd parts, the Euclidean remainder by its bounds, the quotient rounded
-up, the list of a range from `1`, the step of a loop that lowers a degree, the remainder of C,
-which truncates, against the Euclidean one, the test `!=` of natural numbers as integers), the
-invariants of the loops with an early return, strings (the concatenation of the texts of a list)
-and `Except`. The lemmas on words are in `JPoints.Proof.Bits`.
+under their names in the namespaces of core, on arrays (the entries after `Array.set!`, `Array.push`
+and `Array.replicate`, an array determined by its entries read by `getElem!`, the entries after a
+loop of `Array.set!`, flags set twice, the first entries of the list of an array, the list of an
+array read by `List.getD`, the entries read by `Array.uget` and written by `Array.uset`, the size as
+a `USize`), byte arrays (the bytes after `ByteArray.set!`, a loop of writes or a fold, the reads by
+`uget`, the writes by `uset`, the size as a `USize`, the size and the bytes after
+`ByteArray.copySlice`), natural numbers (a step of Horner's rule, the residue by one conditional
+subtraction, the residue that completes a sum to a multiple, the next position in a ring, the
+remainder and the quotient by a reciprocal, the multiples and the quotients rounded up, the quotient
+of `a b + c` by `b`, the positions of the entries of tables of blocks, the values of a loop with a
+step, the binary logarithm of `2 ^ n k` beside core's `Nat.log2_two_mul`), lists (a list read by its
+indices, tests that agree on a list, two filters of a list in order, the numbers below a bound in a
+residue class, the array of a list of values, the numbers below `k m` by blocks of `k`, a filter of
+a range that keeps only a window, a fold that counts), ranges (the list of a loop over `[a:m]` and
+its cursor, the lists of the loops over `[0:n:2]` and `[1:m:2]`), integers (residues, the residue of
+`n i + t`, the halving shift and the odd parts, the Euclidean remainder by its bounds, the quotient
+rounded up, the list of a range from `1`, the step of a loop that lowers a degree, the remainder of
+C, which truncates, against the Euclidean one, the test `!=` of natural numbers as integers), the
+invariants of the loops with an early return, strings (the concatenation of the texts of a list) and
+`Except`. The lemmas on words are in `JPoints.Proof.Bits`.
 
 ## Implementation notes
 
@@ -283,6 +283,26 @@ theorem uset_eq_set! (a : ByteArray) (i : USize) (v : UInt8) (h : i.toNat < a.si
 
 theorem toNat_usize_of_lt {a : ByteArray} (h : a.size < 2 ^ 32) : a.usize.toNat = a.size :=
   USize.toNat_ofNat_of_lt_32 h
+
+theorem size_copySlice {src : ByteArray} {srcOff : Nat} {dest : ByteArray} {destOff len : Nat}
+    {exact : Bool} (h : destOff + len ≤ dest.size) :
+    (src.copySlice srcOff dest destOff len exact).size = dest.size := by
+  simp only [← size_data, copySlice, Array.size_append, Array.size_extract] at h ⊢
+  lia
+
+/-- The bytes after `ByteArray.copySlice` within the size of `dest`: from `destOff` on the bytes of
+`src` from `srcOff` on, as far as `src` reaches, and elsewhere the bytes of `dest`. -/
+theorem getElem!_copySlice {src : ByteArray} {srcOff : Nat} {dest : ByteArray}
+    {destOff len : Nat} {exact : Bool} (h : destOff + len ≤ dest.size) (x : Nat) :
+    (src.copySlice srcOff dest destOff len exact)[x]! =
+      if destOff ≤ x ∧ x < destOff + min len (src.size - srcOff) then src[srcOff + (x - destOff)]!
+      else dest[x]! := by
+  obtain ⟨s⟩ := src
+  obtain ⟨d⟩ := dest
+  simp only [copySlice, getElem!_mk, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
+    Array.getElem?_append, Array.getElem?_extract, Array.size_append, Array.size_extract,
+    size_mk] at h ⊢
+  grind
 
 end ByteArray
 

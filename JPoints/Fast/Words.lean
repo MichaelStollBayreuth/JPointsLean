@@ -14,6 +14,7 @@ of a word are found by counting its trailing zeros.
 
 ## Main definitions
 
+* `JPoints.Fast.rd8`: a byte of a `ByteArray` at an index of type `USize`.
 * `JPoints.Fast.rd64`: the little-endian word of eight bytes of a `ByteArray`.
 * `JPoints.Fast.wr64`: a `ByteArray` with eight of its bytes replaced by the bytes of a word, the
   reference of `JPoints.Fast.wr64u`.
@@ -27,7 +28,9 @@ of a word are found by counting its trailing zeros.
 
 `ByteArray` is the only array of unboxed integers in core. `JPoints.Fast.rd64` reads its eight
 bytes by `ByteArray.uget`, whose bounds are proved, so that no check is left at run time, and
-the compiler combines the eight reads into one load of 64 bits. The proofs need that an index
+the compiler combines the eight reads into one load of 64 bits. `JPoints.Fast.rd8` reads a byte by
+`ByteArray.uget` after one comparison of indices of type `USize`, and by `ByteArray.get!` beyond
+`ByteArray.usize`, so that it is `ByteArray.get!` at every index. The proofs need that an index
 plus a small offset does not wrap around in `USize`; they take it from `ByteArray.usize`, which is
 the size modulo `USize.size` (`JPoints.Fast.toNat_add_lt_size`, `JPoints.Fast.toNat_add_add_le`).
 `JPoints.Fast.ctz` counts the ones of `(x &&& -x) - 1`, which the C compiler turns into one
@@ -70,6 +73,10 @@ namespace ByteArray
 theorem toNat_usize_le_size (a : ByteArray) : a.usize.toNat ≤ a.size := by
   rw [usize, Nat.toUSize_eq, USize.toNat_ofNat']
   exact Nat.mod_le _ _
+
+theorem toNat_lt_size_of_lt_usize {a : ByteArray} {i : USize} (h : i < a.usize) :
+    i.toNat < a.size :=
+  Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.1 h) a.toNat_usize_le_size
 
 theorem size_uset {a : ByteArray} {i : USize} {v : UInt8} (h : i.toNat < a.size) :
     (a.uset i v h).size = a.size := by
@@ -140,6 +147,11 @@ the C compiler makes one load of the eight reads. -/
     ((a.uget (o + 5) (toNat_add_lt_size (by decide) h)).toUInt64 <<< 40) |||
     ((a.uget (o + 6) (toNat_add_lt_size (by decide) h)).toUInt64 <<< 48) |||
     ((a.uget (o + 7) (toNat_add_lt_size (by decide) h)).toUInt64 <<< 56)
+
+/-- The byte `i` of `a`, `0` beyond its end (`ByteArray.get!` at `i.toNat`), read by
+`ByteArray.uget` when `i` is below `a.usize`, so that no index of type `Nat` is formed. -/
+@[inline] def rd8 (a : ByteArray) (i : USize) : UInt8 :=
+  if h : i < a.usize then a.uget i (ByteArray.toNat_lt_size_of_lt_usize h) else a.get! i.toNat
 
 /-- `a` with the eight bytes from the index `i` replaced by the little-endian bytes of `v`, by
 `ByteArray.set!` (no change beyond the end): `JPoints.Fast.wr64u`, with which the set-up of the

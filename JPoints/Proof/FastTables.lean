@@ -29,9 +29,13 @@ prime whose table `t0` admits no class admits no class `(a, b, c)` with `p ∣ a
 
 The long table of the word primes holds the class blocks of each prime one after the other
 (`JPoints.Fast.longTable`). The bit `kk` of the word `j < p + L` of the class block of
-`ci = a p + b` of the word prime `p = ds[k].p` says whether the class `(a, b, 64 j + kk)` modulo
-`p` is admitted (`JPoints.Fast.getLsbD_getElem!_longTable`), and the word primes of
+`ci = a p + b` of the word prime `p = ds[k].p` says whether the class `(a, b, 64 j + kk)` modulo `p`
+is admitted (`JPoints.Fast.getLsbD_getElem!_longTable`), and the word primes of
 `JPoints.Fast.wordPrimes` hold the positions of their blocks (`JPoints.Fast.getElem_wordPrimes`).
+The bit `c` of the pattern of a class is the byte of the table `t1` or `t0` that
+`JPoints.Fast.PrimeData.classAdmits` reads, at the index that `JPoints.Fast.patternLoop` steps by
+the inverse instead of taking a remainder; the bytes of a class block repeat with the period `p`, as
+its bits do, so that the copies of its first bytes by `JPoints.Fast.copyRepeated` write it.
 
 ## Main statements
 
@@ -44,12 +48,13 @@ The long table of the word primes holds the class blocks of each prime one after
 
 The lemmas on byte arrays and folds that Lean core lacks are in `JPoints.Proof.Containers`
 (`ByteArray.getElem!_foldl_set!`, `ByteArray.getElem!_natFold_set!`,
-`ByteArray.foldl_eq_foldl_data`, `List.foldl_ite_add_one_eq_add_countP`); Horner's rule modulo
-`p`, which Mathlib lacks, is stated here (`Nat.foldr_range_mod_eq_sum_mod`). A byte of a
-`ByteArray` is read by `getElem!` in the lemmas (`ByteArray.get!_eq_getElem!`), whose lemmas core
-has. The tables hold values below `p < 256`, so that their bytes are exact. The residues of the
-fast tables are natural numbers where those of the references are integers; the references reduce
-them by `%`, so that they are nonnegative and the casts agree.
+`ByteArray.foldl_eq_foldl_data`, `ByteArray.getElem!_copySlice`,
+`List.foldl_ite_add_one_eq_add_countP`); Horner's rule modulo `p`, which Mathlib lacks, is stated
+here (`Nat.foldr_range_mod_eq_sum_mod`). A byte of a `ByteArray` is read by `getElem!` in the lemmas
+(`ByteArray.get!_eq_getElem!`), whose lemmas core has. The tables hold values below `p < 256`, so
+that their bytes are exact. The residues of the fast tables are natural numbers where those of the
+references are integers; the references reduce them by `%`, so that they are nonnegative and the
+casts agree.
 -/
 
 @[expose] public section
@@ -265,89 +270,213 @@ theorem refAdmits12_eq_false_of_dead0 (cs : List ℤ) {deg : ℕ} (hdeg : deg �
 
 /-! ### The long table of the word primes -/
 
-private theorem getLsbD_classPattern (d : PrimeData) (hp : d.p ≤ 64) (a b c : ℕ) :
-    (classPattern d a b).toBitVec.getLsbD c = (decide (c < d.p) && d.classAdmits a b c) :=
-  getLsbD_fold_or_one_shiftLeft (d.classAdmits a b) hp c
+/-- The index `col < p` stepped by `s < p` modulo `p`, as `JPoints.Fast.patternLoop` steps it. -/
+private theorem toNat_ite_add_lt {p s col : USize} (hs : s.toNat < p.toNat) (hp : p.toNat ≤ 64)
+    (hcol : col.toNat < p.toNat) :
+    (if col + s < p then col + s else col + s - p).toNat = (col.toNat + s.toNat) % p.toNat := by
+  have h := USize.toNat_add_of_lt (x := col) (y := s) (by lia)
+  rw [Nat.mod_eq_ite_of_lt_two_mul (by lia)]
+  split_ifs with h1 h2 h2
+  · lia [USize.lt_iff_toNat_lt.1 h1]
+  · exact h
+  · rw [USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.2 (by lia)), h]
+  · exact absurd (USize.lt_iff_toNat_lt.2 (by lia)) h1
 
-private theorem toNat_classPattern_lt (d : PrimeData) (hp : d.p ≤ 64) (a b : ℕ) :
+private theorem getLsbD_patternLoop (t : ByteArray) {p s row : USize} (hs : s.toNat < p.toNat)
+    (hp : p.toNat ≤ 64) (hrow : row.toNat + p.toNat < 2 ^ 32) {c col : USize}
+    (hcol : col.toNat = c.toNat * s.toNat % p.toNat) (w : UInt64) (k : ℕ) :
+    (patternLoop t p s row c col w).toBitVec.getLsbD k =
+      (w.toBitVec.getLsbD k ||
+        decide (c.toNat ≤ k ∧ k < p.toNat) && t[row.toNat + k * s.toNat % p.toNat]! != 0) := by
+  fun_induction patternLoop t p s row c col w with
+  | case1 c col w hc ih =>
+    have hc' := USize.lt_iff_toNat_lt.1 hc
+    have hc1 := USize.toNat_add_one_of_lt hc
+    have hcp : col.toNat < p.toNat := hcol ▸ Nat.mod_lt _ (by lia)
+    simp only [dite_eq_ite] at ih
+    rw [ih (by rw [toNat_ite_add_lt hs hp hcp, hcol, hc1, Nat.mod_add_mod, Nat.succ_mul]),
+      UInt64.getLsbD_or_toUInt64_shiftLeft _ _ (by rw [USize.toNat_toUInt64]; lia), rd8_eq_getElem!,
+      USize.toNat_add_of_lt (by lia), hcol, USize.toNat_toUInt64, hc1]
+    grind
+  | case2 c col w hc =>
+    have hc' : p.toNat ≤ c.toNat := Nat.not_lt.1 fun h ↦ hc (USize.lt_iff_toNat_lt.2 h)
+    simp [show ¬(c.toNat ≤ k ∧ k < p.toNat) by lia]
+
+private theorem getLsbD_classPattern (d : PrimeData) (hp0 : 0 < d.p) (hp : d.p < 64) (a b c : ℕ) :
+    (classPattern d a b).toBitVec.getLsbD c = (decide (c < d.p) && d.classAdmits a b c) := by
+  have hpu : d.p.toUSize.toNat = d.p := USize.toNat_ofNat_of_lt_32 (by lia)
+  have hmod (x : ℕ) : (x % d.p).toUSize.toNat = x % d.p :=
+    USize.toNat_ofNat_of_lt_32 ((Nat.mod_lt x hp0).trans (by lia))
+  have hs (x : ℕ) : (x % d.p).toUSize.toNat < d.p.toUSize.toNat := by
+    rw [hmod, hpu]
+    exact Nat.mod_lt _ hp0
+  simp only [classPattern, PrimeData.classAdmits, ByteArray.get!_eq_getElem!]
+  split_ifs with ha hb
+  · rw [UInt64.getLsbD_toBitVec, Nat.toUInt64_eq, UInt64.toNat_one_shiftLeft_sub_one hp,
+      Nat.testBit_two_pow_sub_one]
+    simp [hb]
+  · rw [getLsbD_patternLoop _ (hs _) (by lia) (by simp [hpu]; lia) (by simp)]
+    simp [hpu, hmod, beq_eq_false_iff_ne.2 hb]
+  · have h1 := Nat.mul_le_mul_right d.p (Nat.mod_lt (b * ((d.inv[a]!).toNat % d.p)) hp0)
+    have h2 := Nat.mul_lt_mul'' hp hp
+    have hrow : (b * ((d.inv[a]!).toNat % d.p) % d.p * d.p).toUSize.toNat =
+        b * (d.inv[a]!).toNat % d.p * d.p := by
+      rw [USize.toNat_ofNat_of_lt_32 (by lia), Nat.mul_mod_mod]
+    rw [getLsbD_patternLoop _ (hs _) (by lia) (by rw [hrow, hpu]; lia) (by simp), hrow]
+    simp [hpu, hmod]
+
+private theorem toNat_classPattern_lt (d : PrimeData) (hp0 : 0 < d.p) (hp : d.p < 64) (a b : ℕ) :
     (classPattern d a b).toNat < 2 ^ d.p :=
   Nat.lt_pow_two_of_testBit _ fun i hi ↦ by
-    rw [← UInt64.getLsbD_toBitVec, getLsbD_classPattern d hp]
+    rw [← UInt64.getLsbD_toBitVec, getLsbD_classPattern d hp0 hp]
     simp only [Bool.and_eq_false_imp, decide_eq_true_eq]
     lia
 
-/-- The byte `y` of the class blocks of the word prime `d.p` for chunks of `L` words
-(`JPoints.Fast.classBlocks`): the byte `y mod 8` of the word `(y mod s) / 8` of the class block
-`y / s`, `s = 8 (p + L)`, which is the pattern word of the class at the phase
-`64 ((y mod s) / 8) mod p`. -/
-private def classBlockByte (d : PrimeData) (L y : ℕ) : UInt8 :=
-  (patternWord (classPattern d (y / (8 * (d.p + L)) / d.p) (y / (8 * (d.p + L)) % d.p))
-    (combWord d.p) d.p (64 * (y % (8 * (d.p + L)) / 8) % d.p) >>> (8 * (y % 8)).toUInt64).toUInt8
+/-- The byte `y` of the class block of the pattern `pat` modulo `p`: the byte `y mod 8` of the
+pattern word of the phase `64 (y / 8) mod p`. -/
+private def blockByte (pat : UInt64) (p y : ℕ) : UInt8 :=
+  (patternWord pat (combWord p) p (64 * (y / 8) % p) >>> (8 * (y % 8)).toUInt64).toUInt8
 
-private theorem size_fold_classWords (d : PrimeData) (L base m : ℕ) (tab : ByteArray) :
-    (Nat.fold m (fun ci _ tab ↦
-      classWords (classPattern d (ci / d.p) (ci % d.p)) (combWord d.p) d.p (64 % d.p)
-        (base + ci * (8 * (d.p + L))).toUSize (d.p + L).toUSize 0 0 tab) tab).size = tab.size := by
-  induction m with
-  | zero => rw [Nat.fold_zero]
-  | succ m ih => rw [Nat.fold_succ, size_classWords, ih]
+/-- The bit `i < 8` of the byte `y` of a class block is the bit `(8 y + i) mod p` of the pattern. -/
+private theorem getLsbD_blockByte {pat : UInt64} {p : ℕ} (hpat : pat.toNat < 2 ^ p) (hp0 : 0 < p)
+    (hp : p < 64) (y : ℕ) {i : ℕ} (hi : i < 8) :
+    (blockByte pat p y).toBitVec.getLsbD i = pat.toBitVec.getLsbD ((8 * y + i) % p) := by
+  rw [blockByte, UInt64.getLsbD_toUInt8_shiftRight _ (Nat.mod_lt _ (by lia)) hi,
+    getLsbD_patternWord hpat hp0 hp (Nat.mod_lt _ hp0) (by lia), Nat.mod_add_mod]
+  congr 2
+  lia
+
+/-- The bytes of a class block repeat with the period `p`, as its bits do. -/
+private theorem blockByte_mod {pat : UInt64} {p : ℕ} (hpat : pat.toNat < 2 ^ p) (hp0 : 0 < p)
+    (hp : p < 64) {ℓ : ℕ} (hℓ : p ∣ ℓ) (y : ℕ) : blockByte pat p (y % ℓ) = blockByte pat p y :=
+  UInt8.toBitVec_inj.1 <| BitVec.eq_of_getLsbD_eq fun i hi ↦ by
+    rw [getLsbD_blockByte hpat hp0 hp _ hi, getLsbD_blockByte hpat hp0 hp _ hi, Nat.add_mod,
+      Nat.mul_mod, Nat.mod_mod_of_dvd y hℓ, ← Nat.mul_mod, ← Nat.add_mod]
+
+/-- The class block of the pattern `pat` written from the byte `o` as
+`JPoints.Fast.classBlocksLoop` writes it: its first `nw` words in the scratch array `sc`, their
+first `ℓ` bytes repeated to `ℓ₂` bytes in the scratch array `sc₂`, and these repeated to the `n`
+bytes of the block. -/
+private theorem getElem!_copyRepeated_classWords {pat : UInt64} {p : ℕ} (hpat : pat.toNat < 2 ^ p)
+    (hp0 : 0 < p) (hp : p < 64) {nw : USize} {ℓ ℓ₂ : ℕ} (hpℓ : p ∣ ℓ) (hℓ : 0 < ℓ)
+    (hℓnw : ℓ ≤ 8 * nw.toNat) (hℓ₂ : ℓ ∣ ℓ₂) (hℓ₂0 : 0 < ℓ₂) {sc sc₂ tab : ByteArray}
+    (hsc : 8 * nw.toNat ≤ sc.size) (hsc32 : sc.size < 2 ^ 32) (hsc₂ : ℓ₂ ≤ sc₂.size) {o n : ℕ}
+    (htab : o + n ≤ tab.size) (x : ℕ) :
+    (copyRepeated (copyRepeated (classWords pat (combWord p) p (64 % p) 0 nw 0 0 sc) ℓ 0 ℓ₂ sc₂)
+      ℓ₂ o n tab)[x]! = if o ≤ x ∧ x < o + n then blockByte pat p (x - o) else tab[x]! := by
+  rw [getElem!_copyRepeated hℓ₂0 (by rw [size_copyRepeated (by simpa)]; exact hsc₂) htab]
+  split_ifs with hx
+  · rw [getElem!_copyRepeated hℓ (by rw [size_classWords]; lia) (by simpa),
+      ite_eq_left ⟨Nat.zero_le _, by simpa using Nat.mod_lt _ hℓ₂0⟩, Nat.sub_zero,
+      Nat.mod_mod_of_dvd _ hℓ₂, getElem!_classWords _ _ (by simp) (by simpa using hsc) hsc32,
+      ite_eq_left ⟨by simp, by simpa using (Nat.mod_lt _ hℓ).trans_le hℓnw⟩]
+    simpa [blockByte] using blockByte_mod hpat hp0 hp hpℓ (x - o)
+  · rfl
+
+/-- The byte `y` of the class blocks of the word prime `d.p` for chunks of `L` words
+(`JPoints.Fast.classBlocks`): the byte `y mod s` of the class block `y / s`, `s = 8 (p + L)`. -/
+private def classBlockByte (d : PrimeData) (L y : ℕ) : UInt8 :=
+  blockByte (classPattern d (y / (8 * (d.p + L)) / d.p) (y / (8 * (d.p + L)) % d.p)) d.p
+    (y % (8 * (d.p + L)))
 
 private theorem classBlockByte_mul_add (d : PrimeData) (L : ℕ) {m r : ℕ} (hr : r < 8 * (d.p + L)) :
     classBlockByte d L (m * (8 * (d.p + L)) + r) =
-      (patternWord (classPattern d (m / d.p) (m % d.p)) (combWord d.p) d.p (64 * (r / 8) % d.p) >>>
-        (8 * (r % 8)).toUInt64).toUInt8 := by
+      blockByte (classPattern d (m / d.p) (m % d.p)) d.p r := by
   have hs : 0 < 8 * (d.p + L) := by lia
   rw [classBlockByte, Nat.add_comm, Nat.add_mul_div_right _ _ hs, Nat.div_eq_of_lt hr, Nat.zero_add,
-    Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hr,
-    Nat.mul_left_comm m 8, Nat.add_mul_mod_self_left]
+    Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hr]
 
-private theorem getElem!_fold_classWords (d : PrimeData) {L base m : ℕ} {tab : ByteArray}
-    (hn : base + m * (8 * (d.p + L)) ≤ tab.size) (hsize : tab.size < 2 ^ 32) (x : ℕ) :
-    (Nat.fold m (fun ci _ tab ↦
-      classWords (classPattern d (ci / d.p) (ci % d.p)) (combWord d.p) d.p (64 % d.p)
-        (base + ci * (8 * (d.p + L))).toUSize (d.p + L).toUSize 0 0 tab) tab)[x]! =
-      if base ≤ x ∧ x < base + m * (8 * (d.p + L)) then classBlockByte d L (x - base)
+private theorem size_classBlocksLoop (d : PrimeData) (comb : UInt64) (nw : USize) (ℓ ℓ₂ : ℕ)
+    {stride base n : ℕ} (ci : ℕ) (sc sc₂ : ByteArray) {tab : ByteArray}
+    (h : base + n * stride ≤ tab.size) :
+    (classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab).size = tab.size := by
+  fun_induction classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab with
+  | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
+    have := Nat.mul_le_mul_right stride hci
+    rw [ih (by rw [size_copyRepeated (by lia)]; lia), size_copyRepeated (by lia)]
+  | case2 => rfl
+
+private theorem getElem!_classBlocksLoop_of_lt (d : PrimeData) (comb : UInt64) (nw : USize)
+    (ℓ ℓ₂ : ℕ) {stride base n : ℕ} (ci : ℕ) (sc sc₂ : ByteArray) {tab : ByteArray}
+    (h : base + n * stride ≤ tab.size) {x : ℕ} (hx : x < base + ci * stride) :
+    (classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab)[x]! = tab[x]! := by
+  fun_induction classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab with
+  | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
+    have := Nat.mul_le_mul_right stride hci
+    rw [ih (by rw [size_copyRepeated (by lia)]; lia) (by lia),
+      getElem!_copyRepeated_of_lt (by lia) hx]
+  | case2 => rfl
+
+private theorem getElem!_classBlocksLoop (d : PrimeData) (hp0 : 0 < d.p) (hp : d.p < 64)
+    {nw : USize} {ℓ ℓ₂ : ℕ} (hpℓ : d.p ∣ ℓ) (hℓ : 0 < ℓ) (hℓnw : ℓ ≤ 8 * nw.toNat) (hℓ₂ : ℓ ∣ ℓ₂)
+    (hℓ₂0 : 0 < ℓ₂) {L base n ci : ℕ} {sc sc₂ tab : ByteArray} (hsc : 8 * nw.toNat ≤ sc.size)
+    (hsc32 : sc.size < 2 ^ 32) (hsc₂ : ℓ₂ ≤ sc₂.size)
+    (htab : base + n * (8 * (d.p + L)) ≤ tab.size) (x : ℕ) :
+    (classBlocksLoop d (combWord d.p) nw ℓ ℓ₂ (8 * (d.p + L)) base n ci sc sc₂ tab)[x]! =
+      if base + ci * (8 * (d.p + L)) ≤ x ∧ x < base + n * (8 * (d.p + L)) then
+        classBlockByte d L (x - base)
       else tab[x]! := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    have ho : (base + m * (8 * (d.p + L))).toUSize.toNat = base + m * (8 * (d.p + L)) :=
-      USize.toNat_ofNat_of_lt_32 (by lia)
-    have hn' : (d.p + L).toUSize.toNat = d.p + L := USize.toNat_ofNat_of_lt_32 (by lia)
-    rw [Nat.fold_succ, getElem!_classWords _ _ (by simp)
-      (by rw [size_fold_classWords, ho, hn']; lia) (by rwa [size_fold_classWords]), ih (by lia),
-      ho, hn', USize.toNat_zero]
+  fun_induction classBlocksLoop d (combWord d.p) nw ℓ ℓ₂ (8 * (d.p + L)) base n ci sc sc₂ tab with
+  | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
+    have := Nat.mul_le_mul_right (8 * (d.p + L)) hci
+    have hfit : base + ci * (8 * (d.p + L)) + 8 * (d.p + L) ≤ tab.size := by lia
+    rw [ih (by rw [size_classWords]; exact hsc) (by rwa [size_classWords])
+        (by rwa [size_copyRepeated (by simpa)]) (by rw [size_copyRepeated hfit]; lia),
+      getElem!_copyRepeated_classWords (toNat_classPattern_lt d hp0 hp _ _) hp0 hp hpℓ hℓ hℓnw hℓ₂
+        hℓ₂0 hsc hsc32 hsc₂ hfit]
     split_ifs <;> first | rfl | lia |
-      rw [show x - base = m * (8 * (d.p + L)) + (x - (base + m * (8 * (d.p + L)))) by lia,
+      rw [show x - base = ci * (8 * (d.p + L)) + (x - (base + ci * (8 * (d.p + L)))) by lia,
         classBlockByte_mul_add d L (by lia)]
+  | case2 ci sc sc₂ tab hci =>
+    exact (ite_eq_right (by lia [Nat.mul_le_mul_right (8 * (d.p + L)) (Nat.not_lt.1 hci)])).symm
 
-private theorem getElem!_classBlocks (d : PrimeData) {L base : ℕ} {tab : ByteArray}
-    (hn : base + blocksSize d.p L ≤ tab.size) (hsize : tab.size < 2 ^ 32) (x : ℕ) :
+private theorem size_classBlocks (d : PrimeData) (L base : ℕ) {tab : ByteArray}
+    (hn : base + blocksSize d.p L ≤ tab.size) : (classBlocks d L base tab).size = tab.size :=
+  size_classBlocksLoop _ _ _ _ _ _ _ _ hn
+
+private theorem getElem!_classBlocks_of_lt (d : PrimeData) (L base : ℕ) {tab : ByteArray}
+    (hn : base + blocksSize d.p L ≤ tab.size) {x : ℕ} (hx : x < base) :
+    (classBlocks d L base tab)[x]! = tab[x]! :=
+  getElem!_classBlocksLoop_of_lt _ _ _ _ _ _ _ _ hn (by lia)
+
+private theorem getElem!_classBlocks (d : PrimeData) (hp0 : 0 < d.p) (hp : d.p < 64)
+    {L base : ℕ} {tab : ByteArray} (hn : base + blocksSize d.p L ≤ tab.size) (x : ℕ) :
     (classBlocks d L base tab)[x]! =
       if base ≤ x ∧ x < base + blocksSize d.p L then classBlockByte d L (x - base)
-      else tab[x]! :=
-  getElem!_fold_classWords d hn hsize x
-
-private theorem size_classBlocks (d : PrimeData) (L base : ℕ) (tab : ByteArray) :
-    (classBlocks d L base tab).size = tab.size :=
-  size_fold_classWords d L base _ tab
+      else tab[x]! := by
+  have h64 : 1 ≤ 64 / d.p := Nat.div_pos hp.le hp0
+  have hℓ0 : 0 < d.p * (64 / d.p) := Nat.mul_pos hp0 h64
+  have hℓ := Nat.mul_div_le 64 d.p
+  have h256 : 1 ≤ 256 / (d.p * (64 / d.p)) := Nat.div_pos (by lia) hℓ0
+  have hℓ₂ := Nat.mul_div_le 256 (d.p * (64 / d.p))
+  have hnw : ((d.p * (64 / d.p) + 7) / 8).toUSize.toNat = (d.p * (64 / d.p) + 7) / 8 :=
+    USize.toNat_ofNat_of_lt_32 (by lia)
+  have h512 := size_zeroBytes (n := 512) (by lia)
+  rw [classBlocks]
+  simp only [max_eq_right h64, max_eq_right h256]
+  rw [getElem!_classBlocksLoop d hp0 hp (Dvd.intro _ rfl) hℓ0 (by rw [hnw]; lia) (Dvd.intro _ rfl)
+    (Nat.mul_pos hℓ0 h256) (by rw [hnw, h512]; lia) (by rw [h512]; lia) (by rw [h512]; lia) hn x,
+    Nat.zero_mul, Nat.add_zero, blocksSize]
 
 section LongTable
 
 variable (L : ℕ)
 
-private theorem size_foldl_classBlocks (ds : List PrimeData) (tab : ByteArray) (base : ℕ) :
+private theorem size_foldl_classBlocks (ds : List PrimeData) {tab : ByteArray} {base : ℕ}
+    (hn : base + (ds.map fun d ↦ blocksSize d.p L).sum ≤ tab.size) :
     (ds.foldl (fun (tab, base) d ↦ (classBlocks d L base tab, base + blocksSize d.p L))
       (tab, base)).1.size = tab.size := by
   induction ds generalizing tab base with
   | nil => rfl
-  | cons d ds ih => simp only [List.foldl_cons, ih, size_classBlocks]
+  | cons d ds ih =>
+    simp only [List.map_cons, List.sum_cons] at hn
+    simp only [List.foldl_cons]
+    rw [ih (by rw [size_classBlocks d L base (by lia)]; lia), size_classBlocks d L base (by lia)]
 
 variable {L}
 
 private theorem getElem!_foldl_classBlocks_of_lt {ds : List PrimeData} {tab : ByteArray} {base : ℕ}
-    (hn : base + (ds.map fun d ↦ blocksSize d.p L).sum ≤ tab.size) (hsize : tab.size < 2 ^ 32)
-    {x : ℕ} (hx : x < base) :
+    (hn : base + (ds.map fun d ↦ blocksSize d.p L).sum ≤ tab.size) {x : ℕ} (hx : x < base) :
     (ds.foldl (fun (tab, base) d ↦ (classBlocks d L base tab, base + blocksSize d.p L))
       (tab, base)).1[x]! = tab[x]! := by
   induction ds generalizing tab base with
@@ -355,12 +484,12 @@ private theorem getElem!_foldl_classBlocks_of_lt {ds : List PrimeData} {tab : By
   | cons d ds ih =>
     simp only [List.map_cons, List.sum_cons] at hn
     simp only [List.foldl_cons]
-    rw [ih (by rw [size_classBlocks]; lia) (by rwa [size_classBlocks]) (by lia),
-      getElem!_classBlocks d (by lia) hsize, ite_eq_right (by lia)]
+    rw [ih (by rw [size_classBlocks d L base (by lia)]; lia) (by lia),
+      getElem!_classBlocks_of_lt d L base (by lia) hx]
 
 private theorem getElem!_foldl_classBlocks {ds : List PrimeData} {tab : ByteArray} {base : ℕ}
-    (hn : base + (ds.map fun d ↦ blocksSize d.p L).sum ≤ tab.size) (hsize : tab.size < 2 ^ 32)
-    {k : ℕ} (hk : k < ds.length) {y : ℕ} (hy : y < blocksSize ds[k].p L) :
+    (hn : base + (ds.map fun d ↦ blocksSize d.p L).sum ≤ tab.size) {k : ℕ} (hk : k < ds.length)
+    (hp0 : 0 < ds[k].p) (hp : ds[k].p < 64) {y : ℕ} (hy : y < blocksSize ds[k].p L) :
     (ds.foldl (fun (tab, base) d ↦ (classBlocks d L base tab, base + blocksSize d.p L))
       (tab, base)).1[base + ((ds.take k).map fun d ↦ blocksSize d.p L).sum + y]! =
       classBlockByte ds[k] L y := by
@@ -372,14 +501,15 @@ private theorem getElem!_foldl_classBlocks {ds : List PrimeData} {tab : ByteArra
     cases k with
     | zero =>
       simp only [List.take_zero, List.map_nil, List.sum_nil, Nat.add_zero, List.getElem_cons_zero]
-        at hy ⊢
-      rw [getElem!_foldl_classBlocks_of_lt (by rw [size_classBlocks]; lia)
-        (by rwa [size_classBlocks]) (by lia), getElem!_classBlocks d (by lia) hsize,
-        ite_eq_left (by lia), Nat.add_sub_cancel_left]
+        at hy hp0 hp ⊢
+      rw [getElem!_foldl_classBlocks_of_lt (by rw [size_classBlocks d L base (by lia)]; lia)
+        (by lia), getElem!_classBlocks d hp0 hp (by lia), ite_eq_left (by lia),
+        Nat.add_sub_cancel_left]
     | succ k =>
-      simp only [List.take_succ_cons, List.map_cons, List.sum_cons, List.getElem_cons_succ] at hy ⊢
+      simp only [List.take_succ_cons, List.map_cons, List.sum_cons, List.getElem_cons_succ]
+        at hy hp0 hp ⊢
       rw [← ih (tab := classBlocks d L base tab) (base := base + blocksSize d.p L)
-        (by rw [size_classBlocks]; lia) (by rwa [size_classBlocks]) (by simpa using hk) hy]
+        (by rw [size_classBlocks d L base (by lia)]; lia) (by simpa using hk) hp0 hp hy]
       congr 1
       lia
 
@@ -389,7 +519,10 @@ private theorem foldl_add_blocksSize (ds : List PrimeData) :
 
 theorem size_longTable {ds : List PrimeData} (h : (ds.map fun d ↦ blocksSize d.p L).sum ≤ 2 ^ 64) :
     (longTable ds L).size = (ds.map fun d ↦ blocksSize d.p L).sum := by
-  rw [longTable, size_foldl_classBlocks, foldl_add_blocksSize, size_zeroBytes h]
+  have hz : (zeroBytes (ds.foldl (fun n d ↦ n + blocksSize d.p L) 0)).size =
+      (ds.map fun d ↦ blocksSize d.p L).sum := by
+    rw [foldl_add_blocksSize, size_zeroBytes h]
+  rw [longTable, size_foldl_classBlocks L ds (by rw [hz]; lia), hz]
 
 /-- The bit `kk` of the word `j < p + L` of the class block of `ci = a p + b`, `a, b < p`, of the
 word prime `ds[k].p` in the long table is that of the class `(a, b, 64 j + kk)` modulo `p`. -/
@@ -409,12 +542,9 @@ theorem getLsbD_getElem!_longTable {ds : List PrimeData}
       ci * (8 * (ds[k].p + L)) + 8 * j + kk / 8 =
         0 + ((ds.take k).map fun d ↦ blocksSize d.p L).sum +
           (ci * (8 * (ds[k].p + L)) + (8 * j + kk / 8)) by lia,
-    getElem!_foldl_classBlocks (by rw [hz]; lia) (by rw [hz]; exact hsize) hk hb,
-    classBlockByte_mul_add _ _ (by lia), show (8 * j + kk / 8) / 8 = j by lia,
-    show (8 * j + kk / 8) % 8 = kk / 8 by lia,
-    UInt64.getLsbD_toUInt8_shiftRight _ (by lia) (by lia), show 8 * (kk / 8) + kk % 8 = kk by lia,
-    getLsbD_patternWord (toNat_classPattern_lt _ (by lia) _ _) hp0 hp (Nat.mod_lt _ hp0) hkk,
-    getLsbD_classPattern _ (by lia), Nat.mod_add_mod]
+    getElem!_foldl_classBlocks (by rw [hz]; lia) hk hp0 hp hb, classBlockByte_mul_add _ _ (by lia),
+    getLsbD_blockByte (toNat_classPattern_lt _ hp0 hp _ _) hp0 hp _ (Nat.mod_lt _ (by lia)),
+    getLsbD_classPattern _ hp0 hp, show 8 * (8 * j + kk / 8) + kk % 8 = 64 * j + kk by lia]
   simp [Nat.mod_lt _ hp0]
 
 section WordPrimes

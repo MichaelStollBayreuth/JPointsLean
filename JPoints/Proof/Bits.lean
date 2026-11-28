@@ -23,8 +23,9 @@ numbers and integers are in `JPoints.Proof.Containers`.
 
 * `UInt64.getLsbD_allOnes_shiftLeft`, `UInt64.getLsbD_allOnes_shiftRight`: the bits of the masks.
 * `UInt64.getLsbD_one_shiftLeft`, `UInt64.getLsbD_or_one_shiftLeft`,
-  `UInt64.getLsbD_not_one_shiftLeft`: the bits of the word `1 <<< t`, of a word with one more bit
-  set, and of the mask that clears one bit.
+  `UInt64.getLsbD_or_toUInt64_shiftLeft`, `UInt64.getLsbD_not_one_shiftLeft`: the bits of the word
+  `1 <<< t`, of a word with one more bit set or with a bit set by a Boolean, and of the mask that
+  clears one bit.
 * `UInt64.getLsbD_shiftLeft_ofNat`, `UInt64.getLsbD_shiftRight_ofNat`: the bits of a word shifted
   by an amount below 64.
 * `UInt64.shiftRight_and_one_beq_zero`, `UInt64.shiftRight_and_one_bne_zero`,
@@ -97,6 +98,14 @@ theorem getLsbD_one_shiftLeft {t : Nat} (ht : t < 64) (s : Nat) :
 theorem getLsbD_or_one_shiftLeft (x : UInt64) {n : Nat} (hn : n < 64) (t : Nat) :
     (x ||| 1 <<< UInt64.ofNat n).toBitVec.getLsbD t = (x.toBitVec.getLsbD t || decide (t = n)) := by
   rw [UInt64.toBitVec_or, BitVec.getLsbD_or, getLsbD_one_shiftLeft hn]
+
+theorem getLsbD_or_toUInt64_shiftLeft (x : UInt64) (b : Bool) {m : UInt64} (hm : m.toNat < 64)
+    (t : Nat) :
+    (x ||| b.toUInt64 <<< m).toBitVec.getLsbD t =
+      (x.toBitVec.getLsbD t || b && decide (t = m.toNat)) := by
+  cases b
+  · simp [Bool.toUInt64]
+  · simpa [Bool.toUInt64, UInt64.ofNat_toNat] using UInt64.getLsbD_or_one_shiftLeft x hm t
 
 theorem getLsbD_not_one_shiftLeft {n j : Nat} (hn : n < 64) (hj : j < 64) :
     (~~~((1 : UInt64) <<< UInt64.ofNat n)).toBitVec.getLsbD j = !(j == n) := by

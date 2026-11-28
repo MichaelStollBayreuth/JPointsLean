@@ -14,15 +14,16 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The words of the fast search
 
-The lemmas on the words of 64 bits and the byte arrays of `JPoints.Fast` that the proof of the
-sieve of a row needs: the bytes that `JPoints.Fast.wr64` and `JPoints.Fast.wr64u` write and the
-bits that `JPoints.Fast.rd64` reads; the zeros of `JPoints.Fast.zeroBytes`; the lowest set bit of a
-word, which `JPoints.Fast.ctz` counts, and the word with that bit cleared, for each bit and in the
-list of the set bits; the words of a pattern repeated by `JPoints.Fast.patternWord`; the words of a
-class block that `JPoints.Fast.classWords` writes; and the test of the reads of
+The lemmas on the words of 64 bits and the byte arrays of `JPoints.Fast` that the proof of the sieve
+of a row needs: the bytes that `JPoints.Fast.wr64` and `JPoints.Fast.wr64u` write, the bits that
+`JPoints.Fast.rd64` reads and the bytes that `JPoints.Fast.rd8` reads; the zeros of
+`JPoints.Fast.zeroBytes`; the lowest set bit of a word, which `JPoints.Fast.ctz` counts, and the
+word with that bit cleared, for each bit and in the list of the set bits; the words of a pattern
+repeated by `JPoints.Fast.patternWord`; the words of a class block that `JPoints.Fast.classWords`
+writes; the bytes of a period that `JPoints.Fast.copyRepeated` copies; and the test of the reads of
 `JPoints.Fast.blockLoop` from a bound on the index. The lemmas on words, byte arrays, arrays and
-ranges that Lean core lacks are in `JPoints.Proof.Bits` and `JPoints.Proof.Containers`. The bytes
-of a `ByteArray` are read by `getElem!`, as in the lemmas of core.
+ranges that Lean core lacks are in `JPoints.Proof.Bits` and `JPoints.Proof.Containers`. The bytes of
+a `ByteArray` are read by `getElem!`, as in the lemmas of core.
 
 ## Main statements
 
@@ -33,6 +34,7 @@ of a `ByteArray` are read by `getElem!`, as in the lemmas of core.
 * `JPoints.Fast.getLsbD_patternWord`: the bits of a pattern rotated and repeated.
 * `JPoints.Fast.getElem!_classWords`: the bytes of the words of a class block, the pattern word of
   the phase of each.
+* `JPoints.Fast.getElem!_copyRepeated`: the bytes of a period repeated.
 
 ## Implementation notes
 
@@ -106,6 +108,12 @@ theorem getLsbD_rd64 (a : ByteArray) (o : USize) (h : o.toNat + 8 ≤ a.usize.to
     toNat_add_ofNat_of_add_le (by decide : 7 < 8) h, getLsbD_or_shiftLeft_bytes _ _ _ _ _ _ _ _ hi]
   have : i / 8 < 8 := by lia
   interval_cases (i / 8) <;> rfl
+
+theorem rd8_eq_getElem! (a : ByteArray) (i : USize) : rd8 a i = a[i.toNat]! := by
+  rw [rd8]
+  split
+  · exact ByteArray.uget_eq_getElem! a i _
+  · exact ByteArray.get!_eq_getElem! a i.toNat
 
 /-! ### Byte arrays of zeros -/
 
@@ -203,20 +211,6 @@ theorem filter_getLsbD_and_sub_one {x : UInt64} {t : ℕ} {rest : List ℕ}
   exact fun i hi ↦ by simpa using Nat.ne_of_gt ((List.pairwise_cons.1 hs).1 i hi)
 
 /-! ### Patterns -/
-
-/-- The word of the bits `i < n` with `f i` set, by a fold of `|||`. -/
-theorem getLsbD_fold_or_one_shiftLeft (f : Nat → Bool) {n : Nat} (hn : n ≤ 64) (i : Nat) :
-    (Nat.fold n (fun c _ w ↦ if f c then w ||| (1 : UInt64) <<< c.toUInt64 else w)
-      0).toBitVec.getLsbD i = (decide (i < n) && f i) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [Nat.fold_succ]
-    split_ifs with hf
-    · rw [Nat.toUInt64_eq, UInt64.getLsbD_or_one_shiftLeft _ (by lia), ih (by lia)]
-      grind
-    · rw [ih (by lia)]
-      grind
 
 private theorem toNat_fold_or_succ {p : Nat} (n : Nat) (hn : n * p < 64) :
     (Nat.fold (n + 1) (fun i _ w ↦ w ||| (1 : UInt64) <<< (i * p).toUInt64) 0).toNat =
@@ -395,6 +389,37 @@ theorem getElem!_classWords (pat comb : UInt64) {p : ℕ} {o n j : USize} {t : �
   | case2 j t tab hj =>
     have := Nat.not_lt.1 fun h ↦ hj (USize.lt_iff_toNat_lt.2 h)
     exact (ite_eq_right (by lia)).symm
+
+/-! ### Copies of a period -/
+
+theorem size_copyRepeated {src : ByteArray} {ℓ o n : ℕ} {tab : ByteArray}
+    (h : o + n ≤ tab.size) : (copyRepeated src ℓ o n tab).size = tab.size := by
+  fun_induction copyRepeated src ℓ o n tab with
+  | case1 o n tab hℓ ih =>
+    rw [ih (by rw [ByteArray.size_copySlice (by lia)]; lia), ByteArray.size_copySlice (by lia)]
+  | case2 o n tab _ => exact ByteArray.size_copySlice h
+
+theorem getElem!_copyRepeated_of_lt {src : ByteArray} {ℓ o n : ℕ} {tab : ByteArray}
+    (h : o + n ≤ tab.size) {x : ℕ} (hx : x < o) : (copyRepeated src ℓ o n tab)[x]! = tab[x]! := by
+  fun_induction copyRepeated src ℓ o n tab with
+  | case1 o n tab hℓ ih =>
+    rw [ih (by rw [ByteArray.size_copySlice (by lia)]; lia) (by lia),
+      ByteArray.getElem!_copySlice (by lia), ite_eq_right (by lia)]
+  | case2 o n tab _ => rw [ByteArray.getElem!_copySlice h, ite_eq_right (by lia)]
+
+theorem getElem!_copyRepeated {src : ByteArray} {ℓ : ℕ} (hℓ : 0 < ℓ) (hs : ℓ ≤ src.size) {o n : ℕ}
+    {tab : ByteArray} (h : o + n ≤ tab.size) (x : ℕ) :
+    (copyRepeated src ℓ o n tab)[x]! =
+      if o ≤ x ∧ x < o + n then src[(x - o) % ℓ]! else tab[x]! := by
+  fun_induction copyRepeated src ℓ o n tab with
+  | case1 o n tab hℓn ih =>
+    rw [ih (by rw [ByteArray.size_copySlice (by lia)]; lia),
+      ByteArray.getElem!_copySlice (by lia)]
+    split_ifs <;> first | rfl | lia | rw [Nat.sub_add_eq, ← Nat.mod_eq_sub_mod (by lia)] |
+      rw [Nat.zero_add, Nat.mod_eq_of_lt (by lia)]
+  | case2 o n tab hℓn =>
+    rw [ByteArray.getElem!_copySlice h]
+    split_ifs <;> first | rfl | lia | rw [Nat.zero_add, Nat.mod_eq_of_lt (by lia)]
 
 end JPoints.Fast
 

@@ -51,6 +51,17 @@ words of a chunk of a row, so that the `L` consecutive words of a chunk from any
 in the block; the words come from the pattern of the `p` bits of the class, rotated to the phase of
 the word and repeated by a multiplication with the word whose bits `0, p, 2p, …` are set
 (`JPoints.Fast.combWord`), which has no carries since the pattern has `p` bits.
+
+The pattern of a class `(a, b)` with `a ≠ 0` reads the row `b / a` of the table `t1` at the columns
+`c / a`, which `JPoints.Fast.patternLoop` steps by the inverse of `a` instead of taking a remainder
+for each bit, and it sets each bit without a branch; a class `(0, b)` reads `t0` in the same way.
+The bytes of a class block repeat with the period `p`, as its bits do (the bit `k` of the byte `y`
+is the bit `(8 y + k) mod p` of the pattern), so that the block is written from its first
+`ℓ = p ⌊64 / p⌋` bytes, computed as words into a small scratch array and repeated by copies
+(`JPoints.Fast.copyRepeated`, by `ByteArray.copySlice`) to `ℓ ⌊256 / ℓ⌋` bytes in a second scratch
+array and from there to the block: most bytes are copied, and only a few words per class are written
+by the eight byte stores of `JPoints.Fast.wr64u`. The scratch arrays are not the long table, so that
+every copy writes in place.
 -/
 
 @[expose] public section
@@ -175,10 +186,30 @@ the pattern rotated by `t` within its `p` bits and repeated by the multiplicatio
   let r := if t = 0 then pat else ((pat >>> t.toUInt64) ||| (pat <<< (p - t).toUInt64)) &&& m
   r * comb
 
+/-- The word `w` with the bit `k` set for each `k` with `c ≤ k < p` at which the byte
+`row + (k s mod p)` of the table `t` is nonzero (`JPoints.Fast.rd8`), the index `col = c s mod p`
+stepped by `s < p` from bit to bit, so that no remainder is taken, and the bit set without a
+branch. -/
+def patternLoop (t : ByteArray) (p s row c col : USize) (w : UInt64) : UInt64 :=
+  if c < p then
+    patternLoop t p s row (c + 1) (if col + s < p then col + s else col + s - p)
+      (w ||| (rd8 t (row + col) != 0).toUInt64 <<< c.toUInt64)
+  else w
+termination_by p.toNat - c.toNat
+decreasing_by exact USize.toNat_sub_toNat_add_one_lt ‹c < p›
+
 /-- The pattern of the class `(a, b)` modulo `p < 64`: the word whose bit `c < p` says whether the
-class `(a, b, c)` is admitted. -/
+class `(a, b, c)` is admitted (`JPoints.Fast.PrimeData.classAdmits`), by `JPoints.Fast.patternLoop`:
+for `a ≠ 0` the bit `c` is the byte `(b i mod p) p + (c i mod p)` of the table `t1`, `i` the inverse
+of `a`, and for `a = 0 ≠ b` the byte `c i mod p` of `t0`, `i` the inverse of `b`. -/
 def classPattern (d : PrimeData) (a b : Nat) : UInt64 :=
-  Nat.fold d.p (fun c _ w ↦ if d.classAdmits a b c then w ||| (1 : UInt64) <<< c.toUInt64 else w) 0
+  let p := d.p
+  if a = 0 then
+    if b = 0 then ((1 : UInt64) <<< p.toUInt64) - 1
+    else patternLoop d.t0 p.toUSize ((d.inv.get! b).toNat % p).toUSize 0 0 0 0
+  else
+    let i := (d.inv.get! a).toNat % p
+    patternLoop d.t1 p.toUSize i.toUSize (b * i % p * p).toUSize 0 0 0
 
 /-! ### The long table of the words -/
 
@@ -203,20 +234,45 @@ def classWords (pat comb : UInt64) (p s : Nat) (o n j : USize) (t : Nat) (tab : 
 termination_by n.toNat - j.toNat
 decreasing_by exact USize.toNat_sub_toNat_add_one_lt ‹j < n›
 
+/-- The table `tab` with its `n` bytes from the byte `o` replaced by the first `ℓ` bytes of `src`
+repeated, the byte `o + i` by the byte `i mod ℓ` of `src`, by copies of `ℓ` bytes
+(`ByteArray.copySlice`), the last one cut to the bytes that are left. -/
+def copyRepeated (src : ByteArray) (ℓ o n : Nat) (tab : ByteArray) : ByteArray :=
+  if 0 < ℓ ∧ ℓ < n then copyRepeated src ℓ (o + ℓ) (n - ℓ) (src.copySlice 0 tab o ℓ)
+  else src.copySlice 0 tab o n
+termination_by n
+decreasing_by lia
+
+/-- The table `tab` with the class blocks of the classes `ci, ci + 1, …, n - 1` of the word prime
+`p = d.p` written from the byte `base`, each of `stride` bytes, for
+`comb = JPoints.Fast.combWord p`: the first `nw` words of the block of a class written into the
+scratch array `sc` (`JPoints.Fast.classWords`), their first `ℓ` bytes, a multiple of the period `p`
+of the bytes of the block, repeated to the first `ℓ₂` bytes of the scratch array `sc₂`, and these
+repeated to the block (`JPoints.Fast.copyRepeated`), so that most bytes are copied, not computed. -/
+def classBlocksLoop (d : PrimeData) (comb : UInt64) (nw : USize) (ℓ ℓ₂ stride base n ci : Nat)
+    (sc sc₂ tab : ByteArray) : ByteArray :=
+  if ci < n then
+    let p := d.p
+    let sc := classWords (classPattern d (ci / p) (ci % p)) comb p (64 % p) 0 nw 0 0 sc
+    let sc₂ := copyRepeated sc ℓ 0 ℓ₂ sc₂
+    classBlocksLoop d comb nw ℓ ℓ₂ stride base n (ci + 1) sc sc₂
+      (copyRepeated sc₂ ℓ₂ (base + ci * stride) stride tab)
+  else tab
+termination_by n - ci
+
 /-- The table `tab` with the class blocks of the word prime `p = d.p < 64` written from the byte
 `base`, for the rows cut into chunks of `L` words: at the byte `base + ci · 8 (p + L) + 8 j`, for
 the class `ci = a p + b` with `a, b < p` and `j < p + L`, the little-endian word of the pattern of
 the class `(a, b)` (`JPoints.Fast.classPattern`) at the phase `64 j mod p`
-(`JPoints.Fast.patternWord`, by `JPoints.Fast.classWords`), whose bit `k` says whether the class
-`(a, b, 64 j + k)` is admitted. The block of a class is the period of its first `p` words
-repeated, so that the `L` words of a chunk are consecutive in it from every phase `t < p`. -/
+(`JPoints.Fast.patternWord`), whose bit `k` says whether the class `(a, b, 64 j + k)` is admitted.
+The words of a block repeat with the period `p`, so that the `L` words of a chunk are consecutive in
+it from every phase `t < p`, and so do its bytes: the block is written by
+`JPoints.Fast.classBlocksLoop` from its first `ℓ = p ⌊64 / p⌋` bytes, repeated to `ℓ ⌊256 / ℓ⌋`
+bytes and these to the block. -/
 def classBlocks (d : PrimeData) (L base : Nat) (tab : ByteArray) : ByteArray :=
-  let p := d.p
-  let stride := 8 * (p + L)
-  let comb := combWord p
-  Nat.fold (p * p) (fun ci _ tab ↦
-    classWords (classPattern d (ci / p) (ci % p)) comb p (64 % p) (base + ci * stride).toUSize
-      (p + L).toUSize 0 0 tab) tab
+  let ℓ := d.p * max 1 (64 / d.p)
+  classBlocksLoop d (combWord d.p) ((ℓ + 7) / 8).toUSize ℓ (ℓ * max 1 (256 / ℓ)) (8 * (d.p + L))
+    base (d.p * d.p) 0 (zeroBytes 512) (zeroBytes 512) tab
 
 /-- The long table of the word primes `ds`, each below `64`, for the rows cut into chunks of `L`
 words: the class blocks of each prime (`JPoints.Fast.classBlocks`), one prime after the other,
