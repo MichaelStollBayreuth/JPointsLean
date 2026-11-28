@@ -24,22 +24,27 @@ meta import JPoints.Model.TwoAdic
 same order, by a sieve: the triples of `JPoints.BruteForce.orderedTriples H` on the conic `b² = 4ac`
 first (by the loops of `JPoints.Fast.conicPass` over their parameters), then the others, each in
 lexicographic order, every triple that it keeps tested by the exact check of the brute force
-(`JPoints.Fast.exactPoints`). Of the triples off the conic it skips only those over which no point
-lies. The rows `(a, b)` are bit arrays of the `c ∈ [-H, H]` in words of 64 bits, each word the AND
-of a fill word (the condition at 2 of `JPoints.twoadicTable` for `a ≠ 0`, and the odd `c` when `a`
-and `b` are even) with the words of the classes `(a, b)` modulo the word primes; the bits left are
-tested at the bit primes, for the conic and for `gcd(a, b, c) = 1`, and the triples left go to the
-exact check. A class `(a, b)` modulo a prime `p` admits no `c` only when `p ∣ a`, `p ∤ b` and the
-curve has no points at infinity or no square `f(x)` modulo `p`, so that the rows of `a` are those
-with `b` a multiple of the product of these primes (`JPoints.Fast.rowStep`). For a quintic with
-`f₅ = ±1` the first coordinate of a point is a square, so that only the rows with `a` a square are
-searched. The blocks of eight words of a row whose `c` all lie in the cut of the row by an interval
-of the real region (`JPoints.Fast.negIntervals`: `f < 0` on it, so that no point lies over a triple
-whose quadratic `a t² - b t + c` has a root in it) are skipped.
+(`JPoints.Fast.exactPoints`). It skips only triples over which no point lies: on the conic, the
+triples `(s², 2 s t, t²)` whose pair `(s, t)` fails the test of a prime of
+`JPoints.Fast.conicPrimes` (for `p ∤ s`, `f(t / s)` a square modulo `p`; for `p ∣ s`, points at
+infinity modulo `p`), and off the conic those that the sieve of the rows drops. The rows `(a, b)`
+are bit arrays of the `c ∈ [-H, H]` in words of 64 bits, each word the AND of a fill word (the
+condition at 2 of `JPoints.twoadicTable` for `a ≠ 0`, and the odd `c` when `a` and `b` are even)
+with the words of the classes `(a, b)` modulo the word primes; the bits left are tested at the bit
+primes, for the conic and for `gcd(a, b, c) = 1`, and the triples left go to the exact check. A
+class `(a, b)` modulo a prime `p` admits no `c` only when `p ∣ a`, `p ∤ b` and the curve has no
+points at infinity or no square `f(x)` modulo `p`, so that the rows of `a` are those with `b` a
+multiple of the product of these primes (`JPoints.Fast.rowStep`). For a quintic with `f₅ = ±1` the
+first coordinate of a point is a square, so that only the rows with `a` a square are searched. The
+blocks of eight words of a row whose `c` all lie in the cut of the row by an interval of the real
+region (`JPoints.Fast.negIntervals`: `f < 0` on it, so that no point lies over a triple whose
+quadratic `a t² - b t + c` has a root in it) are skipped.
 
 ## Main definitions
 
 * `JPoints.Fast.exactPoints`: the points over a triple, by the exact check of the brute force.
+* `JPoints.Fast.conicPrimes`, `JPoints.Fast.conicAdmits`, `JPoints.Fast.conicSkips`: the tables of
+  the conic pass, the test of a pair `(s, t)` and the skip of an `s`.
 * `JPoints.Fast.conicPass`: the points over the triples on the conic, by their parameters.
 * `JPoints.Fast.Tuning`: the choices of the search that the command line may override.
 * `JPoints.Fast.Ctx`: the tables and the bounds that the loops over the rows read.
@@ -82,13 +87,16 @@ of the row's ends where a run meets them. The points are pushed onto an array in
 search. The arrays are threaded linearly, so that they are updated in place; `Array.markLinear`
 marks them, so that a run with `LEAN_ABORT_ON_NONLINEAR=1` stops at a copy.
 
-Which primes and tables the search uses changes its speed, never its result, since every triple
-over which a point lies passes the tests of every odd prime (`JPoints.refAdmits12_of_hasPointOver`)
-and of the condition at 2 (`JPoints.TwoAdic.sound_of_isTwoadicTable`); so does the real region,
-whose intervals are those that pass the exact check `JPoints.Fast.NegInterval.check`. The search
-runs for coefficient lists of at most seven entries, of degree at least 5 and for height bounds up
-to `JPoints.maxSearchHeight`, the bound `2 ^ 26` of `j-points`; otherwise `JPoints.Fast.fastPoints`
-is the brute force.
+Which primes and tables the search uses changes its speed, never its result, since every triple over
+which a point lies passes the tests of every odd prime (`JPoints.refAdmits12_of_hasPointOver`) and
+of the condition at 2 (`JPoints.TwoAdic.sound_of_isTwoadicTable`); so does the real region, whose
+intervals are those that pass the exact check `JPoints.Fast.NegInterval.check`; and so do the primes
+of the conic pass and their order, since every pair whose triple has a point over it passes the
+tests of their tables (`JPoints.Fast.conicAdmits_conicPrimes_of_exactPoints_ne_nil`,
+`JPoints.Fast.conicSkips_conicPrimes_eq_false_of_exactPoints_ne_nil`). The search runs for
+coefficient lists of at most seven entries, of degree at least 5 and for height bounds up to
+`JPoints.maxSearchHeight`, the bound `2 ^ 26` of `j-points`; otherwise `JPoints.Fast.fastPoints` is
+the brute force.
 -/
 
 @[expose] public section
@@ -113,44 +121,66 @@ def exactPoints (cs : List Int) (H : Nat) (all : Bool) (W : Option Nat) (a b c :
 
 /-! ### The conic -/
 
-/-- The array `out` with the points over the triples `(s², 2 s t, t²)` of the conic with
-`gcd(s, |t|) = 1` pushed (`JPoints.Fast.pushPoints`), for the `n` integers `t, t + 1, …` in
-increasing order; when `first` is set, the loop stops as soon as `out` is not empty. -/
-def conicRun (cs : List Int) (H : Nat) (all : Bool) (W : Option Nat) (first : Bool) (s : Nat)
-    (t : Int) (out : Array Point) : Nat → Array Point
+/-- The tables of the sieve of the conic pass of the curve with the coefficient list `cs`: those of
+the odd primes up to `61` (`JPoints.Fast.conicPrime`), the most selective first. -/
+def conicPrimes (cs : List Int) : List ConicPrime :=
+  ((oddPrimes.filter (· ≤ 61)).map (conicPrime cs)).mergeSort fun d e ↦
+    d.count * e.p ^ 2 ≤ e.count * d.p ^ 2
+
+/-- Whether the pair `(s, t)` passes the sieve of the conic pass at the primes of `cps`: at each
+prime `p`, the byte of the classes of `s` and `t` modulo `p` in its table
+(`JPoints.Fast.ConicPrime.tab`) is not zero, tested in the order of `cps` up to the first zero. -/
+@[inline] def conicAdmits (cps : List ConicPrime) (s : Nat) (t : Int) : Bool :=
+  cps.all fun d ↦ d.tab.get! (s % d.p * d.p + (t % (d.p : Int)).toNat) != 0
+
+/-- Whether the conic pass skips the triples `(s², 2 s t, t²)` of `s`: a prime of `cps` divides `s`
+and the curve has no points at infinity modulo it. -/
+@[inline] def conicSkips (cps : List ConicPrime) (s : Nat) : Bool :=
+  cps.any fun d ↦ s % d.p == 0 && !d.hasInf
+
+/-- The array `out` with the points over the triples `(s², 2 s t, t²)` of the conic pushed
+(`JPoints.Fast.pushPoints`), for those of the `n` integers `t, t + 1, …`, in increasing order, that
+pass the sieve of the tables `cps` (`JPoints.Fast.conicAdmits`) and have `gcd(s, |t|) = 1`; when
+`first` is set, the loop stops as soon as `out` is not empty. -/
+def conicRun (cs : List Int) (cps : List ConicPrime) (H : Nat) (all : Bool) (W : Option Nat)
+    (first : Bool) (s : Nat) (t : Int) (out : Array Point) : Nat → Array Point
   | 0 => out
   | n + 1 =>
     if first && !out.isEmpty then out
     else
-      let out := if natGcd s t.natAbs == 1 then
+      let out := if conicAdmits cps s t && natGcd s t.natAbs == 1 then
           pushPoints cs H all W (s * s : Nat) (2 * s * t) (t * t) out
         else out
-      conicRun cs H all W first s (t + 1) out n
+      conicRun cs cps H all W first s (t + 1) out n
 
 /-- The array `out` with the points over the triples of the conic `b² = 4ac` with `a > 0` pushed,
-for the `n` first coordinates `s², (s + 1)², …`: for each `s` the triples `(s², 2 s t, t²)` with
-`|t| ≤ min(⌊√H⌋, ⌊H / (2 s)⌋)`, so that `|b| ≤ H` and `c ≤ H`, and `gcd(s, |t|) = 1`, in
-increasing `t` (`JPoints.Fast.conicRun`); when `first` is set, the loop stops as soon as `out` is
-not empty. -/
-def conicLoop (cs : List Int) (H : Nat) (all : Bool) (W : Option Nat) (first : Bool) (s : Nat)
-    (out : Array Point) : Nat → Array Point
+for the `n` first coordinates `s², (s + 1)², …`: for each `s` that the tables `cps` do not skip
+(`JPoints.Fast.conicSkips`) the triples `(s², 2 s t, t²)` with `|t| ≤ min(⌊√H⌋, ⌊H / (2 s)⌋)`, so
+that `|b| ≤ H` and `c ≤ H`, that pass the sieve of `cps` and have `gcd(s, |t|) = 1`, in increasing
+`t` (`JPoints.Fast.conicRun`); when `first` is set, the loop stops as soon as `out` is not
+empty. -/
+def conicLoop (cs : List Int) (cps : List ConicPrime) (H : Nat) (all : Bool) (W : Option Nat)
+    (first : Bool) (s : Nat) (out : Array Point) : Nat → Array Point
   | 0 => out
   | n + 1 =>
     if first && !out.isEmpty then out
     else
       let T := min H.sqrt (H / (2 * s))
-      let out := conicRun cs H all W first s (-(T : Int)) out (2 * T + 1)
-      conicLoop cs H all W first (s + 1) out n
+      let out := if conicSkips cps s then out
+        else conicRun cs cps H all W first s (-(T : Int)) out (2 * T + 1)
+      conicLoop cs cps H all W first (s + 1) out n
 
 /-- The array `out` with the points over the triples of `JPoints.BruteForce.boxTriples H` on the
 conic `b² = 4ac` pushed in their order, without a list of the `b ∈ [-H, H]`: `(0, 0, 1)` for
 `H ≥ 1`, then the triples of `JPoints.Fast.conicLoop` for `s = 1, …, ⌊√H⌋`, which are those with
 `a = s²` (the first coordinate of a coprime triple on the conic with `a > 0` is a square,
-`4 s² ∣ b²` means `b = 2 s t`, then `c = t²`, and `gcd(s², 2 s t, t²) = 1` means `gcd(s, t) = 1`);
-when `first` is set, the pass stops as soon as `out` is not empty. -/
+`4 s² ∣ b²` means `b = 2 s t`, then `c = t²`, and `gcd(s², 2 s t, t²) = 1` means `gcd(s, t) = 1`),
+with the sieve and the skip of the tables of `JPoints.Fast.conicPrimes`, which drop no triple over
+which a point lies; when `first` is set, the pass stops as soon as `out` is not empty. -/
 def conicPass (cs : List Int) (H : Nat) (all : Bool) (W : Option Nat) (first : Bool)
     (out : Array Point) : Array Point :=
-  conicLoop cs H all W first 1 (if 1 ≤ H then pushPoints cs H all W 0 0 1 out else out) H.sqrt
+  conicLoop cs (conicPrimes cs) H all W first 1
+    (if 1 ≤ H then pushPoints cs H all W 0 0 1 out else out) H.sqrt
 
 /-! ### The context of the rows -/
 

@@ -17,7 +17,9 @@ At an odd prime `p` the fast search keeps the triples `(a, b, c)` whose class mo
 of the sieve of `j-points` admits: for `p ∣ a` and `p ∣ b` every class; for `p ∣ a` and `p ∤ b`
 those with points at infinity modulo `p` and `f(c / b)` a square; for `p ∤ a` those with
 `(1, b / a, c / a)` admitted by the test of `point_on_j` or on the diagonal `c ≡ b² / 4`. Every
-triple over which a point lies passes it, at every odd prime.
+triple over which a point lies passes it, at every odd prime. The conic pass keeps the pairs
+`(s, t)` of the triples `(s², 2 s t, t²)` whose classes modulo `p` it admits: for `p ∤ s` those with
+`f(t / s)` a square modulo `p`, for `p ∣ s` those of a curve with points at infinity modulo `p`.
 
 ## Main definitions
 
@@ -26,6 +28,9 @@ triple over which a point lies passes it, at every odd prime.
 * `JPoints.Fast.PrimeData`: the tables of the classes `(1, b, c)` and `(0, 1, c)` modulo a prime,
   with the inverses, built by `JPoints.Fast.primeData`.
 * `JPoints.Fast.PrimeData.admits`: whether the class of a triple is admitted.
+* `JPoints.Fast.ConicPrime`: the table of the classes of the pairs `(s, t)` of the conic pass
+  modulo a prime, built by `JPoints.Fast.conicPrime` (`JPoints.Fast.squareValues`,
+  `JPoints.Fast.conicTable`).
 * `JPoints.Fast.longTable`: the words of every class `(a, b)` modulo the word primes `p < 64` in
   one table, the class blocks of each prime (`JPoints.Fast.classBlocks`) one after the other.
 * `JPoints.Fast.WordPrime`: the position of the class blocks of a word prime in the long table,
@@ -43,7 +48,10 @@ are nonnegative there), `JPoints.Fast.evalMod` for `JPoints.sexticForm` at `(x, 
 `p` (Horner's rule on the reduced coefficients), the table `t0` for `JPoints.refHasInfinity` and
 `JPoints.refIsFSquare`, and the table `t1` for `JPoints.refIsPointOnJ`. The tables use the
 homogeneity of the test, as the reference does: the class `(a, b, c)` with `p ∤ a` is that of
-`(1, b / a, c / a)`, and the class with `p ∣ a`, `p ∤ b` that of `(0, 1, c / b)`.
+`(1, b / a, c / a)`, and the class with `p ∣ a`, `p ∤ b` that of `(0, 1, c / b)`. The table of the
+conic pass (`JPoints.Fast.conicTable`) holds the test of every class `(i, j)` of a pair `(s, t)`,
+read from the values `f(u)`, `u < p` (`JPoints.Fast.squareValues`), at `u = j i⁻¹`, so that the
+test of a pair reads one byte per prime.
 
 The long table has, for each word prime `p` and each class `(a, b)` modulo `p`, a class block of
 the words `j = 0, …, p + L - 1` whose bit `k` says whether `(a, b, 64 j + k)` is admitted, `L` the
@@ -171,6 +179,46 @@ def primeData (cs : List Int) (deg p : Nat) : PrimeData :=
 /-- Whether the class of `(a, b, c)` modulo `p` is admitted (`JPoints.refAdmits12`). -/
 def PrimeData.admits (d : PrimeData) (a b c : Int) : Bool :=
   d.classAdmits (a % (d.p : Int)).toNat (b % (d.p : Int)).toNat (c % (d.p : Int)).toNat
+
+/-! ### The tables of the conic -/
+
+/-- The tables of the sieve of the conic pass modulo an odd prime `p < 256`, for the pairs `(s, t)`
+of the triples `(s², 2 s t, t²)`. -/
+structure ConicPrime where
+  /-- The prime. -/
+  p : Nat
+  /-- Whether the curve has points at infinity modulo `p`: `f₆` is a square modulo `p`. -/
+  hasInf : Bool
+  /-- At `i p + j`, for `i, j < p`, whether the pairs with `s ≡ i` and `t ≡ j` modulo `p` pass:
+  for `i = 0` the points at infinity modulo `p`, otherwise `f(j / i)` a square modulo `p`. -/
+  tab : ByteArray
+  /-- The number of the nonzero bytes of `tab`, by which the conic pass ranks the primes. -/
+  count : Nat
+
+/-- The table of the `u < p` with `f(u)` a square modulo `p`, `0` included: at `u`, the byte `1`
+when `f(u)` is a square and `0` otherwise, for the reduced coefficients `cm` of `f` and the square
+roots `sq` modulo `p`. -/
+def squareValues (cm : Array Nat) (sq : ByteArray) (p : Nat) : ByteArray :=
+  Nat.fold p (fun u _ t ↦ if isSq sq p (evalMod cm p u) then t.set! u 1 else t) (zeroBytes p)
+
+/-- The table of the classes of the pairs `(s, t)` modulo `p` that the sieve of the conic pass
+admits: at `i p + j`, for `i, j < p`, the byte `1` when `i = 0` and `hasInf` is set, or when
+`i ≠ 0` and the table `fsq` has a nonzero byte at `j i⁻¹ mod p` for the inverse `i⁻¹` of the
+table `inv`; the byte `0` otherwise. -/
+def conicTable (p : Nat) (hasInf : Bool) (fsq inv : ByteArray) : ByteArray :=
+  Nat.fold (p * p) (fun k _ t ↦
+    if (if k / p = 0 then hasInf else fsq.get! (k % p * (inv.get! (k / p)).toNat % p) != 0) then
+      t.set! k 1
+    else t) (zeroBytes (p * p))
+
+/-- The tables of the sieve of the conic pass of the curve with the coefficient list `cs` modulo
+the odd prime `p < 256` (`JPoints.Fast.conicTable`, from `JPoints.Fast.squareValues`). -/
+def conicPrime (cs : List Int) (p : Nat) : ConicPrime :=
+  let cm := coeffsMod cs p
+  let sq := sqrtTable p
+  let hasInf := isSq sq p cm[6]!
+  let tab := conicTable p hasInf (squareValues cm sq p) (invTable p)
+  { p, hasInf, tab, count := countOnes tab }
 
 /-! ### The words of a class -/
 
@@ -317,6 +365,12 @@ def wordPrimes (ds : List PrimeData) (L : Nat) (i₀ : Int) (H : Nat) : Array Wo
 -- `y² = 7 x⁶ + 8 x⁵ + 2 x⁴ - 8 x³ + 3 x² + 4 x + 1` over which a point lies.
 #guard (primeData [1, 4, 3, -8, 2, 8, 7] 6 3).admits 1 (-2) 1
 #guard (oddPrimes.take 6).all fun p ↦ (primeData [1, 4, 3, -8, 2, 8, 7] 6 p).admits 7 6 3
+
+-- The tables of the conic admit the pairs of the double points with a point over them: `(1, -2)`
+-- and `(1, -1)`, of the triples `(1, -4, 4)` and `(1, -2, 1)` of
+-- `y² = -2 x⁶ - 4 x⁵ + x⁴ + 5 x³ + 6 x² + 4 x + 9`, at every prime of the conic pass.
+#guard ((oddPrimes.filter (· ≤ 61)).map (conicPrime [9, 4, 6, 5, 1, -4, -2])).all fun d ↦
+  [(-2 : Int), -1].all fun t ↦ d.tab.get! (1 % d.p * d.p + (t % (d.p : Int)).toNat) != 0
 
 -- The long table of the primes `13` and `5` for chunks of `16` words: the class blocks of `5`
 -- after those of `13`, the bit `k` of the word `j` of the class `(a, b)` the bit

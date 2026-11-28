@@ -25,7 +25,10 @@ square roots is `JPoints.refSquareRoot` (the last even root written wins), that 
 `JPoints.Fast.evalMod` is that of `JPoints.sexticForm` at `(x, 1)` reduced modulo `p` (Horner's rule
 modulo `p`), and the bytes of the tables `t1` and `t0` are set exactly at the admitted classes. A
 prime whose table `t0` admits no class admits no class `(a, b, c)` with `p ∣ a` and `p ∤ b`
-(`JPoints.Fast.refAdmits12_eq_false_of_dead0`).
+(`JPoints.Fast.refAdmits12_eq_false_of_dead0`). The table of the conic pass modulo `p`
+(`JPoints.Fast.conicPrime`) has its byte of the classes `i, j < p` of a pair `(s, t)` set exactly
+when, for `i = 0`, the curve has points at infinity modulo `p`, or, for `i ≠ 0`, `f(j i⁻¹)` is a
+square modulo `p` (`JPoints.Fast.getElem!_tab_conicPrime_bne_zero`).
 
 The long table of the word primes holds the class blocks of each prime one after the other
 (`JPoints.Fast.longTable`). The bit `kk` of the word `j < p + L` of the class block of
@@ -42,6 +45,7 @@ its bits do, so that the copies of its first bytes by `JPoints.Fast.copyRepeated
 * `JPoints.Fast.admits_primeData`: the tables of a prime decide `JPoints.refAdmits12`.
 * `JPoints.Fast.refAdmits12_eq_false_of_dead0`: a prime whose table `t0` is empty admits no class
   `(a, b, c)` with `p ∣ a` and `p ∤ b`.
+* `JPoints.Fast.getElem!_tab_conicPrime_bne_zero`: the table of the conic pass modulo a prime.
 * `JPoints.Fast.getLsbD_getElem!_longTable`: the bits of the long table.
 
 ## Implementation notes
@@ -267,6 +271,53 @@ theorem refAdmits12_eq_false_of_dead0 (cs : List ℤ) {deg : ℕ} (hdeg : deg �
   rw [← admits_primeData cs hdeg hp]
   simp [PrimeData.admits, PrimeData.classAdmits, primeData_p, Int.emod_eq_zero_of_dvd ha, hb',
     ByteArray.get!_eq_getElem!, ht]
+
+/-! ### The tables of the conic -/
+
+private theorem getElem!_squareValues_bne_zero (cs : List ℤ) {p : ℕ} (hp : p < 256) {u : ℕ}
+    (hu : u < p) :
+    ((squareValues (coeffsMod cs p) (sqrtTable p) p)[u]! != 0) = refIsFSquare cs p u := by
+  have hp0 : 0 < p := Nat.zero_lt_of_lt hu
+  rw [squareValues, ByteArray.getElem!_natFold_set! _ _ _ (by rwa [size_zeroBytes (by lia)]),
+    getElem!_zeroBytes (by lia), isSq_sqrtTable hp0 hp, natCast_evalMod_coeffsMod cs hp0,
+    refIsSquare_emod, ← refIsFSquare]
+  by_cases h : refIsFSquare cs p u <;> simp [h, hu]
+
+private theorem getElem!_conicTable_bne_zero {p : ℕ} (hp : p < 256) (hasInf : Bool)
+    (fsq inv : ByteArray) {i j : ℕ} (hi : i < p) (hj : j < p) :
+    ((conicTable p hasInf fsq inv)[i * p + j]! != 0) =
+      if i = 0 then hasInf else fsq[j * (inv[i]!).toNat % p]! != 0 := by
+  have hp0 : 0 < p := Nat.zero_lt_of_lt hi
+  have hpp : p * p ≤ 2 ^ 64 := (Nat.mul_le_mul hp.le hp.le).trans (by norm_num)
+  have hk : j + i * p < p * p := by lia [Nat.mul_add_lt_mul_of_lt hi le_rfl hj]
+  rw [conicTable, add_comm (i * p) j,
+    ByteArray.getElem!_natFold_set! _ _ _ (by rwa [size_zeroBytes hpp]),
+    getElem!_zeroBytes hpp, Nat.add_mul_div_right _ _ hp0, Nat.add_mul_mod_self_right,
+    Nat.div_eq_of_lt hj, Nat.mod_eq_of_lt hj, zero_add]
+  split_ifs <;> simp_all [ByteArray.get!_eq_getElem!]
+
+private theorem tab_conicPrime (cs : List ℤ) (p : ℕ) :
+    (conicPrime cs p).tab = conicTable p (conicPrime cs p).hasInf
+      (squareValues (coeffsMod cs p) (sqrtTable p) p) (invTable p) :=
+  rfl
+
+theorem p_conicPrime (cs : List ℤ) (p : ℕ) : (conicPrime cs p).p = p := rfl
+
+theorem hasInf_conicPrime (cs : List ℤ) {p : ℕ} (hp0 : 0 < p) (hp : p < 256) :
+    (conicPrime cs p).hasInf = refHasInfinity cs p := by
+  rw [conicPrime, isSq_sqrtTable hp0 hp, getElem!_coeffsMod cs p (by lia),
+    Int.toNat_of_nonneg (Int.emod_nonneg _ (by lia)), refIsSquare_emod, refHasInfinity]
+
+/-- The byte of the classes `i` of `s` and `j` of `t` modulo `p` in the table of
+`JPoints.Fast.conicPrime`: for `p ∣ s` whether the curve has points at infinity modulo `p`,
+otherwise whether `f(t / s)` is a square modulo `p`, with the inverse of `JPoints.refInverse`. -/
+theorem getElem!_tab_conicPrime_bne_zero (cs : List ℤ) {p : ℕ} (hp : p < 256) {i j : ℕ}
+    (hi : i < p) (hj : j < p) :
+    ((conicPrime cs p).tab[i * p + j]! != 0) =
+      if i = 0 then refHasInfinity cs p else refIsFSquare cs p (j * refInverse p i % p) := by
+  have hp0 : 0 < p := Nat.zero_lt_of_lt hi
+  rw [tab_conicPrime, getElem!_conicTable_bne_zero hp _ _ _ hi hj, hasInf_conicPrime cs hp0 hp,
+    toNat_getElem!_invTable hp hi, getElem!_squareValues_bne_zero cs hp (Nat.mod_lt _ hp0)]
 
 /-! ### The long table of the word primes -/
 
