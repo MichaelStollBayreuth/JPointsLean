@@ -39,8 +39,9 @@ roots = ["JPoints.Model"]
 
 # Everything: the root `JPoints` imports every module under `JPoints/` (the mk_all listing,
 # checked in CI), so this library also covers the specification, the contracts and their proofs,
-# and the candidates for Mathlib. Each part root (`JPoints.Model`, `JPoints.Spec`,
-# `JPoints.Proof`) imports the modules of its folder, which `scripts/check_layout.py` checks.
+# the fast search and the candidates for Mathlib. Each part root (`JPoints.Model`, `JPoints.Spec`,
+# `JPoints.Proof`, `JPoints.Fast`) imports the modules of its folder, which
+# `scripts/check_layout.py` checks.
 [[lean_lib]]
 name = "JPoints"
 
@@ -58,6 +59,15 @@ root = "BruteMain"
 [[lean_exe]]
 name = "j-points-model"
 root = "ModelMain"
+
+# The fast search (`lake exe j-points-lean 'a_0 ... a_d' H [-a] [-w W] [-1] [-q]`, and the options
+# `-t2`, `-tw`, `-tb`, `-tr` and `-tL`, which tune the search and never change its output), a
+# sieve that is not faithful to the C code and lists the points of `JPoints.bruteForce` in their
+# order, so that it prints the lines of `j-points ... -q`; `scripts/fasttest.py` compares the two.
+# Its root `FastMain.lean` imports only the fast search and the model.
+[[lean_exe]]
+name = "j-points-lean"
+root = "FastMain"
 
 # Comparator (https://github.com/leanprover/comparator) verification harness. Not part of
 # `defaultTargets`, so a plain `lake build` ignores it (and never builds the deliberate `sorry`s

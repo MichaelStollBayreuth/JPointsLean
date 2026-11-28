@@ -1,5 +1,11 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
+public import JPoints.Fast
+public import JPoints.Fast.Cli
+public import JPoints.Fast.Region
+public import JPoints.Fast.Search
+public import JPoints.Fast.Tables
+public import JPoints.Fast.Words
 public import JPoints.Mathlib.Algebra.BigOperators.Associated
 public import JPoints.Mathlib.Algebra.BigOperators.Ring.Finset
 public import JPoints.Mathlib.Algebra.GCDMonoid.Nat
