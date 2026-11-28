@@ -88,4 +88,30 @@ theorem challenge_nodup_of_run_eq (args : List String) (input : JPoints.Cli.Inpu
     L.Nodup :=
   JPoints.Program.nodup_of_run_eq hi hq hf hS hL
 
+theorem challenge_fastPointsWith_eq_bruteForce (tu : JPoints.Fast.Tuning) (cs : List ℤ) (H : ℕ)
+    (all : Bool) (W : Option ℕ) :
+    JPoints.Fast.fastPointsWith tu cs H all W = JPoints.bruteForce cs H all W :=
+  JPoints.Fast.fastPointsWith_eq_bruteForce tu cs H all W
+
+theorem challenge_fastFirstWith_eq_head? (tu : JPoints.Fast.Tuning) (cs : List ℤ) (H : ℕ)
+    (all : Bool) (W : Option ℕ) :
+    JPoints.Fast.fastFirstWith tu cs H all W = (JPoints.bruteForce cs H all W).head? :=
+  JPoints.Fast.fastFirstWith_eq_head? tu cs H all W
+
+theorem challenge_orderedPoints_eq_map_fastPointsWith (tu : JPoints.Fast.Tuning) (cs : List ℤ)
+    (H : ℕ) (all : Bool) (W : Option ℕ) :
+    JPoints.orderedPoints cs H all W =
+      (JPoints.Fast.fastPointsWith tu (JPoints.Fast.searchedCoeffs cs).1 H all W).map
+        (JPoints.Fast.backPoint (JPoints.Fast.searchedCoeffs cs).2.1
+          (JPoints.Fast.searchedCoeffs cs).2.2) :=
+  JPoints.Fast.orderedPoints_eq_map_fastPointsWith tu cs H all W
+
+theorem challenge_head?_orderedPoints_eq_map_fastFirstWith (tu : JPoints.Fast.Tuning)
+    (cs : List ℤ) (H : ℕ) (all : Bool) (W : Option ℕ) :
+    (JPoints.orderedPoints cs H all W).head? =
+      (JPoints.Fast.fastFirstWith tu (JPoints.Fast.searchedCoeffs cs).1 H all W).map
+        (JPoints.Fast.backPoint (JPoints.Fast.searchedCoeffs cs).2.1
+          (JPoints.Fast.searchedCoeffs cs).2.2) :=
+  JPoints.Fast.head?_orderedPoints_eq_map_fastFirstWith tu cs H all W
+
 end

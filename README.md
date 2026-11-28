@@ -81,12 +81,14 @@ reference lists of `testbase4` in the C repository (the 61 curves of `testcurves
 with and without `-a`), which Magma made with its Kummer package by a brute force of its own,
 independently of `j-points` (`mkref4.m`), and with `j-points` itself (`scripts/brutetest.py`).
 
-Comparator certifies ten statements: the four theorems on the program under `-q`, the points of
-the specification and their distinctness, and four on the brute-force reference; on
-2026-11-21 `lake comparator --paranoid` accepted them, with Lean's kernel and the five external
-checkers (`comparator/README.md`). The theorem on the run without `-q` is proved but not
-certified. Every theorem of the project depends on the axioms `propext`, `Classical.choice` and
-`Quot.sound` only, and none has a `sorry`.
+Comparator certifies fourteen statements: the four theorems on the program under `-q`, the points of
+the specification and their distinctness, four on the brute-force reference, and four on the fast
+search `j-points-lean` (it lists the points of the brute-force reference, under `-1` the first of
+them, for every tuning, so that it prints the points of the specification in their order); on
+2026-11-28 `lake comparator --paranoid` accepted them, with Lean's kernel and the five external
+checkers (`comparator/README.md`). The theorem on the run without `-q` is proved but not certified.
+Every theorem of the project depends on the axioms `propext`, `Classical.choice` and `Quot.sound`
+only, and none has a `sorry`.
 
 ## What one has to trust
 

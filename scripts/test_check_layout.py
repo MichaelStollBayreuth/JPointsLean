@@ -91,6 +91,14 @@ class Layout(unittest.TestCase):
         self.assertIn('FAIL import-spec JPoints/Spec.lean:3', out)  # Mathlib only
         self.assertIn('FAIL import-challenge comparator/Challenge.lean:2', out)
 
+    def test_challenge_imports_fast(self):
+        # the challenge may import the fast search, whose statements it states
+        code, out = self.run_with({
+            'comparator/Challenge.lean': 'module\npublic import Mathlib.Data.Int.GCD\n'
+                                         'public import JPoints.Fast\n'
+                                         'public import JPoints.Model\n'})
+        self.assertNotIn('import-challenge', out)
+
     def test_roots(self):
         code, out = self.run_with({'JPoints/Model/B.lean': 'module\n',
                                    'JPoints/Proof/C.lean': 'module\n'})

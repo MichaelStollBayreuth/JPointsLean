@@ -8,10 +8,10 @@ Prints `FAIL <rule> <file>:<line>: <text>` for every violation and exits 1 if th
 - Imports. The model (`JPoints/Model`) imports only Lean core and `Std`; the specification
   (`JPoints/Spec`) only Mathlib, so that it can be read without the model; the candidates for
   Mathlib (`JPoints/Mathlib`) only Mathlib and its dependencies; `comparator/Challenge.lean` only
-  Mathlib and the model (it restates the specification); the roots of the executables of the model
-  (`ModelMain.lean`, `BruteMain.lean`) only the model; the fast search (`JPoints/Fast`) and the
-  root of its executable (`FastMain.lean`) only the model and the fast search, so that they are
-  built without Mathlib.
+  Mathlib, the model and the fast search (it restates the specification); the roots of the
+  executables of the model (`ModelMain.lean`, `BruteMain.lean`) only the model; the fast search
+  (`JPoints/Fast`) and the root of its executable (`FastMain.lean`) only the model and the fast
+  search, so that they are built without Mathlib.
 - Roots. The part roots `JPoints/Model.lean`, `JPoints/Spec.lean`, `JPoints/Proof.lean` and
   `JPoints/Fast.lean` import, directly or not, every module of their folder, so that, for one,
   `lake build JPointsModel` builds the whole model and `scripts/Correspondence.lean` sees every
@@ -43,7 +43,7 @@ ALLOWED = {
     'model': ['Init', 'Std', 'JPoints.Model'],
     'spec': ['Init', 'Std', 'Mathlib', 'JPoints.Spec'],
     'mathlib': ['Init', 'Std', 'Lean', 'Batteries', 'Qq', 'Aesop', 'Mathlib', 'JPoints.Mathlib'],
-    'challenge': ['Init', 'Std', 'Mathlib', 'JPoints.Model'],
+    'challenge': ['Init', 'Std', 'Mathlib', 'JPoints.Model', 'JPoints.Fast'],
     'main': ['Init', 'Std', 'JPoints.Model'],
     'fast': ['Init', 'Std', 'JPoints.Model', 'JPoints.Fast'],
     'fastmain': ['Init', 'Std', 'JPoints.Model', 'JPoints.Fast'],
