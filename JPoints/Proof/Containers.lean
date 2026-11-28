@@ -285,7 +285,7 @@ theorem uset_eq_set! (a : ByteArray) (i : USize) (v : UInt8) (h : i.toNat < a.si
 theorem toNat_usize_of_lt {a : ByteArray} (h : a.size < 2 ^ 32) : a.usize.toNat = a.size :=
   USize.toNat_ofNat_of_lt_32 h
 
-@[simp] theorem size_emptyWithCapacity (c : Nat) : (emptyWithCapacity c).size = 0 := rfl
+@[simp] theorem size_emptyWithCapacity {c : Nat} : (emptyWithCapacity c).size = 0 := rfl
 
 theorem size_copySlice {src : ByteArray} {srcOff : Nat} {dest : ByteArray} {destOff len : Nat}
     {exact : Bool} (h : destOff + len ≤ dest.size) :

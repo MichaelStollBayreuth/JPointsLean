@@ -35,7 +35,7 @@ computes them for the first row of each `a` (`JPoints.Fast.rowOffsets_mkCtx`), t
 (`JPoints.Fast.nextOffsets_mkCtx`). Each difference is closed by `List.flatMap_filter_of_ne` or,
 for a row, `JPoints.Fast.pushFlatMap_filter_eq_pushFlatMap_filter_of_ne`. With its early exits the
 search stops after the first triple on the conic over which a point lies
-(`JPoints.Fast.head?_conicPass_true`), and when there is none at the first point of the first row
+(`JPoints.Fast.head?_conicPass_true`), and, when there is none, at the first point of the first row
 that has one (`JPoints.Fast.head?_rowsFirst`, `JPoints.Fast.head?_mainFirst`): the sieve of that
 row stops as soon as it has a point (`JPoints.Fast.row` with `first` set), which leaves the first
 point of the row (`JPoints.Fast.head?_pushFlatMap`), and every step until then only appends, so

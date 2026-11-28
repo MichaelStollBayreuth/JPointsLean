@@ -14,18 +14,17 @@ Candidates for `Mathlib.Data.List.Basic`: filtering a list before `List.flatMap 
 when every element `x` with `f x ≠ []` passes the filter, the counterpart of
 `Finset.prod_filter_of_ne`, next to `List.flatMap_congr`; two filters, one finer than the other,
 give the same `List.flatMap f` when the elements that pass the coarser one with `f x ≠ []` pass the
-finer one; a `List.flatMap` of a function that is `[]` off a test `p` is that of the filter by `p`;
-a left fold whose steps each append to a list of the state, while they keep a property of it,
-appends the lists of all its steps, in the section on `List.foldl`, next to `List.foldl_hom₂` (a
-consequence of `List.foldl_rel` of Lean core); and the parts of two lists before the first
+finer one; a left fold whose steps each append to a list of the state, while they keep a property
+of it, appends the lists of all its steps, in the section on `List.foldl`, next to `List.foldl_hom₂`
+(a consequence of `List.foldl_rel` of Lean core); and the parts of two lists before the first
 occurrence of a separator are equal when the lists are, next to `List.append_cons_inj_of_notMem`.
 
 ## Main statements
 
 * `List.flatMap_filter_of_ne`: a filter before `List.flatMap` that changes nothing.
+* `List.filter_filter_of_imp`: a filter before a finer one changes nothing.
 * `List.flatMap_filter_eq_flatMap_filter_of_ne`: a finer filter before `List.flatMap` that changes
   nothing.
-* `List.flatMap_ite_nil`: a `List.flatMap` of a function that is `[]` off a test.
 * `List.foldl_eq_append_flatMap`: a left fold whose steps each append to a list of the state.
 * `List.append_cons_inj_of_notMem_left`: two lists split at the first occurrence of a separator.
 
@@ -55,22 +54,19 @@ theorem flatMap_filter_of_ne {l : List α} {p : α → Bool} {f : α → List β
     · have hf : f x = [] := by_contra fun hf ↦ hp (h x (.head _) hf)
       simp [hp, ih, hf]
 
+/-- Filtering the list `l` by `q` before a finer `p` changes nothing. -/
+theorem filter_filter_of_imp {l : List α} {p q : α → Bool} (h : ∀ x ∈ l, p x → q x) :
+    (l.filter q).filter p = l.filter p := by
+  rw [filter_filter]
+  exact filter_congr fun x hx ↦ by cases hp : p x <;> simp [hp, h x hx]
+
 /-- Filtering the list `l` by `p` or by a coarser `q` before `List.flatMap f` gives the same list
 when every element `x` of `l` that satisfies `q` with `f x ≠ []` satisfies `p`. -/
 theorem flatMap_filter_eq_flatMap_filter_of_ne {l : List α} {p q : α → Bool} {f : α → List β}
     (hpq : ∀ x ∈ l, p x → q x) (hqp : ∀ x ∈ l, q x → f x ≠ [] → p x) :
     (l.filter p).flatMap f = (l.filter q).flatMap f := by
-  have : l.filter p = (l.filter q).filter p := by
-    rw [filter_filter]
-    exact filter_congr fun x hx ↦ by cases h : p x <;> simp [h, hpq x hx]
-  rw [this, flatMap_filter_of_ne fun x hx ↦ hqp x (mem_filter.mp hx).1 (mem_filter.mp hx).2]
-
-/-- A `List.flatMap` whose function is `[]` off `p` is the `List.flatMap` of the filter by `p`. -/
-theorem flatMap_ite_nil (l : List α) (p : α → Bool) (f : α → List β) :
-    l.flatMap (fun a ↦ if p a then f a else []) = (l.filter p).flatMap f := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => by_cases h : p a <;> simp [h, ih]
+  rw [← filter_filter_of_imp hpq, flatMap_filter_of_ne fun x hx ↦
+    hqp x (mem_filter.mp hx).1 (mem_filter.mp hx).2]
 
 /-- A left fold whose steps each append `g a` to the list `f s` of the state `s`, from every state
 with the property `P`, which they keep, appends the `g a` of the whole list (`List.foldl_rel` for

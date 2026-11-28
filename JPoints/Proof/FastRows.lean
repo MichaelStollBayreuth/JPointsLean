@@ -8,7 +8,6 @@ module
 public import JPoints.Proof.FastOffsets
 public import JPoints.Spec.Basic
 
-import JPoints.Mathlib.Data.List.Basic
 import JPoints.Proof.Bits
 import JPoints.Proof.Constants
 import JPoints.Proof.Containers
@@ -636,8 +635,7 @@ private theorem pushFlatMap_survivorPoints_mkCtx (hH : H ≤ 2 ^ 26) {a : ℕ} (
         fun i : ℕ ↦ exactPoints cs H all W a b ((i : ℤ) - H) := by
   have hc (i : ℕ) : (((64 * ((H + 63) / 64) - H + i : ℕ) : ℤ) - (64 * ((H + 63) / 64) : ℕ)) =
       (i : ℤ) - H := by lia
-  rw [pushFlatMap_congr (fun n hn ↦
-      survivorPoints_mkCtx hH ha hb (hB n (List.mem_filter.1 hn).2).2),
+  rw [pushFlatMap_congr fun n hn ↦ survivorPoints_mkCtx hH ha hb (hB n (List.mem_filter.1 hn).2).2,
     pushFlatMap_ite_nil (p := fun n : ℕ ↦ survivorTest (mkCtx cs deg H rows all W tu) a b
       ((n : ℤ) - (64 * ((H + 63) / 64) : ℕ)))
       (g := fun n : ℕ ↦ exactPoints cs H all W a b ((n : ℤ) - (64 * ((H + 63) / 64) : ℕ))),
@@ -683,7 +681,7 @@ theorem toList_row_eq_filter_intRange (hH : H ≤ 2 ^ 26) (first : Bool) {a : �
           survivorTest (mkCtx cs deg H rows all W tu) a b c)
         (exactPoints cs H all W a b ·) := by
   rw [toList_row_mkCtx hH first out co cw hR hskip, pushFlatMap_survivorPoints_mkCtx hH ha hb
-    (by lia) (fun n hn ↦ by simpa using (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 hn).1).2),
+    (by lia) fun n hn ↦ by simpa using (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 hn).1).2,
     filter_intRange, pushFlatMap_map]
   congr 1
   refine List.filter_congr fun i hi ↦ ?_

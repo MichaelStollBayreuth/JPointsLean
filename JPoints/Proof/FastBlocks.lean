@@ -7,6 +7,7 @@ module
 
 public import JPoints.Fast.Search
 
+import JPoints.Mathlib.Data.List.Basic
 import JPoints.Proof.Bits
 import JPoints.Proof.Containers
 import JPoints.Proof.FastWords
@@ -31,7 +32,7 @@ point of a row.
 ## Main definitions
 
 * `JPoints.Fast.pushFlatMap`: the points that the loops of a row push for a list of bit
-  positions, all of them or, with `first` set, as long as the list is empty.
+  positions, all of them or, with `first` set, only as long as their array is empty.
 * `JPoints.Fast.survivorPoints`: the points that `JPoints.Fast.survivor` pushes for a bit position
   of a row.
 * `JPoints.Fast.BlockSieve`: the reads of the word primes in the long table for the blocks of a
@@ -151,7 +152,7 @@ theorem pushFlatMap_congr {l : List α} {g g' : α → List β} (h : ∀ x ∈ l
   induction l generalizing out with
   | nil => rfl
   | cons x l ih =>
-    rw [pushFlatMap_cons, pushFlatMap_cons, h x (.head _), ih (fun y hy ↦ h y (.tail _ hy))]
+    rw [pushFlatMap_cons, pushFlatMap_cons, h x (.head _), ih fun y hy ↦ h y (.tail _ hy)]
 
 theorem pushFlatMap_map (first : Bool) (out : List β) {γ : Type*} (f : γ → α) (l : List γ)
     (g : α → List β) :
@@ -168,7 +169,7 @@ theorem pushFlatMap_filter_of_ne {l : List α} {p : α → Bool} {g : α → Lis
   induction l generalizing out with
   | nil => rfl
   | cons x l ih =>
-    have ih := ih (fun y hy ↦ h y (.tail _ hy))
+    have ih := ih fun y hy ↦ h y (.tail _ hy)
     by_cases hp : p x
     · rw [List.filter_cons_of_pos hp, pushFlatMap_cons, pushFlatMap_cons, ih]
     · rw [List.filter_cons_of_neg hp, ih, pushFlatMap_cons_of_eq_nil
@@ -181,19 +182,15 @@ theorem pushFlatMap_filter_eq_pushFlatMap_filter_of_ne {l : List α} {p q : α �
     {g : α → List β} (hpq : ∀ x ∈ l, p x → q x) (hqp : ∀ x ∈ l, q x → g x ≠ [] → p x)
     (first : Bool) (out : List β) :
     pushFlatMap first out (l.filter p) g = pushFlatMap first out (l.filter q) g := by
-  have : l.filter p = (l.filter q).filter p := by
-    rw [List.filter_filter]
-    exact List.filter_congr fun x hx ↦ by cases h : p x <;> simp [h, hpq x hx]
-  rw [this, pushFlatMap_filter_of_ne fun x hx ↦ hqp x (List.mem_filter.mp hx).1
-    (List.mem_filter.mp hx).2]
+  rw [← List.filter_filter_of_imp hpq, pushFlatMap_filter_of_ne fun x hx ↦
+    hqp x (List.mem_filter.mp hx).1 (List.mem_filter.mp hx).2]
 
-/-- A `JPoints.Fast.pushFlatMap` whose function is `[]` off `p` is that of the filter by `p`;
-compare `List.flatMap_ite_nil`. -/
+/-- A `JPoints.Fast.pushFlatMap` whose function is `[]` off `p` is that of the filter by `p`. -/
 theorem pushFlatMap_ite_nil (first : Bool) (out : List β) (l : List α) (p : α → Bool)
     (g : α → List β) :
     pushFlatMap first out l (fun a ↦ if p a then g a else []) =
       pushFlatMap first out (l.filter p) g := by
-  rw [← pushFlatMap_filter_of_ne (p := p) (fun x _ hx ↦ by_contra fun hp ↦ hx (by simp [hp]))]
+  rw [← pushFlatMap_filter_of_ne (p := p) fun x _ hx ↦ by_contra fun hp ↦ hx (by simp [hp])]
   exact pushFlatMap_congr (fun x hx ↦ by simp [(List.mem_filter.1 hx).2]) _ _
 
 end PushFlatMap
@@ -497,9 +494,8 @@ theorem toList_blockLoop {ctx : Ctx} (first : Bool) {X : Array UInt32}
 the words `x₀, …, x₇` hold the bits of the fill word and the edge masks of the block `j`. -/
 private theorem toList_blockLoop_zero {ctx : Ctx} (first : Bool) {X : Array UInt32}
     (hX : ctx.wps.usize ≤ X.usize) (a b : ℤ) (fill : UInt64) {cj je NB : ℕ} {E : ℕ → Bool}
-    {P : ℕ → ℕ → Bool}
-    (hS : BlockSieve ctx X cj je P) (hE : RowEdges ctx NB E) (hje : je ≤ NB) {w wo m : USize}
-    {j : ℕ} (hw : w.toNat = 8 * j) (hcj : cj ≤ j) (hwo : wo.toNat = 64 * (j - cj))
+    {P : ℕ → ℕ → Bool} (hS : BlockSieve ctx X cj je P) (hE : RowEdges ctx NB E) (hje : je ≤ NB)
+    {w wo m : USize} {j : ℕ} (hw : w.toNat = 8 * j) (hcj : cj ≤ j) (hwo : wo.toNat = 64 * (j - cj))
     (hend : j + m.toNat ≤ je) (hm : 0 < m.toNat) {x₀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ : UInt64}
     (out : Array Point)
     (hx : ∀ i < 8, ∀ kk < 64, ([x₀, x₁, x₂, x₃, x₄, x₅, x₆, x₇][i]!).toBitVec.getLsbD kk =
@@ -665,7 +661,7 @@ private theorem toList_rangeSplit {ctx : Ctx} {first : Bool} (co : Array UInt32)
         simp [e (n / 512) (by lia) (by lia), Nat.not_lt.2 hn]]
 
 /-- The sieve of the blocks `j, …, je - 1` of a chunk, those in the range of the interval `i` of the
-region in `co` skipped. -/
+region in `co` skipped; with `first` set, only as long as `out` is empty. -/
 theorem toList_runLast {ctx : Ctx} (first : Bool) (co : Array UInt32) {X : Array UInt32}
     (hX : ctx.wps.usize ≤ X.usize) (a b : ℤ) (fill : UInt64) {cj' JE NB : ℕ} {E : ℕ → Bool}
     {P : ℕ → ℕ → Bool} (hS : BlockSieve ctx X cj' JE P) (hE : RowEdges ctx NB E) (hJE : JE ≤ NB)
@@ -687,7 +683,7 @@ theorem toList_runLast {ctx : Ctx} (first : Bool) (co : Array UInt32) {X : Array
       simp only [Bool.true_and]) out).trans (by simp only [Bool.or_false])
 
 /-- The sieve of the blocks `j, …, je - 1` of a chunk, those in the ranges of the intervals
-`i, i + 1, …` of the region in `co` skipped. -/
+`i, i + 1, …` of the region in `co` skipped; with `first` set, only as long as `out` is empty. -/
 theorem toList_runRanges {ctx : Ctx} (first : Bool) (co : Array UInt32) {X : Array UInt32}
     (hX : ctx.wps.usize ≤ X.usize) (a b : ℤ) (fill : UInt64) {cj' JE NB : ℕ} {E : ℕ → Bool}
     {P : ℕ → ℕ → Bool} (hS : BlockSieve ctx X cj' JE P) (hE : RowEdges ctx NB E) (hJE : JE ≤ NB)
@@ -719,7 +715,7 @@ theorem inRanges_eq_false_of_size_eq_zero {ctx : Ctx} (h : ctx.region.size = 0)
   simp [inRanges, h]
 
 /-- The sieve of the blocks `j, …, je - 1` of the chunk that starts at the block `j`, those in the
-ranges of the region in `co` skipped. -/
+ranges of the region in `co` skipped; with `first` set, only as long as `out` is empty. -/
 theorem toList_sieveChunk {ctx : Ctx} (first : Bool) (co : Array UInt32) {X : Array UInt32}
     (hX : ctx.wps.usize ≤ X.usize) (a b : ℤ) (fill : UInt64) {JE NB : ℕ} {E : ℕ → Bool}
     {P : ℕ → ℕ → Bool} {j je : USize} (hS : BlockSieve ctx X j.toNat JE P)
@@ -762,8 +758,7 @@ theorem inRanges_eq_true_of_le_of_lt_coverEnd {ctx : Ctx} {co : Array UInt32} {i
         · have := USize.le_iff_toNat_le.1 hm.1
           rw [UInt32.toNat_toUSize, Array.uget_eq_getElem!, hk] at this
           lia
-        · rw [UInt32.toNat_toUSize, Array.uget_eq_getElem!, hk1, hk] at hxe
-          exact hxe
+        · rwa [UInt32.toNat_toUSize, Array.uget_eq_getElem!, hk1, hk] at hxe
       · exact ih hk' (by lia) hx
     · exact ih hk' hj hx
   | case2 => lia
@@ -771,7 +766,7 @@ theorem inRanges_eq_true_of_le_of_lt_coverEnd {ctx : Ctx} {co : Array UInt32} {i
 /-- The positions from the block `j` on that a filter keeps are those from the block `j'` on, when
 the filter keeps no position of a block in the ranges of the region in `co` and the blocks from `j`
 to `j'` lie in them (`JPoints.Fast.coverEnd`). -/
-private theorem filter_range'_eq_of_le_coverEnd (ctx : Ctx) (co : Array UInt32) {B : ℕ → Bool}
+private theorem filter_range'_eq_of_le_coverEnd {ctx : Ctx} {co : Array UInt32} {B : ℕ → Bool}
     (hK : ctx.wps.size < 2 ^ 32) (hB : ∀ n, inRanges ctx co (n / 512) = true → B n = false)
     {j : USize} {j' NB : ℕ} (h1 : j.toNat ≤ j')
     (h2 : j' ≤ (coverEnd ctx co 0 ctx.wps.usize j).toNat) (h3 : j' ≤ NB) :
@@ -831,9 +826,8 @@ and offsets that satisfy `Q`, for which the reads of the word primes are those o
 -- lint: allow long-proof: one case per branch of `JPoints.Fast.chunkLoop`, by its induction
 theorem toList_chunkLoop {ctx : Ctx} (first : Bool) (co : Array UInt32)
     (hco : ctx.wps.usize ≤ co.usize) (a b : ℤ) (fill : UInt64) {NB : ℕ} {E : ℕ → Bool}
-    {P : ℕ → ℕ → Bool}
-    (hE : RowEdges ctx NB E) (hcb : 0 < ctx.cb.toNat) (hcb' : ctx.cb.toNat < 2 ^ 31)
-    {Q : ℕ → Array UInt32 → Prop}
+    {P : ℕ → ℕ → Bool} (hE : RowEdges ctx NB E) (hcb : 0 < ctx.cb.toNat)
+    (hcb' : ctx.cb.toNat < 2 ^ 31) {Q : ℕ → Array UInt32 → Prop}
     (hB : ∀ c X, c * ctx.cb.toNat < NB → Q c X →
       BlockSieve ctx X (c * ctx.cb.toNat) (min (c * ctx.cb.toNat + ctx.cb.toNat) NB) P)
     (hQ0 : Q 0 co) (hQ : ∀ c : USize, c ≠ 0 → ∀ cw hcw,
@@ -855,24 +849,23 @@ theorem toList_chunkLoop {ctx : Ctx} (first : Bool) (co : Array UInt32)
     have he' : e.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 he
     have hm : (c' * ctx.cb).toNat = e.toNat / ctx.cb.toNat * ctx.cb.toNat := USize.toNat_div_mul ..
     have hme := Nat.div_mul_le_self e.toNat ctx.cb.toNat
-    rw [filter_range'_eq_of_le_coverEnd ctx co (hK (by lia)) hR (j' := (c' * ctx.cb).toNat)
+    rw [filter_range'_eq_of_le_coverEnd (hK (by lia)) hR (j' := (c' * ctx.cb).toNat)
       (by lia [toNat_lt_toNat_chunkEnd (cb := ctx.cb) hjn]) (by lia) (by lia)]
     exact ih (fun _ ↦ by rw [hm, USize.toNat_div])
       (by rw [USize.toNat_div]; lia [Nat.div_le_self e.toNat ctx.cb.toNat])
   | case2 c j out cw hjn je e hje he c' hc' ih =>
     replace hjn := hjn.1
     have hjn' : j.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 hjn
-    have he' : e.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 he
     have hje' := toNat_chunkEnd_of_rowEdges hE hcb hcb' hjn
     have hjc := hj hjn'
     have hc1 : (c + 1).toNat = c.toNat + 1 := USize.toNat_add_ofNat_of_lt (by lia)
-    rw [filter_range'_eq_of_le_coverEnd ctx co (hK (by lia)) hR (j' := je.toNat) (by lia)
+    rw [filter_range'_eq_of_le_coverEnd (hK (by lia)) hR (j' := je.toNat) (by lia)
       (USize.le_iff_toNat_le.1 hje) (by lia)]
     exact ih (by rw [hje', hc1, Nat.succ_mul]; lia)
       (by rw [hc1]; lia [Nat.le_mul_of_pos_right c.toNat hcb])
   | case3 c j out cw hjn je e hje he =>
     have hjn' : j.toNat < NB := hE.nb_eq ▸ USize.lt_iff_toNat_lt.1 hjn.1
-    rw [filter_range'_eq_of_le_coverEnd ctx co (hK (by lia)) hR (j' := NB) hjn'.le
+    rw [filter_range'_eq_of_le_coverEnd (hK (by lia)) hR (j' := NB) hjn'.le
       (hE.nb_eq ▸ Nat.not_lt.1 (mt USize.lt_iff_toNat_lt.2 he)) le_rfl]
     simp
   | case4 j out cw hjn je e hje ih =>
