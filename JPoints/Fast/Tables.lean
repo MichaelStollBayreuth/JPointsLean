@@ -69,7 +69,8 @@ is the bit `(8 y + k) mod p` of the pattern), so that the block is written from 
 (`JPoints.Fast.copyRepeated`, by `ByteArray.copySlice`) to `ℓ ⌊256 / ℓ⌋` bytes in a second scratch
 array and from there to the block: most bytes are copied, and only a few words per class are written
 by the eight byte stores of `JPoints.Fast.wr64u`. The scratch arrays are not the long table, so that
-every copy writes in place.
+every copy writes in place. The long table starts empty, with the capacity of all its bytes, and its
+blocks are written in their order, so that every copy into it appends its bytes, in place.
 -/
 
 @[expose] public section
@@ -282,9 +283,10 @@ def classWords (pat comb : UInt64) (p s : Nat) (o n j : USize) (t : Nat) (tab : 
 termination_by n.toNat - j.toNat
 decreasing_by exact USize.toNat_sub_toNat_add_one_lt ‹j < n›
 
-/-- The table `tab` with its `n` bytes from the byte `o` replaced by the first `ℓ` bytes of `src`
-repeated, the byte `o + i` by the byte `i mod ℓ` of `src`, by copies of `ℓ` bytes
-(`ByteArray.copySlice`), the last one cut to the bytes that are left. -/
+/-- The table `tab` with the `n` bytes from its byte `o` written as the first `ℓ` bytes of `src`
+repeated, the byte `o + i` as the byte `i mod ℓ` of `src`, by copies of `ℓ` bytes
+(`ByteArray.copySlice`), the last one cut to the bytes that are left; a table that ends at `o`
+grows by them. -/
 def copyRepeated (src : ByteArray) (ℓ o n : Nat) (tab : ByteArray) : ByteArray :=
   if 0 < ℓ ∧ ℓ < n then copyRepeated src ℓ (o + ℓ) (n - ℓ) (src.copySlice 0 tab o ℓ)
   else src.copySlice 0 tab o n
@@ -315,20 +317,22 @@ the class `(a, b)` (`JPoints.Fast.classPattern`) at the phase `64 j mod p`
 (`JPoints.Fast.patternWord`), whose bit `k` says whether the class `(a, b, 64 j + k)` is admitted.
 The words of a block repeat with the period `p`, so that the `L` words of a chunk are consecutive in
 it from every phase `t < p`, and so do its bytes: the block is written by
-`JPoints.Fast.classBlocksLoop` from its first `ℓ = p ⌊64 / p⌋` bytes, repeated to `ℓ ⌊256 / ℓ⌋`
-bytes and these to the block. -/
+`JPoints.Fast.classBlocksLoop` from its first `ℓ = p ⌊64 / p⌋` bytes, repeated to a second scratch
+array of `ℓ₂ = ℓ ⌊256 / ℓ⌋` bytes and from there to the block, so that every copy into the table
+has all its bytes, and a table that ends at `base` grows by the blocks. -/
 def classBlocks (d : PrimeData) (L base : Nat) (tab : ByteArray) : ByteArray :=
   let ℓ := d.p * max 1 (64 / d.p)
-  classBlocksLoop d (combWord d.p) ((ℓ + 7) / 8).toUSize ℓ (ℓ * max 1 (256 / ℓ)) (8 * (d.p + L))
-    base (d.p * d.p) 0 (zeroBytes 512) (zeroBytes 512) tab
+  let ℓ₂ := ℓ * max 1 (256 / ℓ)
+  classBlocksLoop d (combWord d.p) ((ℓ + 7) / 8).toUSize ℓ ℓ₂ (8 * (d.p + L)) base (d.p * d.p) 0
+    (zeroBytes 512) ⟨Array.replicate ℓ₂ 0⟩ tab
 
 /-- The long table of the word primes `ds`, each below `64`, for the rows cut into chunks of `L`
 words: the class blocks of each prime (`JPoints.Fast.classBlocks`), one prime after the other,
-those of the prime `ds[k]` from the byte `∑_{i < k} blocksSize ds[i].p L`, in a table of zeros of
-the bytes `∑_i blocksSize ds[i].p L`. -/
+those of the prime `ds[k]` from the byte `∑_{i < k} blocksSize ds[i].p L`, appended to a table that
+starts empty, with the capacity of its `∑_i blocksSize ds[i].p L` bytes. -/
 def longTable (ds : List PrimeData) (L : Nat) : ByteArray :=
   (ds.foldl (fun (tab, base) d ↦ (classBlocks d L base tab, base + blocksSize d.p L))
-    (zeroBytes (ds.foldl (fun n d ↦ n + blocksSize d.p L) 0), 0)).1
+    (ByteArray.emptyWithCapacity (ds.foldl (fun n d ↦ n + blocksSize d.p L) 0), 0)).1
 
 /-- A word prime of the search: the position of its class blocks in the long table
 (`JPoints.Fast.longTable`) and the data that the loops over the rows read. -/

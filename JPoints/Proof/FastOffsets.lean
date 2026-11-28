@@ -530,8 +530,7 @@ private theorem size_tab_mkCtx : (mkCtx cs deg H rows all W tu).tab.size =
     ((wordChoice cs deg H tu).2.1.map
       fun d ↦ blocksSize d.p (8 * (mkCtx cs deg H rows all W tu).cb.toNat)).sum := by
   rw [toNat_cb_mkCtx]
-  exact size_longTable ((sum_blocksSize_lt (by lia [chunkBlocks_le
-    ((H / 64 + (H + 63) / 64 + 1 + 7) / 8) (tu.chunk.getD 256)])).trans (by decide)).le
+  exact size_longTable
 
 private theorem size_tab_mkCtx_lt : (mkCtx cs deg H rows all W tu).tab.size < 2 ^ 31 :=
   size_tab_mkCtx.trans_lt (sum_blocksSize_cb_mkCtx_lt ..)
@@ -697,7 +696,6 @@ private theorem getLsbD_getElem!_tab_mkCtx {k : ℕ}
   obtain ⟨hmem, hp, -⟩ :=
     eq_primeData_of_mem_wordChoice_fst (mem_wordChoice_fst_of_mem_snd_fst (List.getElem_mem hk'))
   have hp0 := pos_of_mem_oddPrimes hmem
-  have hS := sum_blocksSize_cb_mkCtx_lt cs deg H rows all W tu
   obtain ⟨hpe, hfe, hbe, hse⟩ := fields_wps_mkCtx hk
   rw [classOffset, hpe, hfe, hbe, hse] at ho
   set L := 8 * (mkCtx cs deg H rows all W tu).cb.toNat
@@ -707,7 +705,7 @@ private theorem getLsbD_getElem!_tab_mkCtx {k : ℕ}
       (((wordChoice cs deg H tu).2.1.take k).map fun d ↦ blocksSize d.p L).sum +
         (a % p * p + (b % p).toNat) * (8 * (p + L)) + 8 * ((((-(((H + 63) / 64 : ℕ) : ℤ)) %
           (p : ℤ)).toNat + 8 * cj) % p + (8 * (j - cj) + i)) + kk / 8 by rw [ho]; lia,
-    getLsbD_getElem!_longTable (by lia) hk' (by lia)
+    getLsbD_getElem!_longTable hk' (by lia)
       (Nat.mul_add_lt_mul_of_lt (Nat.mod_lt a hp0) le_rfl (Int.toNat_emod_lt b hp0)) (by lia) hkk,
     classAdmits_eq_admits _ hp0 a b H hcj]
 

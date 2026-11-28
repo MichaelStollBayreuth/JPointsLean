@@ -399,22 +399,27 @@ theorem size_copyRepeated {src : ByteArray} {ℓ o n : ℕ} {tab : ByteArray}
     rw [ih (by rw [ByteArray.size_copySlice (by lia)]; lia), ByteArray.size_copySlice (by lia)]
   | case2 o n tab _ => exact ByteArray.size_copySlice h
 
-theorem getElem!_copyRepeated_of_lt {src : ByteArray} {ℓ o n : ℕ} {tab : ByteArray}
-    (h : o + n ≤ tab.size) {x : ℕ} (hx : x < o) : (copyRepeated src ℓ o n tab)[x]! = tab[x]! := by
+/-- The size after the copies of `JPoints.Fast.copyRepeated` from an offset `o` within `tab` or at
+its end, of a period `ℓ` that `src` has: `tab` grows to the end of the copies when they reach
+beyond. -/
+theorem size_copyRepeated_of_le_size {src : ByteArray} {ℓ : ℕ} (hℓ : 0 < ℓ) (hs : ℓ ≤ src.size)
+    {o n : ℕ} {tab : ByteArray} (h : o ≤ tab.size) :
+    (copyRepeated src ℓ o n tab).size = max tab.size (o + n) := by
   fun_induction copyRepeated src ℓ o n tab with
-  | case1 o n tab hℓ ih =>
-    rw [ih (by rw [ByteArray.size_copySlice (by lia)]; lia) (by lia),
-      ByteArray.getElem!_copySlice (by lia), ite_eq_right (by lia)]
-  | case2 o n tab _ => rw [ByteArray.getElem!_copySlice h, ite_eq_right (by lia)]
+  | case1 o n tab hℓn ih =>
+    rw [ih (by rw [ByteArray.size_copySlice_of_le_size h (by lia)]; lia),
+      ByteArray.size_copySlice_of_le_size h (by lia)]
+    lia
+  | case2 o n tab hℓn => rw [ByteArray.size_copySlice_of_le_size h (by lia)]
 
 theorem getElem!_copyRepeated {src : ByteArray} {ℓ : ℕ} (hℓ : 0 < ℓ) (hs : ℓ ≤ src.size) {o n : ℕ}
-    {tab : ByteArray} (h : o + n ≤ tab.size) (x : ℕ) :
+    {tab : ByteArray} (h : o ≤ tab.size) (x : ℕ) :
     (copyRepeated src ℓ o n tab)[x]! =
       if o ≤ x ∧ x < o + n then src[(x - o) % ℓ]! else tab[x]! := by
   fun_induction copyRepeated src ℓ o n tab with
   | case1 o n tab hℓn ih =>
-    rw [ih (by rw [ByteArray.size_copySlice (by lia)]; lia),
-      ByteArray.getElem!_copySlice (by lia)]
+    rw [ih (by rw [ByteArray.size_copySlice_of_le_size h (by lia)]; lia),
+      ByteArray.getElem!_copySlice h]
     split_ifs <;> first | rfl | lia | rw [Nat.sub_add_eq, ← Nat.mod_eq_sub_mod (by lia)] |
       rw [Nat.zero_add, Nat.mod_eq_of_lt (by lia)]
   | case2 o n tab hℓn =>

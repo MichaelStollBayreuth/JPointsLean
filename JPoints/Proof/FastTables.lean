@@ -31,14 +31,16 @@ when, for `i = 0`, the curve has points at infinity modulo `p`, or, for `i ≠ 0
 square modulo `p` (`JPoints.Fast.getElem!_tab_conicPrime_bne_zero`).
 
 The long table of the word primes holds the class blocks of each prime one after the other
-(`JPoints.Fast.longTable`). The bit `kk` of the word `j < p + L` of the class block of
-`ci = a p + b` of the word prime `p = ds[k].p` says whether the class `(a, b, 64 j + kk)` modulo `p`
-is admitted (`JPoints.Fast.getLsbD_getElem!_longTable`), and the word primes of
-`JPoints.Fast.wordPrimes` hold the positions of their blocks (`JPoints.Fast.getElem_wordPrimes`).
-The bit `c` of the pattern of a class is the byte of the table `t1` or `t0` that
-`JPoints.Fast.PrimeData.classAdmits` reads, at the index that `JPoints.Fast.patternLoop` steps by
-the inverse instead of taking a remainder; the bytes of a class block repeat with the period `p`, as
-its bits do, so that the copies of its first bytes by `JPoints.Fast.copyRepeated` write it.
+(`JPoints.Fast.longTable`), appended to a table that starts empty, so that it has the bytes of the
+blocks for every list of primes (`JPoints.Fast.size_longTable`). The bit `kk` of the word
+`j < p + L` of the class block of `ci = a p + b` of the word prime `p = ds[k].p` says whether the
+class `(a, b, 64 j + kk)` modulo `p` is admitted (`JPoints.Fast.getLsbD_getElem!_longTable`), and
+the word primes of `JPoints.Fast.wordPrimes` hold the positions of their blocks
+(`JPoints.Fast.getElem_wordPrimes`). The bit `c` of the pattern of a class is the byte of the table
+`t1` or `t0` that `JPoints.Fast.PrimeData.classAdmits` reads, at the index that
+`JPoints.Fast.patternLoop` steps by the inverse instead of taking a remainder; the bytes of a class
+block repeat with the period `p`, as its bits do, so that the copies of its first bytes by
+`JPoints.Fast.copyRepeated` write it.
 
 ## Main statements
 
@@ -53,12 +55,12 @@ its bits do, so that the copies of its first bytes by `JPoints.Fast.copyRepeated
 The lemmas on byte arrays and folds that Lean core lacks are in `JPoints.Proof.Containers`
 (`ByteArray.getElem!_foldl_set!`, `ByteArray.getElem!_natFold_set!`,
 `ByteArray.foldl_eq_foldl_data`, `ByteArray.getElem!_copySlice`,
-`List.foldl_ite_add_one_eq_add_countP`); Horner's rule modulo `p`, which Mathlib lacks, is stated
-here (`Nat.foldr_range_mod_eq_sum_mod`). A byte of a `ByteArray` is read by `getElem!` in the lemmas
-(`ByteArray.get!_eq_getElem!`), whose lemmas core has. The tables hold values below `p < 256`, so
-that their bytes are exact. The residues of the fast tables are natural numbers where those of the
-references are integers; the references reduce them by `%`, so that they are nonnegative and the
-casts agree.
+`ByteArray.size_copySlice_of_le_size`, `List.foldl_ite_add_one_eq_add_countP`); Horner's rule modulo
+`p`, which Mathlib lacks, is stated here (`Nat.foldr_range_mod_eq_sum_mod`). A byte of a `ByteArray`
+is read by `getElem!` in the lemmas (`ByteArray.get!_eq_getElem!`), whose lemmas core has. The
+tables hold values below `p < 256`, so that their bytes are exact. The residues of the fast tables
+are natural numbers where those of the references are integers; the references reduce them by `%`,
+so that they are nonnegative and the casts agree.
 -/
 
 @[expose] public section
@@ -412,12 +414,12 @@ private theorem getElem!_copyRepeated_classWords {pat : UInt64} {p : ℕ} (hpat 
     (hp0 : 0 < p) (hp : p < 64) {nw : USize} {ℓ ℓ₂ : ℕ} (hpℓ : p ∣ ℓ) (hℓ : 0 < ℓ)
     (hℓnw : ℓ ≤ 8 * nw.toNat) (hℓ₂ : ℓ ∣ ℓ₂) (hℓ₂0 : 0 < ℓ₂) {sc sc₂ tab : ByteArray}
     (hsc : 8 * nw.toNat ≤ sc.size) (hsc32 : sc.size < 2 ^ 32) (hsc₂ : ℓ₂ ≤ sc₂.size) {o n : ℕ}
-    (htab : o + n ≤ tab.size) (x : ℕ) :
+    (htab : o ≤ tab.size) (x : ℕ) :
     (copyRepeated (copyRepeated (classWords pat (combWord p) p (64 % p) 0 nw 0 0 sc) ℓ 0 ℓ₂ sc₂)
       ℓ₂ o n tab)[x]! = if o ≤ x ∧ x < o + n then blockByte pat p (x - o) else tab[x]! := by
   rw [getElem!_copyRepeated hℓ₂0 (by rw [size_copyRepeated (by simpa)]; exact hsc₂) htab]
   split_ifs with hx
-  · rw [getElem!_copyRepeated hℓ (by rw [size_classWords]; lia) (by simpa),
+  · rw [getElem!_copyRepeated hℓ (by rw [size_classWords]; lia) (Nat.zero_le _),
       ite_eq_left ⟨Nat.zero_le _, by simpa using Nat.mod_lt _ hℓ₂0⟩, Nat.sub_zero,
       Nat.mod_mod_of_dvd _ hℓ₂, getElem!_classWords _ _ (by simp) (by simpa using hsc) hsc32,
       ite_eq_left ⟨by simp, by simpa using (Nat.mod_lt _ hℓ).trans_le hℓnw⟩]
@@ -437,32 +439,36 @@ private theorem classBlockByte_mul_add (d : PrimeData) (L : ℕ) {m r : ℕ} (hr
   rw [classBlockByte, Nat.add_comm, Nat.add_mul_div_right _ _ hs, Nat.div_eq_of_lt hr, Nat.zero_add,
     Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hr]
 
-private theorem size_classBlocksLoop (d : PrimeData) (comb : UInt64) (nw : USize) (ℓ ℓ₂ : ℕ)
-    {stride base n : ℕ} (ci : ℕ) (sc sc₂ : ByteArray) {tab : ByteArray}
-    (h : base + n * stride ≤ tab.size) :
-    (classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab).size = tab.size := by
+private theorem size_classBlocksLoop (d : PrimeData) (comb : UInt64) (nw : USize) (ℓ : ℕ)
+    {ℓ₂ : ℕ} (hℓ₂ : 0 < ℓ₂) {stride base n ci : ℕ} (sc : ByteArray) {sc₂ tab : ByteArray}
+    (hsc₂ : ℓ₂ ≤ sc₂.size) (h : base + ci * stride ≤ tab.size) :
+    (classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab).size =
+      max tab.size (base + n * stride) := by
   fun_induction classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab with
   | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
-    have := Nat.mul_le_mul_right stride hci
-    rw [ih (by rw [size_copyRepeated (by lia)]; lia), size_copyRepeated (by lia)]
-  | case2 => rfl
+    have hs₂ : ℓ₂ ≤ sc₂'.size := by rwa [size_copyRepeated (by simpa)]
+    rw [ih hs₂ (by rw [size_copyRepeated_of_le_size hℓ₂ hs₂ h]; lia [Nat.succ_mul ci stride]),
+      size_copyRepeated_of_le_size hℓ₂ hs₂ h]
+    lia [Nat.succ_mul ci stride, Nat.mul_le_mul_right stride hci]
+  | case2 ci sc sc₂ tab hci => lia [Nat.mul_le_mul_right stride (Nat.not_lt.1 hci)]
 
 private theorem getElem!_classBlocksLoop_of_lt (d : PrimeData) (comb : UInt64) (nw : USize)
-    (ℓ ℓ₂ : ℕ) {stride base n : ℕ} (ci : ℕ) (sc sc₂ : ByteArray) {tab : ByteArray}
-    (h : base + n * stride ≤ tab.size) {x : ℕ} (hx : x < base + ci * stride) :
+    (ℓ : ℕ) {ℓ₂ : ℕ} (hℓ₂ : 0 < ℓ₂) {stride base n ci : ℕ} (sc : ByteArray) {sc₂ tab : ByteArray}
+    (hsc₂ : ℓ₂ ≤ sc₂.size) (h : base + ci * stride ≤ tab.size) {x : ℕ}
+    (hx : x < base + ci * stride) :
     (classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab)[x]! = tab[x]! := by
   fun_induction classBlocksLoop d comb nw ℓ ℓ₂ stride base n ci sc sc₂ tab with
   | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
-    have := Nat.mul_le_mul_right stride hci
-    rw [ih (by rw [size_copyRepeated (by lia)]; lia) (by lia),
-      getElem!_copyRepeated_of_lt (by lia) hx]
+    have hs₂ : ℓ₂ ≤ sc₂'.size := by rwa [size_copyRepeated (by simpa)]
+    rw [ih hs₂ (by rw [size_copyRepeated_of_le_size hℓ₂ hs₂ h]; lia [Nat.succ_mul ci stride])
+      (by lia [Nat.succ_mul ci stride]), getElem!_copyRepeated hℓ₂ hs₂ h, ite_eq_right (by lia)]
   | case2 => rfl
 
 private theorem getElem!_classBlocksLoop (d : PrimeData) (hp0 : 0 < d.p) (hp : d.p < 64)
     {nw : USize} {ℓ ℓ₂ : ℕ} (hpℓ : d.p ∣ ℓ) (hℓ : 0 < ℓ) (hℓnw : ℓ ≤ 8 * nw.toNat) (hℓ₂ : ℓ ∣ ℓ₂)
     (hℓ₂0 : 0 < ℓ₂) {L base n ci : ℕ} {sc sc₂ tab : ByteArray} (hsc : 8 * nw.toNat ≤ sc.size)
     (hsc32 : sc.size < 2 ^ 32) (hsc₂ : ℓ₂ ≤ sc₂.size)
-    (htab : base + n * (8 * (d.p + L)) ≤ tab.size) (x : ℕ) :
+    (htab : base + ci * (8 * (d.p + L)) ≤ tab.size) (x : ℕ) :
     (classBlocksLoop d (combWord d.p) nw ℓ ℓ₂ (8 * (d.p + L)) base n ci sc sc₂ tab)[x]! =
       if base + ci * (8 * (d.p + L)) ≤ x ∧ x < base + n * (8 * (d.p + L)) then
         classBlockByte d L (x - base)
@@ -470,28 +476,40 @@ private theorem getElem!_classBlocksLoop (d : PrimeData) (hp0 : 0 < d.p) (hp : d
   fun_induction classBlocksLoop d (combWord d.p) nw ℓ ℓ₂ (8 * (d.p + L)) base n ci sc sc₂ tab with
   | case1 ci sc sc₂ tab hci p sc' sc₂' ih =>
     have := Nat.mul_le_mul_right (8 * (d.p + L)) hci
-    have hfit : base + ci * (8 * (d.p + L)) + 8 * (d.p + L) ≤ tab.size := by lia
-    rw [ih (by rw [size_classWords]; exact hsc) (by rwa [size_classWords])
-        (by rwa [size_copyRepeated (by simpa)]) (by rw [size_copyRepeated hfit]; lia),
+    have hs₂ : ℓ₂ ≤ sc₂'.size := by rwa [size_copyRepeated (by simpa)]
+    rw [ih (by rw [size_classWords]; exact hsc) (by rwa [size_classWords]) hs₂
+        (by rw [size_copyRepeated_of_le_size hℓ₂0 hs₂ htab]; lia [Nat.succ_mul ci (8 * (d.p + L))]),
       getElem!_copyRepeated_classWords (toNat_classPattern_lt d hp0 hp _ _) hp0 hp hpℓ hℓ hℓnw hℓ₂
-        hℓ₂0 hsc hsc32 hsc₂ hfit]
+        hℓ₂0 hsc hsc32 hsc₂ htab]
     split_ifs <;> first | rfl | lia |
       rw [show x - base = ci * (8 * (d.p + L)) + (x - (base + ci * (8 * (d.p + L)))) by lia,
         classBlockByte_mul_add d L (by lia)]
   | case2 ci sc sc₂ tab hci =>
     exact (ite_eq_right (by lia [Nat.mul_le_mul_right (8 * (d.p + L)) (Nat.not_lt.1 hci)])).symm
 
-private theorem size_classBlocks (d : PrimeData) (L base : ℕ) {tab : ByteArray}
-    (hn : base + blocksSize d.p L ≤ tab.size) : (classBlocks d L base tab).size = tab.size :=
-  size_classBlocksLoop _ _ _ _ _ _ _ _ hn
+private theorem classBlocks_of_p_eq_zero {d : PrimeData} (h0 : d.p = 0) (L base : ℕ)
+    (tab : ByteArray) : classBlocks d L base tab = tab := by
+  rw [classBlocks, classBlocksLoop]
+  simp [h0]
 
-private theorem getElem!_classBlocks_of_lt (d : PrimeData) (L base : ℕ) {tab : ByteArray}
-    (hn : base + blocksSize d.p L ≤ tab.size) {x : ℕ} (hx : x < base) :
-    (classBlocks d L base tab)[x]! = tab[x]! :=
-  getElem!_classBlocksLoop_of_lt _ _ _ _ _ _ _ _ hn (by lia)
+private theorem size_classBlocks (d : PrimeData) (L : ℕ) {base : ℕ} {tab : ByteArray}
+    (hn : base ≤ tab.size) :
+    (classBlocks d L base tab).size = max tab.size (base + blocksSize d.p L) := by
+  rcases Nat.eq_zero_or_pos d.p with h0 | h0
+  · rw [classBlocks_of_p_eq_zero h0, blocksSize, h0]
+    lia
+  · exact size_classBlocksLoop _ _ _ _ (Nat.mul_pos (Nat.mul_pos h0 (by lia)) (by lia)) _
+      (by simp [ByteArray.size_mk]) (by simpa)
+
+private theorem getElem!_classBlocks_of_lt (d : PrimeData) (L : ℕ) {base : ℕ} {tab : ByteArray}
+    (hn : base ≤ tab.size) {x : ℕ} (hx : x < base) : (classBlocks d L base tab)[x]! = tab[x]! := by
+  rcases Nat.eq_zero_or_pos d.p with h0 | h0
+  · rw [classBlocks_of_p_eq_zero h0]
+  · exact getElem!_classBlocksLoop_of_lt _ _ _ _ (Nat.mul_pos (Nat.mul_pos h0 (by lia)) (by lia))
+      _ (by simp [ByteArray.size_mk]) (by simpa) (by simpa)
 
 private theorem getElem!_classBlocks (d : PrimeData) (hp0 : 0 < d.p) (hp : d.p < 64)
-    {L base : ℕ} {tab : ByteArray} (hn : base + blocksSize d.p L ≤ tab.size) (x : ℕ) :
+    {L base : ℕ} {tab : ByteArray} (hn : base ≤ tab.size) (x : ℕ) :
     (classBlocks d L base tab)[x]! =
       if base ≤ x ∧ x < base + blocksSize d.p L then classBlockByte d L (x - base)
       else tab[x]! := by
@@ -499,14 +517,14 @@ private theorem getElem!_classBlocks (d : PrimeData) (hp0 : 0 < d.p) (hp : d.p <
   have hℓ0 : 0 < d.p * (64 / d.p) := Nat.mul_pos hp0 h64
   have hℓ := Nat.mul_div_le 64 d.p
   have h256 : 1 ≤ 256 / (d.p * (64 / d.p)) := Nat.div_pos (by lia) hℓ0
-  have hℓ₂ := Nat.mul_div_le 256 (d.p * (64 / d.p))
   have hnw : ((d.p * (64 / d.p) + 7) / 8).toUSize.toNat = (d.p * (64 / d.p) + 7) / 8 :=
     USize.toNat_ofNat_of_lt_32 (by lia)
   have h512 := size_zeroBytes (n := 512) (by lia)
   rw [classBlocks]
   simp only [max_eq_right h64, max_eq_right h256]
   rw [getElem!_classBlocksLoop d hp0 hp (Dvd.intro _ rfl) hℓ0 (by rw [hnw]; lia) (Dvd.intro _ rfl)
-    (Nat.mul_pos hℓ0 h256) (by rw [hnw, h512]; lia) (by rw [h512]; lia) (by rw [h512]; lia) hn x,
+    (Nat.mul_pos hℓ0 h256) (by rw [hnw, h512]; lia) (by rw [h512]; lia)
+    (by simp [ByteArray.size_mk]) (by simpa) x,
     Nat.zero_mul, Nat.add_zero, blocksSize]
 
 section LongTable
@@ -514,86 +532,75 @@ section LongTable
 variable (L : ℕ)
 
 private theorem size_foldl_classBlocks (ds : List PrimeData) {tab : ByteArray} {base : ℕ}
-    (hn : base + (ds.map fun d ↦ blocksSize d.p L).sum ≤ tab.size) :
+    (hn : base ≤ tab.size) :
     (ds.foldl (fun (tab, base) d ↦ (classBlocks d L base tab, base + blocksSize d.p L))
-      (tab, base)).1.size = tab.size := by
+      (tab, base)).1.size = max tab.size (base + (ds.map fun d ↦ blocksSize d.p L).sum) := by
   induction ds generalizing tab base with
-  | nil => rfl
+  | nil => simpa using hn
   | cons d ds ih =>
-    simp only [List.map_cons, List.sum_cons] at hn
-    simp only [List.foldl_cons]
-    rw [ih (by rw [size_classBlocks d L base (by lia)]; lia), size_classBlocks d L base (by lia)]
+    simp only [List.foldl_cons, List.map_cons, List.sum_cons]
+    rw [ih (by rw [size_classBlocks d L hn]; lia), size_classBlocks d L hn]
+    lia
 
 variable {L}
 
 private theorem getElem!_foldl_classBlocks_of_lt {ds : List PrimeData} {tab : ByteArray} {base : ℕ}
-    (hn : base + (ds.map fun d ↦ blocksSize d.p L).sum ≤ tab.size) {x : ℕ} (hx : x < base) :
+    (hn : base ≤ tab.size) {x : ℕ} (hx : x < base) :
     (ds.foldl (fun (tab, base) d ↦ (classBlocks d L base tab, base + blocksSize d.p L))
       (tab, base)).1[x]! = tab[x]! := by
   induction ds generalizing tab base with
   | nil => rfl
   | cons d ds ih =>
-    simp only [List.map_cons, List.sum_cons] at hn
     simp only [List.foldl_cons]
-    rw [ih (by rw [size_classBlocks d L base (by lia)]; lia) (by lia),
-      getElem!_classBlocks_of_lt d L base (by lia) hx]
+    rw [ih (by rw [size_classBlocks d L hn]; lia) (by lia),
+      getElem!_classBlocks_of_lt d L hn hx]
 
 private theorem getElem!_foldl_classBlocks {ds : List PrimeData} {tab : ByteArray} {base : ℕ}
-    (hn : base + (ds.map fun d ↦ blocksSize d.p L).sum ≤ tab.size) {k : ℕ} (hk : k < ds.length)
-    (hp0 : 0 < ds[k].p) (hp : ds[k].p < 64) {y : ℕ} (hy : y < blocksSize ds[k].p L) :
+    (hn : base ≤ tab.size) {k : ℕ} (hk : k < ds.length) (hp0 : 0 < ds[k].p) (hp : ds[k].p < 64)
+    {y : ℕ} (hy : y < blocksSize ds[k].p L) :
     (ds.foldl (fun (tab, base) d ↦ (classBlocks d L base tab, base + blocksSize d.p L))
       (tab, base)).1[base + ((ds.take k).map fun d ↦ blocksSize d.p L).sum + y]! =
       classBlockByte ds[k] L y := by
   induction ds generalizing tab base k with
   | nil => simp at hk
   | cons d ds ih =>
-    simp only [List.map_cons, List.sum_cons] at hn
     simp only [List.foldl_cons]
     cases k with
     | zero =>
       simp only [List.take_zero, List.map_nil, List.sum_nil, Nat.add_zero, List.getElem_cons_zero]
         at hy hp0 hp ⊢
-      rw [getElem!_foldl_classBlocks_of_lt (by rw [size_classBlocks d L base (by lia)]; lia)
-        (by lia), getElem!_classBlocks d hp0 hp (by lia), ite_eq_left (by lia),
-        Nat.add_sub_cancel_left]
+      rw [getElem!_foldl_classBlocks_of_lt (by rw [size_classBlocks d L hn]; lia) (by lia),
+        getElem!_classBlocks d hp0 hp hn, ite_eq_left (by lia), Nat.add_sub_cancel_left]
     | succ k =>
       simp only [List.take_succ_cons, List.map_cons, List.sum_cons, List.getElem_cons_succ]
         at hy hp0 hp ⊢
       rw [← ih (tab := classBlocks d L base tab) (base := base + blocksSize d.p L)
-        (by rw [size_classBlocks d L base (by lia)]; lia) (by simpa using hk) hp0 hp hy]
+        (by rw [size_classBlocks d L hn]; lia) (by simpa using hk) hp0 hp hy]
       congr 1
       lia
 
-private theorem foldl_add_blocksSize (ds : List PrimeData) :
-    ds.foldl (fun n d ↦ n + blocksSize d.p L) 0 = (ds.map fun d ↦ blocksSize d.p L).sum := by
-  rw [List.sum_eq_foldl, List.foldl_map]
-
-theorem size_longTable {ds : List PrimeData} (h : (ds.map fun d ↦ blocksSize d.p L).sum ≤ 2 ^ 64) :
+theorem size_longTable {ds : List PrimeData} :
     (longTable ds L).size = (ds.map fun d ↦ blocksSize d.p L).sum := by
-  have hz : (zeroBytes (ds.foldl (fun n d ↦ n + blocksSize d.p L) 0)).size =
-      (ds.map fun d ↦ blocksSize d.p L).sum := by
-    rw [foldl_add_blocksSize, size_zeroBytes h]
-  rw [longTable, size_foldl_classBlocks L ds (by rw [hz]; lia), hz]
+  rw [longTable, size_foldl_classBlocks L ds (Nat.zero_le _), ByteArray.size_emptyWithCapacity,
+    Nat.zero_add, Nat.max_eq_right (Nat.zero_le _)]
 
 /-- The bit `kk` of the word `j < p + L` of the class block of `ci = a p + b`, `a, b < p`, of the
 word prime `ds[k].p` in the long table is that of the class `(a, b, 64 j + kk)` modulo `p`. -/
-theorem getLsbD_getElem!_longTable {ds : List PrimeData}
-    (hsize : (ds.map fun d ↦ blocksSize d.p L).sum < 2 ^ 32) {k : ℕ} (hk : k < ds.length)
+theorem getLsbD_getElem!_longTable {ds : List PrimeData} {k : ℕ} (hk : k < ds.length)
     (hp : ds[k].p < 64) {ci j kk : ℕ} (hci : ci < ds[k].p * ds[k].p)
     (hj : j < ds[k].p + L) (hkk : kk < 64) :
     ((longTable ds L)[((ds.take k).map fun d ↦ blocksSize d.p L).sum +
         ci * (8 * (ds[k].p + L)) + 8 * j + kk / 8]!).toBitVec.getLsbD (kk % 8) =
       ds[k].classAdmits (ci / ds[k].p) (ci % ds[k].p) ((64 * j + kk) % ds[k].p) := by
   have hp0 : 0 < ds[k].p := Nat.pos_of_mul_pos_left (Nat.zero_lt_of_lt hci)
-  have hz := size_zeroBytes (n := (ds.map fun d ↦ blocksSize d.p L).sum) (by lia)
   have hb : ci * (8 * (ds[k].p + L)) + (8 * j + kk / 8) < blocksSize ds[k].p L :=
     Nat.lt_of_lt_of_le (Nat.add_lt_add_left (by lia) _)
       ((Nat.succ_mul ci _).symm.trans_le (Nat.mul_le_mul_right _ hci))
-  rw [longTable, foldl_add_blocksSize, show ((ds.take k).map fun d ↦ blocksSize d.p L).sum +
+  rw [longTable, show ((ds.take k).map fun d ↦ blocksSize d.p L).sum +
       ci * (8 * (ds[k].p + L)) + 8 * j + kk / 8 =
         0 + ((ds.take k).map fun d ↦ blocksSize d.p L).sum +
           (ci * (8 * (ds[k].p + L)) + (8 * j + kk / 8)) by lia,
-    getElem!_foldl_classBlocks (by rw [hz]; lia) hk hp0 hp hb, classBlockByte_mul_add _ _ (by lia),
+    getElem!_foldl_classBlocks (Nat.zero_le _) hk hp0 hp hb, classBlockByte_mul_add _ _ (by lia),
     getLsbD_blockByte (toNat_classPattern_lt _ hp0 hp _ _) hp0 hp _ (Nat.mod_lt _ (by lia)),
     getLsbD_classPattern _ hp0 hp, show 8 * (8 * j + kk / 8) + kk % 8 = 64 * j + kk by lia]
   simp [Nat.mod_lt _ hp0]

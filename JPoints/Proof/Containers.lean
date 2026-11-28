@@ -284,16 +284,27 @@ theorem uset_eq_set! (a : ByteArray) (i : USize) (v : UInt8) (h : i.toNat < a.si
 theorem toNat_usize_of_lt {a : ByteArray} (h : a.size < 2 ^ 32) : a.usize.toNat = a.size :=
   USize.toNat_ofNat_of_lt_32 h
 
+@[simp] theorem size_emptyWithCapacity (c : Nat) : (emptyWithCapacity c).size = 0 := rfl
+
 theorem size_copySlice {src : ByteArray} {srcOff : Nat} {dest : ByteArray} {destOff len : Nat}
     {exact : Bool} (h : destOff + len ≤ dest.size) :
     (src.copySlice srcOff dest destOff len exact).size = dest.size := by
   simp only [← size_data, copySlice, Array.size_append, Array.size_extract] at h ⊢
   lia
 
-/-- The bytes after `ByteArray.copySlice` within the size of `dest`: from `destOff` on the bytes of
-`src` from `srcOff` on, as far as `src` reaches, and elsewhere the bytes of `dest`. -/
+/-- The size after `ByteArray.copySlice` of `len` bytes that `src` has, from an offset `destOff`
+within `dest` or at its end: `dest` grows to the end of the copy when it reaches beyond. -/
+theorem size_copySlice_of_le_size {src : ByteArray} {srcOff : Nat} {dest : ByteArray}
+    {destOff len : Nat} {exact : Bool} (hd : destOff ≤ dest.size) (hs : srcOff + len ≤ src.size) :
+    (src.copySlice srcOff dest destOff len exact).size = max dest.size (destOff + len) := by
+  simp only [← size_data, copySlice, Array.size_append, Array.size_extract] at hd hs ⊢
+  lia
+
+/-- The bytes after `ByteArray.copySlice` from an offset `destOff` within `dest` or at its end: from
+`destOff` on the bytes of `src` from `srcOff` on, as far as `src` reaches, and elsewhere the bytes
+of `dest`. -/
 theorem getElem!_copySlice {src : ByteArray} {srcOff : Nat} {dest : ByteArray}
-    {destOff len : Nat} {exact : Bool} (h : destOff + len ≤ dest.size) (x : Nat) :
+    {destOff len : Nat} {exact : Bool} (h : destOff ≤ dest.size) (x : Nat) :
     (src.copySlice srcOff dest destOff len exact)[x]! =
       if destOff ≤ x ∧ x < destOff + min len (src.size - srcOff) then src[srcOff + (x - destOff)]!
       else dest[x]! := by
