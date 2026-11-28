@@ -103,14 +103,13 @@ theorem filter_intRange_dvd_pos {m : ℕ} (hm : 0 < m) (H : ℕ) :
     rw [abs_of_nonneg (Int.mul_nonneg (by lia) (by lia))]
     exact_mod_cast h1.trans h2
 
-/-- A filter and a `List.flatMap` over the integers `i - H` of `JPoints.intRange H` are those over
-the offsets `i < 2 H + 1`. -/
-theorem flatMap_filter_intRange {α : Type*} (H : ℕ) (R : ℤ → Bool) (g : ℤ → List α) :
-    ((intRange H).filter R).flatMap g =
-      ((List.range (2 * H + 1)).filter fun i : ℕ ↦ R ((i : ℤ) - H)).flatMap
-        fun i : ℕ ↦ g ((i : ℤ) - H) := by
-  change ((((List.range (2 * H + 1)).map fun i : ℕ ↦ (i : ℤ) - H).filter R).flatMap g) = _
-  rw [List.filter_map, List.flatMap_map]
+/-- A filter of the integers `i - H` of `JPoints.intRange H` is that of the offsets `i < 2 H + 1`,
+mapped to `i - H`. -/
+theorem filter_intRange (H : ℕ) (R : ℤ → Bool) :
+    (intRange H).filter R = ((List.range (2 * H + 1)).filter fun i : ℕ ↦ R ((i : ℤ) - H)).map
+      fun i : ℕ ↦ (i : ℤ) - H := by
+  change ((List.range (2 * H + 1)).map fun i : ℕ ↦ (i : ℤ) - H).filter R = _
+  rw [List.filter_map]
   rfl
 
 theorem mem_boxTriples_iff {H : ℕ} {a b c : ℤ} :

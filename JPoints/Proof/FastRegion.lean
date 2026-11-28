@@ -10,6 +10,7 @@ public import JPoints.Proof.Reference
 public import Mathlib.Basic.Real.Basic
 
 import JPoints.Mathlib.Algebra.Order.BigOperators.Ring.Finset
+import JPoints.Mathlib.Algebra.QuadraticDiscriminant
 import JPoints.Proof.Bits
 import JPoints.Proof.Poly
 import JPoints.Proof.RealRegion
@@ -17,29 +18,39 @@ import JPoints.Proof.RealRegion
 /-!
 # The real region of the fast search
 
-The checks of `JPoints.Fast.NegInterval.check` give `f(t) = ∑_{k < 7} f_k t ^ k < 0` on the interval
-`[pl / 2 ^ sl, ph / 2 ^ sh]` (`JPoints.Fast.NegInterval.sum_neg_of_check`), `f_k = cs.getD k 0`:
-the Taylor check of a piece by the Taylor coefficients that the repeated divisions by `x - p`
-compute (`JPoints.Fast.foldr_add_eq_foldr_taylorShift`) and the bound of their tail
-(`JPoints.Fast.abs_mul_foldr_le_taylorRest`), giving `JPoints.Fast.sum_neg_of_taylorNeg`; the tail
-check by the dominant top coefficient (`Finset.sum_range_mul_pow_neg`), giving
-`JPoints.Fast.sum_neg_of_tailBound_of_le` and `JPoints.Fast.sum_neg_of_tailBound_of_le_neg`; and
-the coverage of the interval by its pieces (`JPoints.Fast.sum_neg_of_negChain`).
+The reals of an interval of the region are the `t` with `pl / 2 ^ sl ≤ t` unless it is open below
+and `t ≤ ph / 2 ^ sh` unless it is open above (`JPoints.Fast.NegInterval.toSet`), an
+order-connected set. The checks of `JPoints.Fast.NegInterval.check` give
+`f(t) = ∑_{k < 7} f_k t ^ k < 0` on them (`JPoints.Fast.NegInterval.sum_neg_of_check`),
+`f_k = cs.getD k 0`: the Taylor check of a piece by the Taylor coefficients that the repeated
+divisions by `x - p` compute (`JPoints.Fast.foldr_add_eq_foldr_taylorShift`) and the bound of their
+tail (`JPoints.Fast.abs_mul_foldr_le_taylorRest`), giving `JPoints.Fast.sum_neg_of_taylorNeg`; the
+tail check by the dominant top coefficient (`Finset.sum_range_mul_pow_neg`), giving
+`JPoints.Fast.sum_neg_of_tailBound_of_le` and `JPoints.Fast.sum_neg_of_tailBound_of_le_neg`, for a
+tail piece and beyond an open end; and the coverage of the ends by the pieces
+(`JPoints.Fast.sum_neg_of_negChain`).
 
 Every integer `c` of the cut of the row `(a, b)`, `a > 0`, is `b t - a t²` at a real `t` of the
 interval, by the intermediate value theorem between a point where `b t - a t²` is at most `c` (an
-end of the interval) and one where it is at least `c` (an end, or the vertex `b / 2a`)
-(`JPoints.Fast.NegInterval.exists_quadratic_eq_zero_of_cutLo_le`); for `a = 0 < b`, `c / b` lies in
-the interval (`JPoints.Fast.NegInterval.div_le_div_of_cutLo_le`,
-`JPoints.Fast.NegInterval.div_le_div_of_le_cutHi`). A point over `(a, b, c)` would make `f` at
-least `0` there (`JPoints.sum_nonneg_of_hasPointOver`,
+end of the interval, or a point beyond an open end, where `a t² - b t + c > 0` by
+`quadratic_pos_of_pos_of_add_le_mul_abs`) and one where it is at least `c` (an end, or the vertex
+`b / 2a`) (`JPoints.Fast.NegInterval.exists_quadratic_eq_zero_of_cutLo_le`); for `a = 0 < b`,
+`c / b` lies in the interval (`JPoints.Fast.NegInterval.div_mem_toSet_of_cutLo_le`, by
+`JPoints.Fast.NegInterval.div_le_div_of_cutLo_le` and
+`JPoints.Fast.NegInterval.div_le_div_of_le_cutHi` at a closed end). A point over `(a, b, c)` would
+make `f` at least `0` there (`JPoints.sum_nonneg_of_hasPointOver`,
 `JPoints.eval_poly_div_nonneg_of_hasPointOver`), so that no point lies over the triples of a cut
 (`JPoints.Fast.not_hasPointOver_of_cutLo_le`).
 
 The cut of a row in `Int64` words is the cut in `Int` for `0 ≤ a ≤ 2 ^ 26` and `|b| ≤ 2 ^ 26`
 (`JPoints.Fast.RegionEnds.toInt_cutLo`, `JPoints.Fast.RegionEnds.toInt_cutHi`), since the products
-of the ring operations are at most `2 ^ 61` in absolute value, and the cut is at most `2 ^ 62` in
-absolute value (`JPoints.Fast.NegInterval.abs_cutLo_le`, `JPoints.Fast.NegInterval.abs_cutHi_le`).
+of the ring operations are at most `2 ^ 61` in absolute value and an open end of a cut is
+`∓ 2 ^ 62` (`JPoints.Fast.cutBound`), and the cut is at most `2 ^ 62` in absolute value
+(`JPoints.Fast.NegInterval.abs_cutLo_le`, `JPoints.Fast.NegInterval.abs_cutHi_le`).
+
+## Main definitions
+
+* `JPoints.Fast.NegInterval.toSet`: the reals of an interval of the region.
 
 ## Main statements
 
@@ -238,16 +249,64 @@ private theorem NegInterval.check_eq_true_iff {cs : List ℤ} {e : NegInterval} 
       dyadicLE (e.breaks.headD (0, 0)) (e.pl, e.sl) = true ∧
       dyadicLE (e.pl, e.sl) (e.ph, e.sh) = true ∧
       dyadicLE (e.ph, e.sh) (e.breaks.getLastD (0, 0)) = true ∧ e.pl.natAbs ≤ 2 ^ 17 ∧
-      e.ph.natAbs ≤ 2 ^ 17 ∧ e.sl ≤ 17 ∧ e.sh ≤ 17 := by
-  simp only [NegInterval.check, Bool.and_eq_true, decide_eq_true_eq, and_assoc]
+      e.ph.natAbs ≤ 2 ^ 17 ∧ e.sl ≤ 17 ∧ e.sh ≤ 17 ∧
+      (e.openLo = true → tailBound cs e.deg e.tail = true ∧ (-1) ^ e.deg * cs.getD e.deg 0 < 0 ∧
+        dyadicLE (e.pl, e.sl) (-2 ^ e.tail, 0) = true) ∧
+      (e.openHi = true → tailBound cs e.deg e.tail = true ∧ cs.getD e.deg 0 < 0 ∧
+        dyadicLE (2 ^ e.tail, 0) (e.ph, e.sh) = true) := by
+  simp only [NegInterval.check, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    decide_eq_true_eq, and_assoc, Bool.eq_false_iff, ← imp_iff_not_or]
 
-/-- A checked interval lies between the first and the last breakpoint of a chain of pieces that
-pass their checks (`JPoints.Fast.sum_neg_of_negChain`). -/
+/-- The reals of the interval `e`: those at least `pl / 2 ^ sl` unless `e` is open below, and at
+most `ph / 2 ^ sh` unless it is open above. -/
+def NegInterval.toSet (e : NegInterval) : Set ℝ :=
+  {t | (e.openLo = true ∨ (e.pl : ℝ) / 2 ^ e.sl ≤ t) ∧
+    (e.openHi = true ∨ t ≤ (e.ph : ℝ) / 2 ^ e.sh)}
+
+theorem NegInterval.ordConnected_toSet (e : NegInterval) : e.toSet.OrdConnected :=
+  ⟨fun _ hx _ hy _ hz ↦ ⟨hx.1.imp_right (·.trans hz.1), hy.2.imp_right hz.2.trans⟩⟩
+
+theorem NegInterval.left_mem_toSet {e : NegInterval}
+    (h : (e.pl : ℝ) / 2 ^ e.sl ≤ e.ph / 2 ^ e.sh) : (e.pl : ℝ) / 2 ^ e.sl ∈ e.toSet :=
+  ⟨.inr le_rfl, .inr h⟩
+
+theorem NegInterval.right_mem_toSet {e : NegInterval}
+    (h : (e.pl : ℝ) / 2 ^ e.sl ≤ e.ph / 2 ^ e.sh) : (e.ph : ℝ) / 2 ^ e.sh ∈ e.toSet :=
+  ⟨.inr h, .inr le_rfl⟩
+
+/-- Above the upper end of a checked interval that is open above, the tail check gives `f < 0`. -/
+private theorem NegInterval.sum_neg_of_openHi {cs : List ℤ} {e : NegInterval}
+    (he : e.check cs = true) (ho : e.openHi = true) {t : ℝ} (ht : (e.ph : ℝ) / 2 ^ e.sh < t) :
+    ∑ k ∈ Finset.range 7, (cs.getD k 0 : ℝ) * t ^ k < 0 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, h⟩ := NegInterval.check_eq_true_iff.1 he
+  obtain ⟨hb, hn, hr⟩ := h ho
+  have := dyadicLE_iff.mp hr
+  push_cast at this
+  exact sum_neg_of_tailBound_of_le hb hn (by linarith)
+
+/-- Below the lower end of a checked interval that is open below, the tail check gives `f < 0`. -/
+private theorem NegInterval.sum_neg_of_openLo {cs : List ℤ} {e : NegInterval}
+    (he : e.check cs = true) (ho : e.openLo = true) {t : ℝ} (ht : t < (e.pl : ℝ) / 2 ^ e.sl) :
+    ∑ k ∈ Finset.range 7, (cs.getD k 0 : ℝ) * t ^ k < 0 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, h, -⟩ := NegInterval.check_eq_true_iff.1 he
+  obtain ⟨hb, hn, hr⟩ := h ho
+  have := dyadicLE_iff.mp hr
+  push_cast at this
+  exact sum_neg_of_tailBound_of_le_neg hb hn (by linarith)
+
+/-- The ends of a checked interval lie between the first and the last breakpoint of a chain of
+pieces that pass their checks (`JPoints.Fast.sum_neg_of_negChain`), and beyond an open end the
+tail check gives `f < 0` (`JPoints.Fast.sum_neg_of_tailBound_of_le`,
+`JPoints.Fast.sum_neg_of_tailBound_of_le_neg`). -/
 theorem NegInterval.sum_neg_of_check {cs : List ℤ} {e : NegInterval} (he : e.check cs = true)
-    {t : ℝ} (h₁ : (e.pl : ℝ) / 2 ^ e.sl ≤ t) (h₂ : t ≤ (e.ph : ℝ) / 2 ^ e.sh) :
-    ∑ k ∈ Finset.range 7, (cs.getD k 0 : ℝ) * t ^ k < 0 :=
-  have ⟨h2, hc, hlo, _, hhi, _⟩ := NegInterval.check_eq_true_iff.1 he
-  sum_neg_of_negChain h2 hc ((dyadicLE_iff.mp hlo).trans h₁) (h₂.trans (dyadicLE_iff.mp hhi))
+    {t : ℝ} (ht : t ∈ e.toSet) : ∑ k ∈ Finset.range 7, (cs.getD k 0 : ℝ) * t ^ k < 0 := by
+  obtain ⟨h2, hc, hlo, -, hhi, -⟩ := NegInterval.check_eq_true_iff.1 he
+  rcases lt_or_ge t ((e.pl : ℝ) / 2 ^ e.sl) with hl | hl
+  · exact e.sum_neg_of_openLo he (ht.1.resolve_right hl.not_ge) hl
+  rcases le_or_gt t ((e.ph : ℝ) / 2 ^ e.sh) with hh | hh
+  · exact sum_neg_of_negChain h2 hc ((dyadicLE_iff.mp hlo).trans hl)
+      (hh.trans (dyadicLE_iff.mp hhi))
+  · exact e.sum_neg_of_openHi he (ht.2.resolve_right hh.not_ge) hh
 
 private theorem NegInterval.div_le_div_of_check {cs : List ℤ} {e : NegInterval}
     (he : e.check cs = true) :
@@ -292,57 +351,84 @@ private theorem le_sub_of_le_ediv_four_mul {a b c : ℤ} (ha : 0 < a) (h : c ≤
     _ ≤ b * b / (4 * a) := by gcongr
     _ = b * (b / (2 * a)) - a * (b / (2 * a)) ^ 2 := by field
 
+/-- On an interval with an open end, `b t - a t²` is at most any `c` for `a > 0` at some `t` of
+the interval far beyond that end (`quadratic_pos_of_pos_of_add_le_mul_abs`). -/
+private theorem NegInterval.exists_mem_toSet_sub_le {e : NegInterval}
+    (hle : (e.pl : ℝ) / 2 ^ e.sl ≤ e.ph / 2 ^ e.sh) (ho : (e.openLo || e.openHi) = true)
+    {a b : ℤ} (ha : 0 < a) (c : ℝ) : ∃ t ∈ e.toSet, (b : ℝ) * t - a * t ^ 2 ≤ c := by
+  suffices ∃ t ∈ e.toSet, |(b : ℝ)| + |c| + a ≤ |t| by
+    obtain ⟨t, ht, h⟩ := this
+    have := quadratic_pos_of_pos_of_add_le_mul_abs (b := -(b : ℝ)) (mod_cast ha : (0 : ℝ) < a)
+      ((abs_neg (b : ℝ)).symm ▸
+        h.trans (le_mul_of_one_le_left (abs_nonneg t) (mod_cast ha : (1 : ℝ) ≤ a)))
+    exact ⟨t, ht, by linarith⟩
+  rcases Bool.or_eq_true _ _ ▸ ho with ho | ho
+  · exact ⟨min (e.pl / 2 ^ e.sl) (-(|(b : ℝ)| + |c| + a)),
+      ⟨.inl ho, .inr ((min_le_left _ _).trans hle)⟩,
+      (le_neg.mpr (min_le_right _ _)).trans (neg_le_abs _)⟩
+  · exact ⟨max (e.ph / 2 ^ e.sh) (|(b : ℝ)| + |c| + a),
+      ⟨.inr (hle.trans (le_max_left _ _)), .inl ho⟩, (le_max_right _ _).trans (le_abs_self _)⟩
+
 private theorem exists_sub_le_of_cutLo_le {e : NegInterval}
     (hle : (e.pl : ℝ) / 2 ^ e.sl ≤ e.ph / 2 ^ e.sh) {a b c : ℤ} (ha : 0 < a)
-    (h : e.cutLo a b ≤ c) :
-    ∃ t ∈ Set.Icc ((e.pl : ℝ) / 2 ^ e.sl) (e.ph / 2 ^ e.sh), (b : ℝ) * t - a * t ^ 2 ≤ c := by
+    (h : e.cutLo a b ≤ c) : ∃ t ∈ e.toSet, (b : ℝ) * t - a * t ^ 2 ≤ c := by
   rw [NegInterval.cutLo, ite_eq_left ha] at h
+  split_ifs at h with ho
+  · exact e.exists_mem_toSet_sub_le hle ho ha c
   rcases min_le_iff.mp h with h | h
-  · exact ⟨_, ⟨le_rfl, hle⟩, sub_le_of_neg_ediv_neg_le h⟩
-  · exact ⟨_, ⟨hle, le_rfl⟩, sub_le_of_neg_ediv_neg_le h⟩
+  · exact ⟨_, e.left_mem_toSet hle, sub_le_of_neg_ediv_neg_le h⟩
+  · exact ⟨_, e.right_mem_toSet hle, sub_le_of_neg_ediv_neg_le h⟩
 
 private theorem exists_le_sub_of_le_cutHi {e : NegInterval}
     (hle : (e.pl : ℝ) / 2 ^ e.sl ≤ e.ph / 2 ^ e.sh) {a b c : ℤ} (ha : 0 < a)
-    (h : c ≤ e.cutHi a b) :
-    ∃ t ∈ Set.Icc ((e.pl : ℝ) / 2 ^ e.sl) (e.ph / 2 ^ e.sh), (c : ℝ) ≤ b * t - a * t ^ 2 := by
+    (h : c ≤ e.cutHi a b) : ∃ t ∈ e.toSet, (c : ℝ) ≤ b * t - a * t ^ 2 := by
   rw [NegInterval.cutHi, ite_eq_left ha] at h
   split_ifs at h with hv
   · have ha' : (0 : ℝ) < 2 * a := by positivity
-    refine ⟨_, ⟨?_, ?_⟩, le_sub_of_le_ediv_four_mul ha h⟩
+    refine ⟨_, ⟨hv.1.imp_right fun hv ↦ ?_, hv.2.imp_right fun hv ↦ ?_⟩,
+      le_sub_of_le_ediv_four_mul ha h⟩
     · rw [div_le_div_iff₀ (by positivity) ha']
-      exact_mod_cast (by linarith [hv.1] : e.pl * (2 * a) ≤ b * 2 ^ e.sl)
+      exact_mod_cast (by linarith : e.pl * (2 * a) ≤ b * 2 ^ e.sl)
     · rw [div_le_div_iff₀ ha' (by positivity)]
-      exact_mod_cast (by linarith [hv.2] : b * 2 ^ e.sh ≤ e.ph * (2 * a))
+      exact_mod_cast (by linarith : b * 2 ^ e.sh ≤ e.ph * (2 * a))
   rcases le_max_iff.mp h with h | h
-  · exact ⟨_, ⟨le_rfl, hle⟩, le_sub_of_le_ediv h⟩
-  · exact ⟨_, ⟨hle, le_rfl⟩, le_sub_of_le_ediv h⟩
+  · exact ⟨_, e.left_mem_toSet hle, le_sub_of_le_ediv h⟩
+  · exact ⟨_, e.right_mem_toSet hle, le_sub_of_le_ediv h⟩
 
 /-- An integer `c` of the cut of the row `(a, b)`, `a > 0`, is `b t - a t²` at a real `t` of the
-interval, by the intermediate value theorem between a point where `b t - a t²` is at most `c` and
-one where it is at least `c`. -/
+interval, by the intermediate value theorem on the reals of the interval, an order-connected set,
+between a point where `b t - a t²` is at most `c` and one where it is at least `c`. -/
 theorem NegInterval.exists_quadratic_eq_zero_of_cutLo_le {e : NegInterval}
     (hle : (e.pl : ℝ) / 2 ^ e.sl ≤ e.ph / 2 ^ e.sh) {a b c : ℤ} (ha : 0 < a)
     (h₁ : e.cutLo a b ≤ c) (h₂ : c ≤ e.cutHi a b) :
-    ∃ t ∈ Set.Icc ((e.pl : ℝ) / 2 ^ e.sl) (e.ph / 2 ^ e.sh), (a : ℝ) * t ^ 2 - b * t + c = 0 := by
+    ∃ t ∈ e.toSet, (a : ℝ) * t ^ 2 - b * t + c = 0 := by
   obtain ⟨t₁, ht₁, h₁⟩ := exists_sub_le_of_cutLo_le hle ha h₁
   obtain ⟨t₂, ht₂, h₂⟩ := exists_le_sub_of_le_cutHi hle ha h₂
-  obtain ⟨t, ht, hg⟩ := isPreconnected_Icc.intermediate_value ht₁ ht₂
+  obtain ⟨t, ht, hg⟩ := e.ordConnected_toSet.isPreconnected.intermediate_value ht₁ ht₂
     (by fun_prop : Continuous fun t : ℝ ↦ (b : ℝ) * t - a * t ^ 2).continuousOn ⟨h₁, h₂⟩
   exact ⟨t, ht, by linarith⟩
 
-theorem NegInterval.div_le_div_of_cutLo_le {e : NegInterval} {b c : ℤ} (hb : 0 < b)
-    (h : e.cutLo 0 b ≤ c) : (e.pl : ℝ) / 2 ^ e.sl ≤ c / b := by
-  rw [NegInterval.cutLo, ite_eq_right (lt_irrefl 0), ite_eq_left ⟨rfl, hb⟩] at h
+theorem NegInterval.div_le_div_of_cutLo_le {e : NegInterval} (hl : e.openLo = false) {b c : ℤ}
+    (hb : 0 < b) (h : e.cutLo 0 b ≤ c) : (e.pl : ℝ) / 2 ^ e.sl ≤ c / b := by
+  simp only [NegInterval.cutLo, lt_irrefl, ↓reduceIte, true_and, hb, hl, Bool.false_eq_true] at h
   rw [div_le_div_iff₀ (by positivity) (mod_cast hb)]
   exact_mod_cast (by linarith [(neg_ediv_neg_le_iff (by positivity)).mp h] :
     e.pl * b ≤ c * 2 ^ e.sl)
 
-theorem NegInterval.div_le_div_of_le_cutHi {e : NegInterval} {b c : ℤ} (hb : 0 < b)
-    (h : c ≤ e.cutHi 0 b) : (c : ℝ) / b ≤ e.ph / 2 ^ e.sh := by
-  rw [NegInterval.cutHi, ite_eq_right (lt_irrefl 0), ite_eq_left ⟨rfl, hb⟩] at h
+theorem NegInterval.div_le_div_of_le_cutHi {e : NegInterval} (hh : e.openHi = false) {b c : ℤ}
+    (hb : 0 < b) (h : c ≤ e.cutHi 0 b) : (c : ℝ) / b ≤ e.ph / 2 ^ e.sh := by
+  simp only [NegInterval.cutHi, lt_irrefl, ↓reduceIte, true_and, hb, hh, Bool.false_eq_true] at h
   rw [div_le_div_iff₀ (mod_cast hb) (by positivity)]
   exact_mod_cast (by linarith [(Int.le_ediv_iff_mul_le (by positivity)).mp h] :
     c * 2 ^ e.sh ≤ e.ph * b)
+
+/-- The cut of the row `(0, b)` puts `c / b` in the interval: at a closed end by
+`JPoints.Fast.NegInterval.div_le_div_of_cutLo_le` and
+`JPoints.Fast.NegInterval.div_le_div_of_le_cutHi`, at an open end trivially. -/
+theorem NegInterval.div_mem_toSet_of_cutLo_le {e : NegInterval} {b c : ℤ} (hb : 0 < b)
+    (h₁ : e.cutLo 0 b ≤ c) (h₂ : c ≤ e.cutHi 0 b) : (c : ℝ) / b ∈ e.toSet :=
+  ⟨e.openLo.eq_false_or_eq_true.imp id fun hl ↦ e.div_le_div_of_cutLo_le hl hb h₁,
+    e.openHi.eq_false_or_eq_true.imp id fun hh ↦ e.div_le_div_of_le_cutHi hh hb h₂⟩
 
 /-- No point lies over a triple whose `c` is in the cut of the row `(a, b)` by a checked interval:
 it would make `f` at least `0` at a real point of the interval, where `f < 0`. The cut is empty
@@ -356,13 +442,12 @@ theorem not_hasPointOver_of_cutLo_le {cs : List ℤ} (h7 : cs.length ≤ 7) {e :
     simp only [NegInterval.cutLo, NegInterval.cutHi] at h₁ h₂
     split_ifs at h₁ h₂ <;> lia
   rcases hab with ha | ⟨rfl, hb⟩
-  · obtain ⟨t, ⟨ht₁, ht₂⟩, ht⟩ :=
+  · obtain ⟨t, ht, ht'⟩ :=
       e.exists_quadratic_eq_zero_of_cutLo_le (e.div_le_div_of_check he) ha h₁ h₂
-    exact (e.sum_neg_of_check he ht₁ ht₂).not_ge (sum_nonneg_of_hasPointOver ha.ne' hp ht)
+    exact (e.sum_neg_of_check he ht).not_ge (sum_nonneg_of_hasPointOver ha.ne' hp ht')
   · have h := eval_poly_div_nonneg_of_hasPointOver h7 hb.ne' hp
     rw [eval_poly h7] at h
-    refine (e.sum_neg_of_check he (e.div_le_div_of_cutLo_le hb h₁)
-      (e.div_le_div_of_le_cutHi hb h₂)).not_ge ?_
+    refine (e.sum_neg_of_check he (e.div_mem_toSet_of_cutLo_le hb h₁ h₂)).not_ge ?_
     exact_mod_cast h
 
 /-! ### The cut in `Int64` -/
@@ -407,15 +492,20 @@ private theorem toInt_neg_ofInt_neg_shiftRight {x : ℤ} (h : |x| ≤ 2 ^ 62) {k
   rw [abs_neg]
   exact (Int.abs_ediv_le_abs _ _).trans (by rwa [abs_neg])
 
+private theorem toInt_cutBound : cutBound.toInt = 2 ^ 62 := by decide
+
+private theorem toInt_neg_cutBound : (-cutBound).toInt = -2 ^ 62 := by decide
+
 private theorem toInt_loPos {e : NegInterval} {a b : ℤ} (hpl : |e.pl| ≤ 2 ^ 17)
     (hph : |e.ph| ≤ 2 ^ 17) (hsl : e.sl ≤ 17) (hsh : e.sh ≤ 17) (ha : |a| ≤ 2 ^ 26)
     (hb : |b| ≤ 2 ^ 26) :
     ((RegionEnds.ofNegInterval e).loPos (.ofInt a) (.ofInt b)).toInt =
-      min (-((-(e.pl * (b * 2 ^ e.sl - a * e.pl))) / 2 ^ (2 * e.sl)))
+      if e.openLo || e.openHi then -2 ^ 62
+      else min (-((-(e.pl * (b * 2 ^ e.sl - a * e.pl))) / 2 ^ (2 * e.sl)))
         (-((-(e.ph * (b * 2 ^ e.sh - a * e.ph))) / 2 ^ (2 * e.sh))) := by
   simp only [RegionEnds.loPos, RegionEnds.ofNegInterval, ← Int64.ofInt_mul, ← Int64.ofInt_sub,
     ← Int64.ofInt_neg]
-  rw [Int64.toInt_min,
+  rw [apply_ite Int64.toInt, toInt_neg_cutBound, Int64.toInt_min,
     toInt_neg_ofInt_neg_shiftRight ((abs_mul_sub_le hpl hsl ha hb).trans (by norm_num)) (by lia),
     toInt_neg_ofInt_neg_shiftRight ((abs_mul_sub_le hph hsh ha hb).trans (by norm_num)) (by lia)]
 
@@ -434,7 +524,8 @@ private theorem toInt_hiPos {e : NegInterval} {a b : ℤ} (hpl : |e.pl| ≤ 2 ^ 
     (hph : |e.ph| ≤ 2 ^ 17) (hsl : e.sl ≤ 17) (hsh : e.sh ≤ 17) (ha : |a| ≤ 2 ^ 26)
     (hb : |b| ≤ 2 ^ 26) :
     ((RegionEnds.ofNegInterval e).hiPos (.ofInt a) (.ofInt b)).toInt =
-      if 2 * (a * e.pl) ≤ b * 2 ^ e.sl ∧ b * 2 ^ e.sh ≤ 2 * (a * e.ph) then b * b / (4 * a)
+      if (e.openLo ∨ 2 * (a * e.pl) ≤ b * 2 ^ e.sl) ∧ (e.openHi ∨ b * 2 ^ e.sh ≤ 2 * (a * e.ph))
+      then b * b / (4 * a)
       else max (e.pl * (b * 2 ^ e.sl - a * e.pl) / 2 ^ (2 * e.sl))
         (e.ph * (b * 2 ^ e.sh - a * e.ph) / 2 ^ (2 * e.sh)) := by
   have h4 : (4 : UInt64).toInt64 = Int64.ofInt 4 := rfl
@@ -442,8 +533,9 @@ private theorem toInt_hiPos {e : NegInterval} {a b : ℤ} (hpl : |e.pl| ≤ 2 ^ 
     ← Int64.ofInt_add]
   rw [apply_ite Int64.toInt]
   refine if_congr ?_ (toInt_ofInt_mul_self_div ha hb) ?_
-  · rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq, Int64.le_iff_toInt_le,
-      Int64.le_iff_toInt_le, toInt_ofInt_of_abs_le (abs_mul_add_mul_le ha hpl),
+  · rw [Bool.and_eq_true, Bool.or_eq_true, Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq,
+      Int64.le_iff_toInt_le, Int64.le_iff_toInt_le,
+      toInt_ofInt_of_abs_le (abs_mul_add_mul_le ha hpl),
       toInt_ofInt_of_abs_le (abs_mul_add_mul_le ha hph),
       toInt_ofInt_of_abs_le ((abs_mul_two_pow_le hb hsl).trans (by norm_num)),
       toInt_ofInt_of_abs_le ((abs_mul_two_pow_le hb hsh).trans (by norm_num)), two_mul, two_mul]
@@ -453,20 +545,23 @@ private theorem toInt_hiPos {e : NegInterval} {a b : ℤ} (hpl : |e.pl| ≤ 2 ^ 
 
 private theorem toInt_loZero {e : NegInterval} {b : ℤ} (hpl : |e.pl| ≤ 2 ^ 17) (hsl : e.sl ≤ 17)
     (hb : |b| ≤ 2 ^ 26) :
-    ((RegionEnds.ofNegInterval e).loZero (.ofInt b)).toInt = -((-(b * e.pl)) / 2 ^ e.sl) := by
+    ((RegionEnds.ofNegInterval e).loZero (.ofInt b)).toInt =
+      if e.openLo then -2 ^ 62 else -((-(b * e.pl)) / 2 ^ e.sl) := by
   simp only [RegionEnds.loZero, RegionEnds.ofNegInterval, ← Int64.ofInt_mul, ← Int64.ofInt_neg]
-  exact toInt_neg_ofInt_neg_shiftRight ((abs_mul_le_of_abs_le hb hpl).trans (by norm_num))
-    (by lia)
+  rw [apply_ite Int64.toInt, toInt_neg_cutBound, toInt_neg_ofInt_neg_shiftRight
+    ((abs_mul_le_of_abs_le hb hpl).trans (by norm_num)) (by lia)]
 
 private theorem toInt_hiZero {e : NegInterval} {b : ℤ} (hph : |e.ph| ≤ 2 ^ 17) (hsh : e.sh ≤ 17)
     (hb : |b| ≤ 2 ^ 26) :
-    ((RegionEnds.ofNegInterval e).hiZero (.ofInt b)).toInt = b * e.ph / 2 ^ e.sh := by
+    ((RegionEnds.ofNegInterval e).hiZero (.ofInt b)).toInt =
+      if e.openHi then 2 ^ 62 else b * e.ph / 2 ^ e.sh := by
   simp only [RegionEnds.hiZero, RegionEnds.ofNegInterval, ← Int64.ofInt_mul]
-  exact toInt_ofInt_shiftRight ((abs_mul_le_of_abs_le hb hph).trans (by norm_num)) (by lia)
+  rw [apply_ite Int64.toInt, toInt_cutBound,
+    toInt_ofInt_shiftRight ((abs_mul_le_of_abs_le hb hph).trans (by norm_num)) (by lia)]
 
 private theorem abs_le_of_check {cs : List ℤ} {e : NegInterval} (he : e.check cs = true) :
     |e.pl| ≤ 2 ^ 17 ∧ |e.ph| ≤ 2 ^ 17 ∧ e.sl ≤ 17 ∧ e.sh ≤ 17 := by
-  obtain ⟨-, -, -, -, -, hpl, hph, hsl, hsh⟩ := NegInterval.check_eq_true_iff.1 he
+  obtain ⟨-, -, -, -, -, hpl, hph, hsl, hsh, -⟩ := NegInterval.check_eq_true_iff.1 he
   rw [Int.abs_eq_natAbs, Int.abs_eq_natAbs]
   exact ⟨mod_cast hpl, mod_cast hph, hsl, hsh⟩
 
@@ -530,9 +625,11 @@ theorem NegInterval.abs_cutLo_le {cs : List ℤ} {e : NegInterval} (he : e.check
   have ha2 : |a| ≤ 2 ^ 26 := abs_le.mpr ⟨by lia, ha'⟩
   rw [NegInterval.cutLo]
   split_ifs
+  · norm_num
   · exact abs_min_le_max_abs_abs.trans (max_le
       ((abs_neg_ediv_neg_le _ _).trans ((abs_mul_sub_le hpl hsl ha2 hb).trans (by norm_num)))
       ((abs_neg_ediv_neg_le _ _).trans ((abs_mul_sub_le hph hsh ha2 hb).trans (by norm_num))))
+  · norm_num
   · exact (abs_neg_ediv_neg_le _ _).trans ((abs_mul_le_of_abs_le hb hpl).trans (by norm_num))
   · norm_num
 
@@ -547,6 +644,7 @@ theorem NegInterval.abs_cutHi_le {cs : List ℤ} {e : NegInterval} (he : e.check
   · exact abs_max_le_max_abs_abs.trans (max_le
       ((Int.abs_ediv_le_abs _ _).trans ((abs_mul_sub_le hpl hsl ha2 hb).trans (by norm_num)))
       ((Int.abs_ediv_le_abs _ _).trans ((abs_mul_sub_le hph hsh ha2 hb).trans (by norm_num))))
+  · norm_num
   · exact (Int.abs_ediv_le_abs _ _).trans ((abs_mul_le_of_abs_le hb hph).trans (by norm_num))
   · norm_num
 

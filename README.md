@@ -199,6 +199,16 @@ $ .lake/build/bin/j-points-lean '21 116 171 128 55 12 1' 30
 (1, -4, -3, 28)
 ```
 
+In user-mode cycles (the median of three runs on one core), `j-points-lean` takes 0.9 to 1.2 times
+as long as `j-points -q` with `-a`, on three sextics and a quintic at `H = 3000` and on the quintic
+`1 178 817 -274 16 1` at `H = 10 ^ 4`, and 0.95 to 2.2 times as long without `-a`, where `j-points`
+also cuts the rows by the tube around the real points, which the fast search does not have. Under
+`-1`, on four curves whose first point the search reaches only after many rows, it takes 0.3 to 0.5
+times as long as `j-points` at `H = 10 ^ 5` and 0.7 to 1.2 times as long at `H = 10 ^ 6`; on curves
+such as `7 0 0 0 0 0 -1`, whose rows `(a, 0)` hold many triples that pass the tests of every prime,
+the exact checks of these triples make it six to eight times as slow as `j-points` (at `H = 10 ^ 4`
+and `10 ^ 5`).
+
 `j-points-brute 'a_0 a_1 ... a_d' H [-a] [-w W]` prints the points of the brute-force reference
 `JPoints.bruteForce`, one per line in the default format of `j-points`. It does not check the
 curve: the theorem on its points is about the curves that `j-points` accepts. For instance, the

@@ -19,7 +19,8 @@ ordered field that is positive at `W` and at `-W` is positive on `[-W, W]` when 
 there (`a ≤ 0`) or monotone there (`2 W |a| < |b|`, so that its derivative `2 a x + b` keeps the
 sign of `b`); so a quadratic whose values at `±W` have the same strict sign has no root in
 `[-W, W]` under either condition on that sign. The test is the one by which the analysis of the
-tube of `j-points` drops a cell.
+tube of `j-points` drops a cell. Over an ordered commutative ring, a quadratic with `a > 0` is
+positive at every `x` with `a |x| ≥ |b| + |c| + a`.
 
 ## Main statements
 
@@ -27,9 +28,12 @@ tube of `j-points` drops a cell.
   and the monotone case.
 * `quadratic_pos_of_abs_le`: positivity on `[-W, W]`.
 * `quadratic_ne_zero_of_abs_le`: no root in `[-W, W]`.
+* `quadratic_pos_of_pos_of_add_le_mul_abs`: positivity far out.
 -/
 
 @[expose] public section
+
+section LinearOrderedField
 
 variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K] {a b c W x : K}
 
@@ -98,3 +102,15 @@ theorem quadratic_ne_zero_of_abs_le {σ : K} (h₁ : 0 < σ * (a * (W * W) + b *
   have e : σ * a * (x * x) + σ * b * x + σ * c = σ * (a * (x * x) + b * x + c) := by ring
   rw [e, h0, mul_zero] at this
   exact lt_irrefl _ this
+
+end LinearOrderedField
+
+/-- A quadratic with `a > 0` is positive at every `x` with `a |x| ≥ |b| + |c| + a`, since then
+`|x| ≥ 1` and `a x² ≥ (|b| + |c| + a) |x| ≥ |b x| + |c| + a |x|`, where `a |x| > 0`. -/
+theorem quadratic_pos_of_pos_of_add_le_mul_abs {R : Type*} [CommRing R] [LinearOrder R]
+    [IsStrictOrderedRing R] {a b c x : R} (ha : 0 < a) (hx : |b| + |c| + a ≤ a * |x|) :
+    0 < a * (x * x) + b * x + c := by
+  have h1 : 1 ≤ |x| := (le_mul_iff_one_le_right ha).mp (by linarith [abs_nonneg b, abs_nonneg c])
+  linarith [mul_le_mul_of_nonneg_right hx (abs_nonneg x), congr(a * $(abs_mul_abs_self x)),
+    le_mul_of_one_le_right (abs_nonneg c) h1, mul_le_mul_of_nonneg_left h1 ha.le,
+    neg_abs_le (b * x), abs_mul b x, neg_abs_le c]

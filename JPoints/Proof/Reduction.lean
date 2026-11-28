@@ -6,11 +6,11 @@ Authors: Michael Stoll
 module
 
 public import JPoints.Proof.Admits
-public import JPoints.Proof.Kummer
 public import Mathlib.Algebra.Field.ZMod
 public import Mathlib.Data.Fintype.Parity
 
 import JPoints.Mathlib.Data.ZMod.Basic
+import JPoints.Proof.Kummer
 import JPoints.Proof.Order
 import JPoints.Proof.Poly
 import Mathlib.Data.Nat.Bitwise
@@ -36,11 +36,14 @@ admit (`JPoints.refAdmits12_of_cast_kummerK2_eq_zero`).
 ## Main statements
 
 * `JPoints.refInverse_val`, `JPoints.mul_refInverse_mod`, `JPoints.refInverse_ne_zero`,
-  `JPoints.mul_mod_eq_mod_iff_eq_mul_refInverse_mod`: the inverse that `invert` computes modulo a
-  prime.
+  `JPoints.mul_mod_eq_mod_iff_eq_mul_refInverse_mod`, `JPoints.val_intCast_div_intCast`: the
+  inverse that `invert` computes modulo a prime, and the quotients by it.
 * `JPoints.refAdmits12_eq`, `JPoints.refIsSquare_eq`, `JPoints.refSquareRoot_val_ne_iff`,
   `JPoints.sq_refSquareRoot`, `JPoints.cast_refRemainder`: the references of the tables in
   `ZMod p`.
+* `JPoints.refIsFSquare_of_isSquare`, `JPoints.isSquare_intCast_of_isSquare_sexticForm`,
+  `JPoints.refHasInfinity_of_isSquare_sexticForm`: a square `F(c, b)` makes `f(c / b)` a square
+  modulo `p ∤ b`, and `f₆` one modulo `p ∣ b` for `b` coprime to `c`.
 * `JPoints.refAdmits12_of_lifts`: a point that lifts reduces to an admitted class.
 * `JPoints.refAdmits12_of_mem_kummerPoints`: a candidate over a triple that lifts makes the class
   of the triple admitted.
@@ -70,6 +73,13 @@ theorem refInverse_val [Fact p.Prime] {x : ZMod p} (hx : x ≠ 0) : refInverse p
   rw [← pow_succ, ← ZMod.pow_card_sub_one_eq_one hx]
   congr 1
   lia [(Fact.out : p.Prime).two_le]
+
+/-- The value of `t / s` modulo a prime `p ∤ s` from the residues of `t` and `s`, by the inverse
+that `invert` computes (`JPoints.refInverse`). -/
+theorem val_intCast_div_intCast [Fact p.Prime] {s : ℤ} (hs : (s : ZMod p) ≠ 0) (t : ℤ) :
+    ((t : ZMod p) / s).val = (t % p).toNat * refInverse p (s % p).toNat % p := by
+  rw [← ZMod.val_intCast_eq_toNat_emod s, refInverse_val hs, ← ZMod.val_intCast_eq_toNat_emod,
+    ← ZMod.val_mul, div_eq_mul_inv]
 
 /-- The inverse of `invert` is an inverse modulo the prime `p`, by Fermat's little theorem, for
 `0 < a < p`. -/
@@ -320,6 +330,28 @@ theorem refIsFSquare_of_isSquare [Fact p.Prime] (hp2 : p ≠ 2) {cs : List ℤ} 
   convert h.div (IsSquare.sq ((b : ZMod p) ^ 3)) using 1
   push_cast [sexticForm, Finset.sum_range_succ, Finset.sum_range_zero, ZMod.natCast_zmod_val]
   field
+
+/-- `f₆` is a square modulo `p` when `F(t, s) ≡ f₆ t⁶` is a square, for `p ∣ s` and `s` coprime to
+`t`, which `p` then does not divide. -/
+theorem isSquare_intCast_of_isSquare_sexticForm [Fact p.Prime] {f : ℕ → ℤ} {s t : ℤ}
+    (hst : Int.gcd s t = 1) (hps : (p : ℤ) ∣ s) (h : IsSquare (sexticForm f t s)) :
+    IsSquare (f 6 : ZMod p) := by
+  have hs : (s : ZMod p) = 0 := (ZMod.intCast_zmod_eq_zero_iff_dvd s p).mpr hps
+  have ht : (t : ZMod p) ≠ 0 := (isCoprime_zero_left.mp (by
+    simpa [hs] using (Int.isCoprime_iff_gcd_eq_one.mpr hst).map (Int.castRingHom (ZMod p)))).ne_zero
+  have h' := h.map (Int.castRingHom (ZMod p))
+  simp only [eq_intCast, cast_sexticForm, hs, Finset.sum_range_succ, Finset.sum_range_zero] at h'
+  convert h'.div (IsSquare.sq ((t : ZMod p) ^ 3)) using 1
+  field
+
+/-- The curve has points at infinity modulo an odd prime `p` when `F(t, s)` is a square, for
+`p ∣ s` and `s` coprime to `t`: `f₆` is a square modulo `p`
+(`JPoints.isSquare_intCast_of_isSquare_sexticForm`). -/
+theorem refHasInfinity_of_isSquare_sexticForm [Fact p.Prime] (hp2 : p ≠ 2) {cs : List ℤ}
+    {s t : ℤ} (hst : Int.gcd s t = 1) (hps : (p : ℤ) ∣ s)
+    (h : IsSquare (sexticForm (cs.getD · 0) t s)) : refHasInfinity cs p = true := by
+  rw [refHasInfinity, refIsSquare_eq hp2]
+  exact decide_eq_true (isSquare_intCast_of_isSquare_sexticForm hst hps h)
 
 /-- A point of the Kummer surface that comes from a rational point of the Jacobian reduces to a
 class that the tables of the first two stages admit, at every odd prime `p` and for every curve of

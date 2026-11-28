@@ -11,11 +11,9 @@ public import JPoints.Proof.TwoAdic
 import JPoints.Mathlib.Algebra.BigOperators.Associated
 import JPoints.Mathlib.Data.Int.GCD
 import JPoints.Mathlib.Data.List.GetD
-import JPoints.Proof.BruteForce
 import JPoints.Proof.FastConic
 import JPoints.Proof.FastRegion
 import JPoints.Proof.FastTables
-import JPoints.Proof.Order
 import JPoints.Proof.Poly
 import JPoints.Proof.Quintic
 import JPoints.Proof.Sound
@@ -31,13 +29,10 @@ keeps the bit of `c` (`JPoints.Fast.rowAdmits_of_hasPointOver`), among them the 
 (`JPoints.Fast.regionAdmits_of_hasPointOver`), the tests of the bit primes, off the conic and of
 the gcd (`JPoints.Fast.survivorTest_of_hasPointOver`), the step of the rows of `a`
 (`JPoints.Fast.rowStep_dvd_of_hasPointOver`) and, for a quintic with `f₅ = ±1`, the squares `a`
-(`JPoints.Fast.isSquare_of_hasPointOver`). Over a triple whose exact check lists a point lies a
-point (`JPoints.Fast.hasPointOver_of_exactPoints_ne_nil`).
+(`JPoints.Fast.isSquare_of_hasPointOver`).
 
 ## Main statements
 
-* `JPoints.Fast.hasPointOver_of_exactPoints_ne_nil`: a point lies over a triple whose exact check
-  lists a point.
 * `JPoints.Fast.rowAdmits_of_hasPointOver`: the sieve of a row keeps the bit of a coprime triple
   over which a point lies.
 * `JPoints.Fast.regionAdmits_of_hasPointOver`: no cut of the real region holds such a triple.
@@ -71,16 +66,6 @@ open BruteForce
 open scoped Std.WP
 
 /-! ### The points over a triple -/
-
-/-- The exact check of the brute force lists only points that lie over the triple. -/
-theorem hasPointOver_of_exactPoints_ne_nil {cs : List ℤ} {H : ℕ} {all : Bool} {W : Option ℕ}
-    {a b c : ℤ} (h : exactPoints cs H all W a b c ≠ []) : HasPointOver cs (a, b, c) := by
-  obtain ⟨⟨a', b', c', d⟩, hp⟩ := List.exists_mem_of_ne_nil _ h
-  obtain ⟨hk, hP⟩ := List.mem_filter.mp hp
-  rw [candidates_eq] at hk
-  simp only [Bool.and_eq_true, lifts_eq_decide (kummer_eq_zero_of_mem_kummerPoints hk),
-    decide_eq_true_eq] at hP
-  exact ⟨_, hk, hP.2⟩
 
 /-- When a point lies over a triple for the coefficient list `cs`, one lies over it for the
 coefficients of `cs` padded to seven: the curve is the same. -/

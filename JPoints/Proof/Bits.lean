@@ -15,16 +15,17 @@ core lacks, under their names in the namespaces of Lean core: the bits, masks an
 unsigned 64-bit words, the words with one bit set, the lowest bit of a word shifted, the bits of
 the words of an array with a bit set, the reciprocal of a number below `2 ^ 32` in words, the bits
 of a word as those of its value and of its bytes, a word without set bits, the sums, products and
-residues of words of type `UInt64` and `USize` that do not wrap around, and the sums, arithmetic
-shifts, minima and maxima of words of type `Int64`. The lemmas on arrays, lists, ranges, natural
-numbers and integers are in `JPoints.Proof.Containers`.
+residues of words of type `UInt64` and `USize` that do not wrap around, the multiple `x / y * y` of
+words of type `USize`, and the sums, arithmetic shifts, minima and maxima of words of type `Int64`.
+The lemmas on arrays, lists, ranges, natural numbers and integers are in `JPoints.Proof.Containers`.
 
 ## Main statements
 
 * `UInt64.getLsbD_allOnes_shiftLeft`, `UInt64.getLsbD_allOnes_shiftRight`: the bits of the masks.
 * `UInt64.getLsbD_one_shiftLeft`, `UInt64.getLsbD_or_one_shiftLeft`,
-  `UInt64.getLsbD_not_one_shiftLeft`: the bits of the word `1 <<< t`, of a word with one more bit
-  set, and of the mask that clears one bit.
+  `UInt64.getLsbD_or_toUInt64_shiftLeft`, `UInt64.getLsbD_not_one_shiftLeft`: the bits of the word
+  `1 <<< t`, of a word with one more bit set or with a bit set by a Boolean, and of the mask that
+  clears one bit.
 * `UInt64.getLsbD_shiftLeft_ofNat`, `UInt64.getLsbD_shiftRight_ofNat`: the bits of a word shifted
   by an amount below 64.
 * `UInt64.shiftRight_and_one_beq_zero`, `UInt64.shiftRight_and_one_bne_zero`,
@@ -97,6 +98,14 @@ theorem getLsbD_one_shiftLeft {t : Nat} (ht : t < 64) (s : Nat) :
 theorem getLsbD_or_one_shiftLeft (x : UInt64) {n : Nat} (hn : n < 64) (t : Nat) :
     (x ||| 1 <<< UInt64.ofNat n).toBitVec.getLsbD t = (x.toBitVec.getLsbD t || decide (t = n)) := by
   rw [UInt64.toBitVec_or, BitVec.getLsbD_or, getLsbD_one_shiftLeft hn]
+
+theorem getLsbD_or_toUInt64_shiftLeft (x : UInt64) (b : Bool) {m : UInt64} (hm : m.toNat < 64)
+    (t : Nat) :
+    (x ||| b.toUInt64 <<< m).toBitVec.getLsbD t =
+      (x.toBitVec.getLsbD t || b && decide (t = m.toNat)) := by
+  cases b
+  · simp [Bool.toUInt64]
+  · simpa [Bool.toUInt64, UInt64.ofNat_toNat] using UInt64.getLsbD_or_one_shiftLeft x hm t
 
 theorem getLsbD_not_one_shiftLeft {n j : Nat} (hn : n < 64) (hj : j < 64) :
     (~~~((1 : UInt64) <<< UInt64.ofNat n)).toBitVec.getLsbD j = !(j == n) := by
@@ -299,6 +308,22 @@ theorem toNat_add_of_lt {x y : USize} (h : x.toNat + y.toNat < 2 ^ 32) :
 theorem toNat_mul_of_lt {x y : USize} (h : x.toNat * y.toNat < 2 ^ 32) :
     (x * y).toNat = x.toNat * y.toNat := by
   rw [USize.toNat_mul, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h USize.le_size)]
+
+theorem toNat_div_mul (x y : USize) : (x / y * y).toNat = x.toNat / y.toNat * y.toNat := by
+  rw [USize.toNat_mul, USize.toNat_div, Nat.mod_eq_of_lt
+    (Nat.lt_of_le_of_lt (Nat.div_mul_le_self _ _) (USize.toNat_lt_two_pow_numBits x))]
+
+/-- An index `x < p` stepped by `s < p` modulo `p` by one conditional subtraction. -/
+theorem toNat_ite_add_lt {p s x : USize} (hs : s.toNat < p.toNat) (hx : x.toNat < p.toNat)
+    (hp : p.toNat ≤ 2 ^ 31) :
+    (if x + s < p then x + s else x + s - p).toNat = (x.toNat + s.toNat) % p.toNat := by
+  have h := toNat_add_of_lt (x := x) (y := s) (by lia)
+  rw [Nat.mod_eq_ite_of_lt_two_mul (by lia)]
+  split <;> split
+  · lia [lt_iff_toNat_lt.1 ‹x + s < p›]
+  · exact h
+  · rw [USize.toNat_sub_of_le _ _ (le_iff_toNat_le.2 (by lia)), h]
+  · exact absurd (lt_iff_toNat_lt.2 (by lia)) ‹¬x + s < p›
 
 theorem toUInt64_eq_toNat_toUInt64 (n : USize) : n.toUInt64 = n.toNat.toUInt64 :=
   (UInt64.ofNat_uSizeToNat n).symm

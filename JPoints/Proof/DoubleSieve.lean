@@ -6,22 +6,14 @@ Authors: Michael Stoll
 module
 
 public import JPoints.Proof.Globals
-public import JPoints.Proof.Kummer
-public import Mathlib.Algebra.Field.ZMod
-public import Mathlib.Data.Nat.Prime.Defs
-public import Mathlib.Data.ZMod.Defs
 public import Std.WP
 
-import JPoints.Mathlib.Algebra.GCDMonoid.Nat
 import JPoints.Mathlib.Data.Int.GCD
-import JPoints.Mathlib.Data.ZMod.Basic
 import JPoints.Proof.Constants
 import JPoints.Proof.Containers
-import JPoints.Proof.Order
 import JPoints.Proof.Reduction
 import JPoints.Proof.Sift
 import JPoints.Proof.VCSimp
-import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.RingTheory.Int.Basic
 import Std.Tactic.Do
 
@@ -51,8 +43,6 @@ point over the triple makes `F(b, a) = a⁶ f(b / a)` a square
 
 ## Main statements
 
-* `JPoints.isSquare_sexticForm_of_hasPointOver`: a point over a double point makes `F(t, s)` a
-  square.
 * `JPoints.isSquare_of_isSquare_sexticForm`: the first coordinates of the double points of a monic
   quintic.
 * `JPoints.relprimeLoop_spec`, `JPoints.relprime_spec`: the loop of the binary algorithm and the
@@ -69,7 +59,8 @@ take the odd part of an integer have a contract of their own
 (`JPoints.forIn_loop_shiftRight_spec`, in `JPoints.Proof.Sift`) and so has the loop of the binary
 algorithm, `JPoints.relprimeLoop` (`JPoints.relprimeLoop_spec`, by
 `JPoints.forIn_loop_sub_shiftRight_spec`), so that none of the copies needs an invariant. The facts
-modulo `p` are proved in `ZMod p`, from the casts of the integer identities.
+modulo `p` are those of `JPoints.Proof.Reduction`, in `ZMod p`: `JPoints.refIsFSquare_of_isSquare`,
+`JPoints.refHasInfinity_of_isSquare_sexticForm` and `JPoints.val_intCast_div_intCast`.
 -/
 
 @[expose] public section
@@ -81,23 +72,6 @@ open scoped Std.WP
 namespace JPoints
 
 /-! ### The squares of the double points -/
-
-/-- A point of the Kummer surface that lifts over the triple `(s², 2st, t²)` of a double point,
-`s ≠ 0`, makes `F(t, s) = s⁶ f(t / s)` a square, by
-`JPoints.pow_four_mul_pow_four_mul_sexticForm_eq`: the point `(t / s, y)` of the curve whose double
-it is has `y` rational. -/
-theorem isSquare_sexticForm_of_hasPointOver {cs : List ℤ} {s t : ℤ} (hs : s ≠ 0)
-    (h : HasPointOver cs (s ^ 2, 2 * s * t, t ^ 2)) : IsSquare (sexticForm (cs.getD · 0) t s) := by
-  obtain ⟨p, hp, hl⟩ := h
-  have hK := kummer_eq_zero_of_mem_kummerPoints hp
-  obtain ⟨x, -, rfl⟩ := mem_kummerPoints_iff.1 hp
-  have hm : (x.den : ℤ) ≠ 0 := by positivity
-  simp only [Lifts, mul_ne_zero hm (pow_ne_zero 2 hs), ↓reduceIte] at hl
-  obtain ⟨α, β, hα, hβ, hC⟩ := exists_sq_auxA2_auxB2 hK hl.1 hl.2
-  refine Int.isSquare_of_sq_mul_eq_sq (a := x.den ^ 2 * s ^ 2) (b := t * α + s * β)
-    (by positivity) ?_
-  linear_combination pow_four_mul_pow_four_mul_sexticForm_eq _ x.den s t x.num - t ^ 2 * hα -
-    s * t * hC - s ^ 2 * hβ
 
 /-- For a quintic with a unit leading coefficient, `F(t, s) = s G` with `G ≡ f₅ t⁵` modulo `s`, so
 that a square `F(t, s)` with coprime `s > 0` and `t` makes `s` a square: the double points of a
@@ -115,37 +89,6 @@ theorem isSquare_of_isSquare_sexticForm {f : ℕ → ℤ} (h6 : f 6 = 0) (h5 : I
   obtain ⟨a, ha | ha⟩ := Int.sq_of_isCoprime (hc.add_mul_left_right _) (hF.trans (sq w).symm)
   · exact ⟨a, by rw [ha, sq]⟩
   · lia [sq_nonneg a]
-
-/-- A square `F(t, s)` with `p ∣ s` and `p ∤ t` makes the leading coefficient `f₆` a square
-modulo `p`, since `F(t, s) ≡ f₆ t⁶`: the curve has points at infinity modulo `p`. -/
-private theorem isSquare_cast_of_isSquare_sexticForm {p : ℕ} [Fact p.Prime] {f : ℕ → ℤ} {s t : ℤ}
-    (hst : Int.gcd s t = 1) (hps : (p : ℤ) ∣ s) (h : IsSquare (sexticForm f t s)) :
-    IsSquare (f 6 : ZMod p) := by
-  obtain ⟨w, hw⟩ := h
-  have hs : (s : ZMod p) = 0 := (ZMod.intCast_zmod_eq_zero_iff_dvd s p).mpr hps
-  have ht : (t : ZMod p) ≠ 0 := fun ht ↦ (Fact.out : p.Prime).one_lt.ne' (by
-    have := Int.dvd_coe_gcd hps ((ZMod.intCast_zmod_eq_zero_iff_dvd t p).mp ht)
-    rw [hst] at this
-    exact_mod_cast Int.eq_one_of_dvd_one (by positivity) this)
-  have hw' : ((sexticForm f t s : ℤ) : ZMod p) = ((w * w : ℤ) : ZMod p) := by rw [hw]
-  simp only [cast_sexticForm, hs, Finset.sum_range_succ, Finset.sum_range_zero] at hw'
-  refine ⟨w / t ^ 3, ?_⟩
-  push_cast at hw'
-  rw [div_mul_div_comm, eq_div_iff (by simp [ht])]
-  linear_combination hw'
-
-/-! ### The tables modulo a prime -/
-
-/-- The residue that the sieve of `find_double_points` reads for `b` and the record of a prime
-`p ∤ a`, `a⁻¹ b mod p` with the inverse of `JPoints.refInverse` (`JPoints.refInverse_val`), is the
-value of the quotient `b / a` modulo `p`. -/
-private theorem toNat_refInverse_mul_emod {p : ℕ} [Fact p.Prime] {a : ℤ} (ha : ¬(p : ℤ) ∣ a)
-    (b : ℤ) :
-    (((refInverse p (a % p).toNat : ℤ) * (b % p)) % p).toNat = ((b : ZMod p) / a).val := by
-  have hA : (a : ZMod p) ≠ 0 := fun h ↦ ha ((ZMod.intCast_zmod_eq_zero_iff_dvd a p).mp h)
-  rw [← ZMod.val_intCast_eq_toNat_emod, ← ZMod.val_intCast_eq_toNat_emod, refInverse_val hA,
-    Int.cast_mul, ZMod.intCast_mod, Int.cast_natCast, ZMod.natCast_zmod_val, div_eq_mul_inv,
-    mul_comm]
 
 /-! ### The test for common factors -/
 
@@ -618,9 +561,10 @@ theorem DoubleSetup.hasInfinity_of_points_ne_nil (ha : a ≠ 0) (hab : Int.gcd a
     (hp : g.check.points (a ^ 2, 2 * a * b, b ^ 2) ≠ []) {n : ℕ} (hn : n < g.sievePrimes3)
     (hd : a % sievingPrime g.pnn n = 0) : g.curve.hasInfinity[g.pnn[n]!]! = true := by
   have : Fact (sievingPrime g.pnn n).Prime := ⟨hg.prime_sievingPrime hn⟩
-  rw [hg.hasInfinity hn, refHasInfinity, refIsSquare_eq (hg.sievingPrime_ne_two hn)]
-  exact decide_eq_true (isSquare_cast_of_isSquare_sexticForm hab (Int.dvd_of_emod_eq_zero hd)
-      (isSquare_sexticForm_of_hasPointOver ha (hasPointOver_of_pointsOver_ne_nil hp)))
+  rw [hg.hasInfinity hn]
+  exact refHasInfinity_of_isSquare_sexticForm (hg.sievingPrime_ne_two hn) hab
+    (Int.dvd_of_emod_eq_zero hd)
+    (isSquare_sexticForm_of_hasPointOver ha (hasPointOver_of_pointsOver_ne_nil hp))
 
 private theorem DoubleSetup.inverses_eq {n : ℕ} (hn : n < g.sievePrimes3)
     (hd : ¬a % sievingPrime g.pnn n = 0) :
@@ -641,11 +585,12 @@ theorem DoubleSetup.passes_of_points_ne_nil (ha : a ≠ 0) (hab : Int.gcd a b = 
   rw [doubleRecord]
   split_ifs with hd
   · simp [Stype.passes, TablePtr.read, hg.hasInfinity_of_points_ne_nil ha hab hp hn hd]
-  have hps : ¬(sievingPrime g.pnn n : ℤ) ∣ a := fun h ↦ hd (Int.emod_eq_zero_of_dvd h)
   have hA : (a : ZMod (sievingPrime g.pnn n)) ≠ 0 :=
-    fun h ↦ hps ((ZMod.intCast_zmod_eq_zero_iff_dvd a _).mp h)
-  rw [Stype.passes, TablePtr.read, hg.inverses_eq hn hd, toNat_refInverse_mul_emod hps b,
-    hg.isFSquare hn (ZMod.val_lt _)]
+    fun h ↦ hd (Int.emod_eq_zero_of_dvd ((ZMod.intCast_zmod_eq_zero_iff_dvd a _).mp h))
+  rw [Stype.passes, TablePtr.read, hg.inverses_eq hn hd,
+    Int.toNat_natCast_mul_emod
+      (Int.emod_nonneg b (Int.natCast_ne_zero.mpr (hg.prime_sievingPrime hn).ne_zero)),
+    Nat.mul_comm (refInverse _ _), ← val_intCast_div_intCast hA b, hg.isFSquare hn (ZMod.val_lt _)]
   exact refIsFSquare_of_isSquare (hg.sievingPrime_ne_two hn) hA (hsq.map (Int.castRingHom _))
 
 theorem DoubleSetup.pos_and_nonneg_doubleRecord {n : ℕ} (hn : n < g.sievePrimes3) :
