@@ -356,7 +356,8 @@ def RegionEnds.ofNegInterval (e : NegInterval) : RegionEnds :=
     openLo := e.openLo, openHi := e.openHi }
 
 /-- The bound `2 ^ 62` of the cuts of the rows in `Int64`, the cut at an open end of an interval
-(`JPoints.Fast.RegionEnds.loPos`), beyond every `c ∈ [-H, H]` for `H ≤ 2 ^ 62`. -/
+(`JPoints.Fast.RegionEnds.loPos`, `JPoints.Fast.RegionEnds.loZero`,
+`JPoints.Fast.RegionEnds.hiZero`), beyond every `c ∈ [-H, H]` for `H ≤ 2 ^ 62`. -/
 @[inline] def cutBound : Int64 := (4611686018427387904 : UInt64).toInt64
 
 /-- The lower end of the cut of the row `(a, b)`, `a > 0`, by the interval of `r`, in `Int64`:
