@@ -87,18 +87,19 @@ in the cuts of the region; the cuts are computed in `Int64` (`JPoints.Fast.Regio
 a chunk of a row is cut by the range of each interval in turn, every part by the ranges of the next
 intervals (`JPoints.Fast.runRanges`), so that the block loop runs once for each run of blocks
 between the ranges, with the masks of the row's ends where a run meets them, and no range is read
-more than once for each part. A chunk whose blocks all lie in the ranges is skipped without its
-offsets, with the chunks after it up to the one that contains the end of the ranges from its first
-block on (`JPoints.Fast.coverEnd`), so that a row that the region cuts whole costs its cuts and one
-test. The points are pushed onto an array in the order of the search. The loops of a row take a
-flag `first`: with it set, as in the search for the first point (`JPoints.Fast.rowsFirst`), the
-loop over the bits stops at the first survivor that pushes a point, the bits of the blocks after
-it in its run are not read, and the runs and the chunks after it are not sieved, so that no
-survivor of the row after the first point goes to the exact check. The loops are specialized to
-the value of the flag at their call (`@[specialize first]`), so that the full search runs them
-without the tests, and the block loop of either search compiles to the same code. The arrays are
-threaded linearly, so that they are updated in place; `Array.markLinear` marks them, so that a run
-with `LEAN_ABORT_ON_NONLINEAR=1` stops at a copy.
+more than once for each part. A chunk whose blocks come before the block that
+`JPoints.Fast.coverEnd` reaches from its first block, by the ranges of the intervals taken in turn,
+lies in the ranges and is skipped without its offsets, together with the chunks after it before the
+one that contains that block, so that a row that the region cuts whole costs its cuts and one test
+when its ranges, taken in turn, reach its end. The points are pushed onto an array in the order of
+the search. The loops of a row take a flag `first`: with it set, as in the search for the first
+point (`JPoints.Fast.rowsFirst`), the loop over the bits stops at the first survivor that pushes a
+point, the bits of the blocks after it in its run are not read, and the runs and the chunks after it
+are not sieved, so that no survivor of the row after the first point goes to the exact check. The
+loops are specialized to the value of the flag at their call (`@[specialize first]`), so that the
+full search runs them without the tests, and the block loop of either search compiles to the same
+code. The arrays are threaded linearly, so that they are updated in place; `Array.markLinear` marks
+them, so that a run with `LEAN_ABORT_ON_NONLINEAR=1` stops at a copy.
 
 Which primes and tables the search uses changes its speed, never its result, since every triple over
 which a point lies passes the tests of every odd prime (`JPoints.refAdmits12_of_hasPointOver`) and
@@ -829,13 +830,13 @@ more, with `first` passed on. -/
 whose first block is `j`, pushed (`JPoints.Fast.sieveChunk`), and the offsets `cw` of the last of
 them: a chunk has `ctx.cb` blocks, the last one those up to the end of the row
 (`JPoints.Fast.chunkEnd`); the offsets of the chunk `0` are the class offsets `co`, those of a
-chunk `c ≥ 1` are computed into `cw` (`JPoints.Fast.chunkOffsets`). A chunk whose blocks all lie
-in the ranges of the region in `co` is skipped without its offsets, together with the chunks after
-it up to the one that contains the end `e` of the ranges from its first block on
-(`JPoints.Fast.coverEnd`): the loop goes on from the first block of the chunk `e / ctx.cb` (from
-the next chunk, should that block not lie after the chunk), or ends when `e` reaches the end of
-the row. With `first` set, the loop ends at the first chunk that it reaches with `out` not empty,
-and the sieve of a chunk reads no bit and starts no run once `out` is not empty
+chunk `c ≥ 1` are computed into `cw` (`JPoints.Fast.chunkOffsets`). A chunk whose blocks come before
+the block `e` that `JPoints.Fast.coverEnd` reaches from its first block, by the ranges of the region
+in `co` taken in turn, lies in the ranges and is skipped without its offsets, together with the
+chunks after it before the one that contains `e`: the loop goes on from the first block of the chunk
+`e / ctx.cb` (from the next chunk, should that block not lie after the chunk), or ends when `e`
+reaches the end of the row. With `first` set, the loop ends at the first chunk that it reaches with
+`out` not empty, and the sieve of a chunk reads no bit and starts no run once `out` is not empty
 (`JPoints.Fast.sieveChunk`). -/
 @[specialize first] def chunkLoop (ctx : Ctx) (first : Bool) (co : Array UInt32)
     (hco : ctx.wps.usize ≤ co.usize) (a b : Int) (fill : UInt64) (c j : USize) (out : Array Point)
