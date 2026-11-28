@@ -91,6 +91,14 @@ class Layout(unittest.TestCase):
         self.assertIn('FAIL import-spec JPoints/Spec.lean:3', out)  # Mathlib only
         self.assertIn('FAIL import-challenge comparator/Challenge.lean:2', out)
 
+    def test_challenge_imports_fast(self):
+        # the challenge may import the fast search, whose statements it states
+        code, out = self.run_with({
+            'comparator/Challenge.lean': 'module\npublic import Mathlib.Data.Int.GCD\n'
+                                         'public import JPoints.Fast\n'
+                                         'public import JPoints.Model\n'})
+        self.assertNotIn('import-challenge', out)
+
     def test_roots(self):
         code, out = self.run_with({'JPoints/Model/B.lean': 'module\n',
                                    'JPoints/Proof/C.lean': 'module\n'})
@@ -104,6 +112,35 @@ class Layout(unittest.TestCase):
                                     'import all JPoints.Model.B\n',
             'JPoints/Model/B.lean': 'module\n'})
         self.assertEqual(code, 0, out)
+
+    def test_fast_imports(self):
+        code, out = self.run_with({
+            'JPoints/Fast.lean': 'module\npublic import JPoints.Fast.A\n',
+            'JPoints/Fast/A.lean': 'module\nimport JPoints.Model\nimport Std.Data.HashMap\n',
+            'FastMain.lean': 'module\nimport JPoints.Fast\nimport JPoints.Model\n'})
+        self.assertEqual(code, 0, out)
+        code, out = self.run_with({
+            'JPoints/Fast/A.lean': 'module\nimport Mathlib.Tactic\n',
+            'FastMain.lean': 'module\nimport JPoints.Spec\n'})
+        self.assertEqual(code, 1)
+        self.assertIn('FAIL import-fast JPoints/Fast/A.lean:2', out)
+        self.assertIn('FAIL import-fastmain FastMain.lean:2', out)
+
+    def test_fast_restrictions(self):
+        body = ('module\nset_option experimental.vcgen true\npartial def g : Nat → Nat := id\n'
+                'unsafe def h : Nat := 0\n@[implemented_by h] def k : Nat := 0\n'
+                '@[extern "lean_k"] opaque m : Nat\n')
+        code, out = self.run_with({'JPoints/Fast.lean': 'module\npublic import JPoints.Fast.A\n',
+                                   'JPoints/Fast/A.lean': body})
+        self.assertEqual(code, 1)
+        for rule in ('experimental', 'partial', 'unsafe', 'implemented_by', 'extern'):
+            self.assertIn(f'FAIL {rule} JPoints/Fast/A.lean', out)
+
+    def test_fast_root(self):
+        code, out = self.run_with({'JPoints/Fast.lean': 'module\n',
+                                   'JPoints/Fast/A.lean': 'module\n'})
+        self.assertEqual(code, 1)
+        self.assertIn('JPoints.Fast does not import JPoints.Fast.A', out)
 
     def test_transitive_root(self):
         code, out = self.run_with({

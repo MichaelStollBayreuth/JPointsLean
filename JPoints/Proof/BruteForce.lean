@@ -53,7 +53,7 @@ namespace JPoints
 
 namespace BruteForce
 
-private theorem boxTriples_eq (H : ℕ) : boxTriples H = JPoints.boxTriples H := by
+theorem boxTriples_eq (H : ℕ) : boxTriples H = JPoints.boxTriples H := by
   refine List.filter_congr fun ⟨a, b, c⟩ _ ↦ ?_
   simp [← Int.coe_gcd, Bool.beq_eq_decide_eq]
 

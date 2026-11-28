@@ -41,6 +41,8 @@ a coprime triple with its first nonzero coordinate positive it is normalized
 ## Main statements
 
 * `JPoints.mem_intRange_iff`, `JPoints.pairwise_lt_intRange`: the integers of `[-H, H]`.
+* `JPoints.filter_intRange_dvd`, `JPoints.filter_intRange_dvd_pos`: the multiples of a number among
+  them.
 * `JPoints.mem_boxTriples_iff`, `JPoints.mem_orderedTriples_iff`, `JPoints.nodup_orderedTriples`:
   the triples of the box.
 * `JPoints.mem_kummerRoots_iff`, `JPoints.quadratic_eq_zero_of_mem_kummerRoots`,
@@ -66,6 +68,50 @@ private theorem nodup_intRange (H : ℕ) : (intRange H).Nodup :=
 
 theorem pairwise_lt_intRange (H : ℕ) : (intRange H).Pairwise (· < ·) :=
   List.pairwise_map.mpr <| List.pairwise_lt_range.imp fun h ↦ by lia
+
+/-- The multiples of `m > 0` in `[-H, H]` are `j m` for `|j| ≤ H / m`, in increasing order. -/
+theorem filter_intRange_dvd {m : ℕ} (hm : 0 < m) (H : ℕ) :
+    (intRange H).filter (fun b ↦ (m : ℤ) ∣ b) = (intRange (H / m)).map (· * (m : ℤ)) := by
+  refine ((pairwise_lt_intRange H).filter _).eq_of_mem_iff (List.pairwise_map.2
+    ((pairwise_lt_intRange _).imp fun h ↦ Int.mul_lt_mul_of_pos_right h (by lia))) fun x ↦ ?_
+  simp only [List.mem_filter, mem_intRange_iff, decide_eq_true_eq, List.mem_map]
+  refine ⟨fun ⟨hx, j, hj⟩ ↦ ⟨j, ?_, by rw [hj, mul_comm]⟩, fun ⟨j, hj, hx⟩ ↦ ⟨?_, j, ?_⟩⟩
+  · rw [hj, abs_mul, Nat.abs_cast, Int.abs_eq_natAbs] at hx
+    rw [Int.abs_eq_natAbs]
+    exact_mod_cast (Nat.le_div_iff_mul_le hm).2 (by rw [mul_comm]; exact_mod_cast hx)
+  · rw [← hx, abs_mul, Nat.abs_cast]
+    lia [Nat.div_mul_le_self H m, Int.mul_le_mul_of_nonneg_right hj (Int.natCast_nonneg m)]
+  · rw [← hx, mul_comm]
+
+/-- The positive multiples of `m > 0` up to `H` are `(i + 1) m` for `i < H / m`, in increasing
+order. -/
+theorem filter_intRange_dvd_pos {m : ℕ} (hm : 0 < m) (H : ℕ) :
+    (intRange H).filter (fun b ↦ (m : ℤ) ∣ b ∧ 0 < b) =
+      (List.range (H / m)).map fun i : ℕ ↦ ((i : ℤ) + 1) * m := by
+  refine ((pairwise_lt_intRange H).filter _).eq_of_mem_iff (List.pairwise_map.2
+    (List.pairwise_lt_range.imp fun h ↦ Int.mul_lt_mul_of_pos_right (by lia) (by lia))) fun x ↦ ?_
+  simp only [List.mem_filter, mem_intRange_iff, decide_eq_true_eq, List.mem_map, List.mem_range]
+  refine ⟨fun ⟨hx, ⟨j, hj⟩, hx0⟩ ↦ ?_, fun ⟨i, hi, hx⟩ ↦ ?_⟩
+  · have hj0 : 0 < j := pos_of_mul_pos_right (hj ▸ hx0) (Int.natCast_nonneg m)
+    rw [hj, abs_mul, Nat.abs_cast, Int.abs_eq_natAbs] at hx
+    have := (Nat.le_div_iff_mul_le hm).2 (by rw [mul_comm]; exact_mod_cast hx : j.natAbs * m ≤ H)
+    exact ⟨j.toNat - 1, by lia, by rw [hj, mul_comm]; congr 1; lia⟩
+  · have h1 := Nat.mul_le_mul_right m (show i + 1 ≤ H / m by lia)
+    have h2 := Nat.div_mul_le_self H m
+    rw [← hx]
+    refine ⟨?_, ⟨i + 1, by rw [mul_comm]⟩, Int.mul_pos (by lia) (by lia)⟩
+    rw [abs_of_nonneg (Int.mul_nonneg (by lia) (by lia))]
+    exact_mod_cast h1.trans h2
+
+/-- A filter and a `List.flatMap` over the integers `i - H` of `JPoints.intRange H` are those over
+the offsets `i < 2 H + 1`. -/
+theorem flatMap_filter_intRange {α : Type*} (H : ℕ) (R : ℤ → Bool) (g : ℤ → List α) :
+    ((intRange H).filter R).flatMap g =
+      ((List.range (2 * H + 1)).filter fun i : ℕ ↦ R ((i : ℤ) - H)).flatMap
+        fun i : ℕ ↦ g ((i : ℤ) - H) := by
+  change ((((List.range (2 * H + 1)).map fun i : ℕ ↦ (i : ℤ) - H).filter R).flatMap g) = _
+  rw [List.filter_map, List.flatMap_map]
+  rfl
 
 theorem mem_boxTriples_iff {H : ℕ} {a b c : ℤ} :
     (a, b, c) ∈ boxTriples H ↔ gcd a (gcd b c) = 1 ∧ (0 < a ∨ a = 0 ∧ (0 < b ∨ b = 0 ∧ 0 < c)) ∧

@@ -12,6 +12,7 @@ public import Mathlib.Algebra.Squarefree.Basic
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.List.SignVariations
 public import Mathlib.Order.Prod.Lex.Basic
+public import JPoints.Fast
 public import JPoints.Model
 
 /-!
@@ -20,15 +21,18 @@ public import JPoints.Model
 The main theorems of the project, stated with `sorry` for
 [leanprover/comparator](https://github.com/leanprover/comparator), over a verbatim restatement of
 the specification and of the definitions on top of it that the theorems on the program use. The file
-may import only Mathlib and the model (`scripts/check_layout.py` checks this): the statements speak
-about the model's brute-force reference `JPoints.bruteForce`, the code that the executable
-`j-points-brute` runs, and about the model's program `JPoints.Program.run`, whose text and status
-the executable `j-points-model` writes and returns, with the command line that it reads
+may import only Mathlib, the model and the fast search (`scripts/check_layout.py` checks this): the
+statements speak about the model's brute-force reference `JPoints.bruteForce`, the code that the
+executable `j-points-brute` runs, about the model's program `JPoints.Program.run`, whose text and
+status the executable `j-points-model` writes and returns, with the command line that it reads
 (`JPoints.Cli.readInput`, `JPoints.Cli.Input`) and the formats of `-f`
 (`JPoints.Printf.parseFormat`), whose pieces print by the rules of `printf`
-(`JPoints.Printf.render`, `JPoints.Printf.printLong`); these are trusted in the sense that they are
-the code the executables run, while the specification is reproduced here, so that a solution that
-changed it would be rejected.
+(`JPoints.Printf.render`, `JPoints.Printf.printLong`), and about the fast search that the executable
+`j-points-lean` runs (`JPoints.Fast.fastPointsWith` and `JPoints.Fast.fastFirstWith`, with the
+tuning `JPoints.Fast.Tuning` of its command line, and its copies `JPoints.Fast.searchedCoeffs` and
+`JPoints.Fast.backPoint` of the curve searched and of the map back to the curve given); these are
+trusted in the sense that they are the code the executables run, while the specification is
+reproduced here, so that a solution that changed it would be rejected.
 
 The file restates all of `JPoints/Spec/Basic.lean`, in its order and without its examples: the
 points (`JPoints.degree`, `JPoints.poly`, the Kummer equation `JPoints.kummerK2`,
@@ -41,11 +45,12 @@ After it, it restates Sturm's theorem as a proposition (`JPoints.SturmTheorem`, 
 `JPoints/Spec/Sturm.lean`), the first point only under `-1` (`JPoints.firstIf`) and the text of a
 point under an admitted format of `-f` (`JPoints.pointText`), both from
 `JPoints/Proof/Reference.lean`, and the text of a point under the default format
-(`JPoints.defaultPointText`, from `JPoints/Proof/Main.lean`).
+(`JPoints.defaultPointText`) and the bound on the fourth coordinate for the globals of the command
+line (`JPoints.Cli.Input.dboundOption`), both from `JPoints/Proof/Main.lean`.
 
-It has ten statements, which `comparator/challenges.json` lists; `comparator/README.md` describes
-them and gives the date on which Comparator last accepted them. The first six hold for every
-coefficient list `cs`, height bound `H`, option `-a` (`all`) and bound `W` of `-w`:
+It has fourteen statements, which `comparator/challenges.json` lists; `comparator/README.md`
+describes them and gives the date on which Comparator last accepted them. The first six hold for
+every coefficient list `cs`, height bound `H`, option `-a` (`all`) and bound `W` of `-w`:
 
 * membership: for every curve that the program does not refuse (at most seven coefficients, degree
   at least 5, `JPoints.poly cs` squarefree), `JPoints.bruteForce cs H all W` holds exactly the
@@ -60,7 +65,7 @@ coefficient list `cs`, height bound `H`, option `-a` (`all`) and bound `W` of `-
   `JPoints.orderedPoints cs H all W` holds exactly the points of the curve given;
 * their distinctness: `JPoints.orderedPoints cs H all W` has no duplicates, for every curve.
 
-The other four are about the run of `JPoints.Program.run` on a command line `args` that `read_input`
+The next four are about the run of `JPoints.Program.run` on a command line `args` that `read_input`
 accepts (with the input `input`), under `-q`, assuming Sturm's theorem unless the sieve has no
 primes at all, which `-N 0` gives. They hold for every height bound that `read_input` accepts: it
 refuses those above `MAX_SEARCH_HEIGHT`, `2 ^ 26` (`JPoints.maxSearchHeight`). The points of the
@@ -77,14 +82,32 @@ specification are those of `JPoints.orderedPoints` for the coefficients, the hei
   the curve given (`JPoints.IsPoint`);
 * no duplicates: under the default format, such a list has no duplicates.
 
-`JPoints.bruteForce` and the program come from the model and are never restated, since a
-definition of the model elaborates without Mathlib to other instance terms. Of Mathlib, the file
-imports exactly the public imports of the files whose definitions it restates
-(`JPoints/Spec/Basic.lean`, `JPoints/Spec/Sturm.lean`, `JPoints/Proof/Reference.lean`; those of
-`JPoints/Proof/Main.lean` are not Mathlib modules), so that the restated definitions elaborate to
-the same terms as there. The specification is one file, restated here in its order, since Lean
-shares the auxiliary definitions of pattern matches of equal shape within a module; for the same
-reason the definitions restated from the other files have no pattern match.
+The last four are about the fast search of `j-points-lean`, for every tuning `tu` of its command
+line and every `cs`, `H`, `all` and `W`, without hypotheses: for more than seven coefficients, a
+degree below 5 or `H` above `JPoints.maxSearchHeight` the search is the brute-force reference
+itself.
+
+* the points of the fast search: `JPoints.Fast.fastPointsWith tu cs H all W` is
+  `JPoints.bruteForce cs H all W`;
+* the first point: `JPoints.Fast.fastFirstWith tu cs H all W`, the search of `-1`, is the first
+  point of `JPoints.bruteForce cs H all W`;
+* the points of `j-points-lean`: `JPoints.orderedPoints cs H all W` is the list of the fast search
+  on the curve searched (`JPoints.Fast.searchedCoeffs`), its points taken back to the curve given
+  (`JPoints.Fast.backPoint`), so that `j-points-lean` lists the points of the specification in
+  their order;
+* the first point of `j-points-lean`: the first point of `JPoints.orderedPoints cs H all W` is that
+  of `JPoints.Fast.fastFirstWith tu` on the curve searched, taken back to the curve given, so that
+  `j-points-lean` finds the first of them under `-1`.
+
+`JPoints.bruteForce` and the program come from the model, and the fast search from `JPoints.Fast`;
+they are never restated, since a definition of the model or of the fast search elaborates without
+Mathlib to other instance terms. Of Mathlib, the file imports exactly the public imports of the
+files whose definitions it restates (`JPoints/Spec/Basic.lean`, `JPoints/Spec/Sturm.lean`,
+`JPoints/Proof/Reference.lean`; those of `JPoints/Proof/Main.lean` are not Mathlib modules), so that
+the restated definitions elaborate to the same terms as there. The specification is one file,
+restated here in its order, since Lean shares the auxiliary definitions of pattern matches of equal
+shape within a module; for the same reason the definitions restated from the other files have no
+pattern match.
 -/
 
 @[expose] public section
@@ -379,6 +402,32 @@ theorem challenge_nodup_of_run_eq (args : List String) (input : JPoints.Cli.Inpu
     (hS : input.sievePrimes3 = 0 ∨ JPoints.SturmTheorem) (L : List (ℤ × ℤ × ℤ × ℤ))
     (hL : (JPoints.Program.run args).1 = String.join (L.map JPoints.defaultPointText)) :
     L.Nodup :=
+  sorry
+
+theorem challenge_fastPointsWith_eq_bruteForce (tu : JPoints.Fast.Tuning) (cs : List ℤ) (H : ℕ)
+    (all : Bool) (W : Option ℕ) :
+    JPoints.Fast.fastPointsWith tu cs H all W = JPoints.bruteForce cs H all W :=
+  sorry
+
+theorem challenge_fastFirstWith_eq_head? (tu : JPoints.Fast.Tuning) (cs : List ℤ) (H : ℕ)
+    (all : Bool) (W : Option ℕ) :
+    JPoints.Fast.fastFirstWith tu cs H all W = (JPoints.bruteForce cs H all W).head? :=
+  sorry
+
+theorem challenge_orderedPoints_eq_map_fastPointsWith (tu : JPoints.Fast.Tuning) (cs : List ℤ)
+    (H : ℕ) (all : Bool) (W : Option ℕ) :
+    JPoints.orderedPoints cs H all W =
+      (JPoints.Fast.fastPointsWith tu (JPoints.Fast.searchedCoeffs cs).1 H all W).map
+        (JPoints.Fast.backPoint (JPoints.Fast.searchedCoeffs cs).2.1
+          (JPoints.Fast.searchedCoeffs cs).2.2) :=
+  sorry
+
+theorem challenge_head?_orderedPoints_eq_map_fastFirstWith (tu : JPoints.Fast.Tuning)
+    (cs : List ℤ) (H : ℕ) (all : Bool) (W : Option ℕ) :
+    (JPoints.orderedPoints cs H all W).head? =
+      (JPoints.Fast.fastFirstWith tu (JPoints.Fast.searchedCoeffs cs).1 H all W).map
+        (JPoints.Fast.backPoint (JPoints.Fast.searchedCoeffs cs).2.1
+          (JPoints.Fast.searchedCoeffs cs).2.2) :=
   sorry
 
 end

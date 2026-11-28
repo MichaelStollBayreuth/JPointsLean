@@ -1,0 +1,813 @@
+% The fast search: the program j-points-lean, a sieve of its own on Lean core, Std and the model,
+% not faithful to the C code; its parts (the conic pass, the tables of the odd primes, the long
+% table of the word primes, the real region, the context, the sieve of a row, the passes, the
+% program); its theorems; why every test keeps the points; the sieve of a row on machine words; the
+% assembly of the proofs; remarks on the formalization.
+\chapter{The fast search}\label{chap:fast}
+
+Besides the program of the model, the development has a fast program for the search of \jpoints{},
+\verb|j-points-lean| (\lname{JPoints.Fast.Cli.run}, with the root \verb|FastMain.lean|), with the
+options \verb|-a|, \verb|-w| and \verb|-1|. It does not run the model but a sieve of its own, the
+fast search of the folder \verb|JPoints/Fast|, built for speed and not faithful to the C code. It is
+plain code on Lean core and \verb|Std|; of the model it uses only the brute-force reference, the
+height bound \lname{JPoints.maxSearchHeight}, the table of the condition at~$2$ of
+\texttt{twoadic\_table} and the test of squarefreeness of \texttt{read\_input}, and
+\verb|scripts/check_layout.py| checks its imports.
+
+For every input and every tuning of its sieve, the fast search lists the points of the brute-force
+reference (Definition~\ref{def:bruteForce}) in their order
+(Theorem~\ref{thm:Fast.fastPointsWith_eq_bruteForce}). As the list of the specification is the
+brute force of the curve searched, taken back to the curve given
+(Theorem~\ref{thm:orderedPoints_eq_map_bruteForce}), \verb|j-points-lean| lists the points of the
+specification in the order of \jpoints{}
+(Theorem~\ref{thm:Fast.orderedPoints_eq_map_fastPointsWith}). These theorems have no hypotheses,
+Sturm's theorem included: the real region of the fast search rests on checks in exact arithmetic.
+After the search and the theorems, the proofs: every test keeps the triples over which a point lies
+(Section~\ref{sec:fastSound}), the sieve of a row computes the tests on machine words
+(Section~\ref{sec:fastRow}), and the parts fit together (Section~\ref{sec:fastAssembly}).
+Throughout, $\mathit{cs}$ has the entries $f_0, f_1, \dots$, $f(t) = \sum_{k < 7} f_k t^k$, and~$H$,
+$\mathit{all}$ and~$W$ are the bounds of the brute force.
+
+\section{The search}\label{sec:fastSearch}
+
+The brute force runs through the coprime triples $(a, b, c)$ of the box $|a|, |b|, |c| \le H$ with
+the first nonzero coordinate positive, those on the conic $b^2 = 4ac$ first, each part in
+lexicographic order, and lists the candidates over them that lie within the bounds and lift. The
+fast search computes this list in two passes: the conic pass over the triples on the conic, and the
+main pass over the rows $(a, b)$ of the others, each a bit array of the $c \in [-H, H]$ that tests
+thin out. The triples that are left go to the exact check.
+
+\begin{definition}[The exact check]\label{def:Fast.exactPoints}
+  \lean{JPoints.Fast.exactPoints}\leanok
+  \uses{def:bruteForce, def:BruteForce.lifts}
+  $\mathrm{exactPoints}(\mathit{cs}, H, \mathit{all}, W, a, b, c)$ is the list of the candidates of
+  the brute force over $(a, b, c)$ that lie within the bounds and pass its lifting test.
+\end{definition}
+
+\begin{definition}[The conic pass]\label{def:Fast.conicPass}
+  \lean{JPoints.Fast.conicRun, JPoints.Fast.conicLoop, JPoints.Fast.conicPass}\leanok
+  \uses{def:Fast.exactPoints}
+  $\mathrm{conicPass}(\mathit{cs}, H, \mathit{all}, W, \mathit{first}, \mathit{out})$ appends
+  to~$\mathit{out}$ the points $\mathrm{exactPoints}$ over $(0, 0, 1)$ if $H \ge 1$, and then, for
+  $s = 1, \dots, \lfloor\sqrt{H}\rfloor$ in turn, over the $(s^2, 2st, t^2)$ with
+  $|t| \le \min(\lfloor\sqrt{H}\rfloor, \lfloor H/(2s) \rfloor)$, that is $t^2 \le H$ and
+  $|2st| \le H$, and $\gcd(s, |t|) = 1$, with~$t$ increasing. With the flag $\mathit{first}$ set it
+  stops as soon as~$\mathit{out}$ is not empty.
+\end{definition}
+
+These are the coprime triples of the box on the conic (Lemma~\ref{lem:flatMap_orderedTriples}).
+If a point that lifts lies over a coprime triple $(a, b, c)$ off the conic, then:
+\begin{enumerate}
+  \item at every odd prime~$p$, $\mathrm{refAdmits12}$ admits the class of $(a, b, c)$
+    (Lemma~\ref{lem:refAdmits12_of_hasPointOver}); so $p \mid b$ if $p \mid a$ and the curve has
+    no points at infinity modulo~$p$ or no~$x$ with~$f(x)$ a square;
+  \item for $a \ne 0$, the class modulo~$64$ satisfies the condition at~$2$
+    (Lemma~\ref{lem:TwoAdic.sound_of_isTwoadicTable});
+  \item if~$a$ and~$b$ are even, then~$c$ is odd;
+  \item $f \ge 0$ at the real roots of $a t^2 - b t + c$ if $a \ne 0$, and at~$c/b$ if
+    $a = 0 \ne b$ (Lemma~\ref{lem:sum_nonneg_of_hasPointOver});
+  \item for $f_6 = 0$ and $f_5 = \pm 1$, $a$~is a square
+    (Lemma~\ref{lem:isSquare_of_mem_kummerPoints}).
+\end{enumerate}
+The search applies~(5) to the first coordinates, (1) and~(2) to the rows, and~(1) to~(4) to the
+third coordinates.
+
+\begin{definition}[The tables of an odd prime]\label{def:Fast.primeData}
+  \lean{JPoints.Fast.oddPrimes, JPoints.Fast.PrimeData, JPoints.Fast.primeData, JPoints.Fast.PrimeData.classAdmits, JPoints.Fast.PrimeData.admits}\leanok
+  The sieving primes are the odd primes up to~$251$ (\lname{JPoints.Fast.oddPrimes}). For such a
+  prime~$p$, $\mathrm{primeData}(\mathit{cs}, \delta, p)$ holds the inverses modulo~$p$, a
+  table~$t_1$ of the classes $(1, b, c)$, admitted when $c \equiv b^2/4 \bmod p$ or by the test of
+  \texttt{point\_on\_j}, a table~$t_0$ of the classes $(0, 1, c)$, admitted when~$f_6$ and~$f(c)$
+  are squares modulo~$p$, $0$ included, the number of the admitted classes, and the flag
+  $\mathrm{dead0}$ that~$t_0$ admits none. The test $\mathrm{admits}(a, b, c)$ admits the classes
+  with $p \mid a$ and $p \mid b$, and otherwise reads the entry of $(0, 1, c/b)$ for $p \mid a$ and
+  that of $(1, b/a, c/a)$ for $p \nmid a$.
+\end{definition}
+
+This is $\mathrm{refAdmits12}$ with tables for the functions that it calls on residues
+(Lemma~\ref{lem:Fast.admits_primeData}). Some primes below~$64$, the \emph{word primes}, sieve the
+words of a row, and the \emph{bit primes} test the bits that the words leave. For a word prime~$p$
+the~$c$ that a class $(\alpha, \beta)$ modulo~$p$ admits form a pattern of~$p$ bits, and the word of
+the bits $c = 64 j + \kappa$, $\kappa < 64$, depends only on $j \bmod p$.
+
+\begin{definition}[The long table of the word primes]\label{def:Fast.longTable}
+  \lean{JPoints.Fast.classPattern, JPoints.Fast.patternWord, JPoints.Fast.classBlocks, JPoints.Fast.longTable, JPoints.Fast.WordPrime, JPoints.Fast.wordPrimes}\leanok
+  \uses{def:Fast.primeData}
+  For a word prime $p < 64$ and chunks of~$L$ words, the class block of $(\alpha, \beta)$ consists
+  of the words $j < p + L$ whose bit~$\kappa$ says whether $(\alpha, \beta, 64 j + \kappa)$ is
+  admitted: the pattern of the class rotated to the phase $64 j \bmod p$ and repeated by a
+  multiplication with the word of the bits $0, p, 2p, \dots$ ($\mathrm{classPattern}$,
+  $\mathrm{patternWord}$). The long table holds the little-endian words of the class blocks of all
+  classes of all word primes, one prime after the other ($\mathrm{classBlocks}$,
+  $\mathrm{longTable}$); $\mathrm{wordPrimes}$ records for each the byte at which its blocks start,
+  the bytes of a block, the residue of~$-H$ and the phase $i_0 \bmod p$ of the first word~$i_0$ of a
+  row.
+\end{definition}
+
+As the words of a block repeat with the period~$p$, the~$L$ words of a chunk lie one after the other
+in the block from any phase $t < p$. By~(4), an interval on which $f < 0$ leaves out of the row
+$(a, b)$, $a > 0$, every $c = b t - a t^2$ with~$t$ in the interval, and out of the row $(0, b)$,
+$b > 0$, every~$c$ with~$c/b$ in it. The fast search finds such intervals by a subdivision in exact
+arithmetic and keeps those that pass a check, so that nothing in the subdivision needs to be
+trusted.
+
+\begin{definition}[The real region]\label{def:Fast.negIntervals}
+  \lean{JPoints.Fast.taylorShift, JPoints.Fast.taylorNeg, JPoints.Fast.tailBound, JPoints.Fast.pieceNeg, JPoints.Fast.negChain, JPoints.Fast.NegInterval, JPoints.Fast.NegInterval.check, JPoints.Fast.negIntervals, JPoints.Fast.NegInterval.cutLo, JPoints.Fast.NegInterval.cutHi, JPoints.Fast.RegionEnds, JPoints.Fast.RegionEnds.ofNegInterval, JPoints.Fast.RegionEnds.cutLo, JPoints.Fast.RegionEnds.cutHi}\leanok
+  \begin{enumerate}
+    \item The Taylor check of the piece from $(p - q)/2^s$ to $(p + q)/2^s$,
+      $\mathrm{taylorNeg}(\mathit{cs}, p, q, s)$, holds when $q \ge 0$ and
+      $U_0 + \sum_{j \ge 1} |U_j| q^j < 0$ for the Taylor coefficients of
+      $2^{6s} f(x/2^s) = \sum_j U_j (x - p)^j$, the remainders of repeated divisions by~$x - p$
+      ($\mathrm{taylorShift}$).
+    \item The tail check $\mathrm{tailBound}(\mathit{cs}, n, r)$: $f_k = 0$ for $n < k < 7$ and
+      $\sum_{k < n} |f_k|\, 2^{rk} < |f_n|\, 2^{rn}$.
+    \item $\mathrm{pieceNeg}$ checks a piece between two dyadic numbers by the Taylor check at its
+      midpoint, or by the tail check with the piece beyond~$2^r$ and $f_n < 0$ or beyond~$-2^r$ and
+      $(-1)^n f_n < 0$; $\mathrm{negChain}$ checks the pieces between consecutive breakpoints.
+    \item An interval~$e$ (\lname{JPoints.Fast.NegInterval}) carries its breakpoints, the data of
+      its tail check and its ends $\mathrm{lo} = p_l/2^{s_l}$ and $\mathrm{hi} = p_h/2^{s_h}$. Its
+      check $e.\mathrm{check}$ tests that at least two breakpoints pass $\mathrm{negChain}$, that
+      the ends lie between the first and the last breakpoint with $\mathrm{lo} \le \mathrm{hi}$, and
+      that $|p_l|, |p_h| \le 2^{17}$ and $s_l, s_h \le 17$. The list
+      $\mathrm{negIntervals}(\mathit{cs}, H)$ holds at most eight checked intervals of a subdivision
+      of $[-2^{17}, 2^{17}]$ whose depth grows with~$H$ (\lname{JPoints.Fast.negCandidates}).
+    \item For $g(t) = b t - a t^2$, the cut of the row $(a, b)$ by~$e$ runs from
+      $e.\mathrm{cutLo}(a, b)$ to $e.\mathrm{cutHi}(a, b)$: for $a > 0$ from the ceiling of
+      $\min(g(\mathrm{lo}), g(\mathrm{hi}))$ to the floor of the maximum of~$g$ on
+      $[\mathrm{lo}, \mathrm{hi}]$; for $a = 0 < b$ from the ceiling of $b\,\mathrm{lo}$ to the
+      floor of $b\,\mathrm{hi}$; it is empty otherwise. The rows compute it in \verb|Int64| from the
+      ends as words ($\mathrm{RegionEnds.ofNegInterval}$), dividing by arithmetic shifts and,
+      at the vertex of~$g$, by~$4a$.
+  \end{enumerate}
+\end{definition}
+
+\begin{definition}[The context of the rows]\label{def:Fast.mkCtx}
+  \lean{JPoints.Fast.Tuning, JPoints.Fast.Ctx, JPoints.Fast.wordChoice, JPoints.Fast.pickBits, JPoints.Fast.bitResidues, JPoints.Fast.twoadicFor, JPoints.Fast.regionFor, JPoints.Fast.mkCtx}\leanok
+  \uses{def:kummerInit, def:Fast.primeData, def:Fast.longTable, def:Fast.negIntervals}
+  A tuning (\lname{JPoints.Fast.Tuning}) holds five optional choices, made on the command line by
+  \verb|-tw|, \verb|-tb|, \verb|-t2|, \verb|-tr| and \verb|-tL|, and otherwise left to the rules of
+  the context $\mathrm{mkCtx}(\mathit{cs}, \delta, H, \mathit{rows}, \mathit{all}, W, \mathit{tu})$,
+  which holds what the loops over the rows read (\lname{JPoints.Fast.Ctx}):
+  \begin{enumerate}
+    \item the word primes, by the rule at most ten odd primes $p \le 61$ with the smallest shares of
+      admitted classes and~$p^3$ at most about~$H^2/2$ (\lname{JPoints.Fast.wordChoice}), with their
+      long table, by the rule for chunks of at most~$256$ words;
+    \item the bit primes, the other odd primes up to~$61$ and then those up to~$251$, by the rule as
+      many as pay for their tables, at most~$16$ (\lname{JPoints.Fast.pickBits}), with the residues
+      of~$-H$ and~$-c_{\mathrm{off}}$ modulo each ($\mathrm{bitResidues}$);
+    \item the primes of the steps of the rows: the word and the bit primes with $\mathrm{dead0}$;
+    \item the condition at~$2$ of \texttt{twoadic\_table} modulo~$64$ for~$\mathit{cs}$, by the rule
+      when the rows pay for its table (\lname{JPoints.Fast.twoadicFor});
+    \item the intervals of $\mathrm{negIntervals}(\mathit{cs}, H)$ as words, by the rule when they
+      pay on a sample of rows (\lname{JPoints.Fast.regionFor});
+    \item the bit position $n = c + c_{\mathrm{off}}$ of~$c$, $c_{\mathrm{off}} = 64 \lceil H/64
+      \rceil$, the number of the blocks of eight words of a row, and the masks of its first and last
+      block that keep the~$c$ with $|c| \le H$.
+  \end{enumerate}
+\end{definition}
+
+The bit~$\kappa$ of the word~$i$ of a row is the position $64 i + \kappa$, and the block~$j$ holds
+the positions~$512 j$ to $512 j + 511$. As~$c_{\mathrm{off}}$ is a multiple of~$64$,
+$c \equiv \kappa \bmod 64$: one word of the condition at~$2$ fills every word of a row. Some rules
+estimate costs in \verb|Float|; no proof reads these estimates.
+
+\begin{definition}[The blocks of a row]\label{def:Fast.blockLoop}
+  \lean{JPoints.Fast.bitPass, JPoints.Fast.PrimeData.admitsWords, JPoints.Fast.bitPassWords, JPoints.Fast.survivor, JPoints.Fast.bitsLoop, JPoints.Fast.blockBits, JPoints.Fast.blockLoop}\leanok
+  \uses{def:Fast.exactPoints, def:Fast.primeData, def:Fast.mkCtx}
+  $\mathrm{bitPass}$ tests the class of $(a, b, c)$ at every bit prime, and $\mathrm{bitPassWords}$
+  makes these tests in \verb|UInt64| from~$a$, $b + H$ and~$n$ with the residues of the context
+  ($\mathrm{PrimeData.admitsWords}$), by one multiplication with an inverse and one remainder for
+  each quotient. $\mathrm{survivor}$ appends the points $\mathrm{exactPoints}$
+  over $(a, b, n - c_{\mathrm{off}})$ when this triple passes the bit primes in words, lies off the
+  conic and is coprime. $\mathrm{bitsLoop}$ takes the set bits of a word in increasing order, each
+  found by the count of the trailing zeros (\lname{JPoints.Fast.ctz}) and cleared by
+  $x \mapsto x \mathbin{\&} (x - 1)$, and $\mathrm{blockBits}$ those of a block.
+  $\mathrm{blockLoop}$ sieves the blocks of a run: it starts the eight words of a block from the
+  fill word of the row, cut by the masks of the ends in the first and the last block, ANDs into
+  them, for each word prime, the eight words read from the long table at the offset of the prime
+  plus the bytes of the block in the chunk (\lname{JPoints.Fast.rd64}), and hands a block with a bit
+  left to $\mathrm{blockBits}$.
+\end{definition}
+
+\begin{definition}[The sieve of a row]\label{def:Fast.row}
+  \lean{JPoints.Fast.rowOffsets, JPoints.Fast.offsetIncrements, JPoints.Fast.nextOffsets, JPoints.Fast.chunkOffsets, JPoints.Fast.regionRanges, JPoints.Fast.runBlocks, JPoints.Fast.runLoop, JPoints.Fast.chunkLoop, JPoints.Fast.row}\leanok
+  \uses{def:Fast.longTable, def:Fast.negIntervals, def:Fast.mkCtx, def:Fast.blockLoop}
+  The sieve of the row $(a, b)$ reads the words of the word prime~$p$ at an offset into the long
+  table: for the first chunk the class offset, the byte of the word of the phase of the first word
+  of the row in the block of $(a \bmod p, b \bmod p)$, computed with remainders for the first row of
+  each first coordinate ($\mathrm{rowOffsets}$) and moved to the row $(a, b + m)$ by adding
+  $m \bmod p$ blocks, less the~$p$ blocks of $a \bmod p$ when the sum passes their end
+  ($\mathrm{nextOffsets}$, with the increments of $\mathrm{offsetIncrements}$); for the chunk
+  $c \ge 1$, of~$L$ words each, the class offset moved from the phase~$f$ of the row to the phase
+  $(f + c L) \bmod p$ ($\mathrm{chunkOffsets}$). The sieve ($\mathrm{row}$) skips the row when the
+  condition at~$2$ is used, $a \ne 0$ and the class of $(a, b)$ modulo~$64$ admits no~$c$. Otherwise
+  its fill word is the word of the condition at~$2$ for $a \ne 0$, all ones without it, cut to the
+  odd~$c$ when~$a$ and~$b$ are even; the ranges of the blocks inside the cuts of the region are
+  written after the class offsets ($\mathrm{regionRanges}$), and the runs of blocks between them are
+  sieved ($\mathrm{runLoop}$, $\mathrm{runBlocks}$), chunk by chunk ($\mathrm{chunkLoop}$).
+\end{definition}
+
+\begin{definition}[The search]\label{def:Fast.search}
+  \lean{JPoints.Fast.mainAs, JPoints.Fast.rowStep, JPoints.Fast.firstRow, JPoints.Fast.rowsLoop, JPoints.Fast.mainPass, JPoints.Fast.search}\leanok
+  \uses{def:Fast.conicPass, def:Fast.mkCtx, def:Fast.row}
+  $\mathrm{search}(\mathit{cs}, H, \mathit{all}, W, \mathit{tu})$ is the array of the points of the
+  conic pass without its early exit, followed by those of the main pass. The main pass takes the
+  first coordinates $a = 0, \dots, H$, only the squares among them when $f_6 = 0$ and $f_5 = \pm 1$
+  ($\mathrm{mainAs}$); for each~$a$ the step~$m$ of its rows, the product of the primes of the steps
+  that divide~$a$ ($\mathrm{rowStep}$); and the rows $(a, b)$ with $m \mid b$, $0 < b \le H$ for
+  $a = 0$ and $|b| \le H$ for $a > 0$, from the first ($\mathrm{firstRow}$), each sieved
+  by~$\mathrm{row}$ and followed by the step of the class offsets ($\mathrm{rowsLoop}$,
+  $\mathrm{mainPass}$).
+\end{definition}
+
+\begin{definition}[The fast search]\label{def:Fast.fastPointsWith}
+  \lean{JPoints.Fast.fastPointsWith, JPoints.Fast.fastPoints, JPoints.Fast.rowsFirst, JPoints.Fast.mainFirst, JPoints.Fast.searchFirst, JPoints.Fast.fastFirstWith, JPoints.Fast.fastFirst}\leanok
+  \uses{def:bruteForce, def:Fast.conicPass, def:Fast.mkCtx, def:Fast.row, def:Fast.search}
+  Let~$\mathit{tu}$ be a tuning. If~$\mathit{cs}$ has at most seven entries and degree at least~$5$
+  and $H \le \mathrm{maxSearchHeight} = 2^{26}$, then the fast search
+  $\mathrm{fastPointsWith}(\mathit{tu}, \mathit{cs}, H, \mathit{all}, W)$ is the list of
+  $\mathrm{search}(\mathit{cs}, H, \mathit{all}, W, \mathit{tu})$, and otherwise it is
+  $\mathrm{bruteForce}(\mathit{cs}, H, \mathit{all}, W)$. In the same cases
+  $\mathrm{fastFirstWith}$ is $\mathrm{searchFirst}$, the first point of the conic pass with its
+  early exit if there is one, and otherwise that of the main pass stopped after the first row with a
+  point ($\mathrm{rowsFirst}$, $\mathrm{mainFirst}$), with the condition at~$2$ only when the tuning
+  asks for it; and the first point of the brute force otherwise. $\mathrm{fastPoints}$ and
+  $\mathrm{fastFirst}$ are these for the default tuning.
+\end{definition}
+
+\section{The theorems}\label{sec:fastTheorems}
+
+The theorems hold for every input and every tuning, without hypotheses, except
+Theorem~\ref{thm:Fast.mem_fastPoints_iff}, which is about the default tuning and whose membership
+assumes a curve that the program does not refuse; their proofs rest on
+Section~\ref{sec:fastAssembly}.
+
+\begin{theorem}[The fast search is the brute force]\label{thm:Fast.fastPointsWith_eq_bruteForce}
+  \lean{JPoints.Fast.fastPointsWith_eq_bruteForce, JPoints.Fast.fastPoints_eq_bruteForce}\leanok
+  \uses{def:bruteForce, def:Fast.mkCtx, def:Fast.fastPointsWith}
+  For every tuning~$\mathit{tu}$ and all~$\mathit{cs}$, $H$, $\mathit{all}$ and~$W$,
+  \[ \mathrm{fastPointsWith}(\mathit{tu}, \mathit{cs}, H, \mathit{all}, W)
+     = \mathrm{bruteForce}(\mathit{cs}, H, \mathit{all}, W)\,, \]
+  and so for $\mathrm{fastPoints}$.
+\end{theorem}
+
+\begin{proof}\leanok
+  \uses{lem:Fast.toList_search}
+  Where the search does not run, both sides are the brute force; where it runs, it lists the points
+  of the brute force (Lemma~\ref{lem:Fast.toList_search}).
+\end{proof}
+
+\begin{theorem}[The first point of the fast search]\label{thm:Fast.fastFirstWith_eq_head}
+  \lean{JPoints.Fast.fastFirstWith_eq_head?, JPoints.Fast.fastFirst_eq_head?}\leanok
+  \uses{def:bruteForce, def:Fast.mkCtx, def:Fast.fastPointsWith}
+  For every tuning~$\mathit{tu}$ and all~$\mathit{cs}$, $H$, $\mathit{all}$ and~$W$,
+  $\mathrm{fastFirstWith}(\mathit{tu}, \mathit{cs}, H, \mathit{all}, W)$ is the first element of
+  $\mathrm{bruteForce}(\mathit{cs}, H, \mathit{all}, W)$, none if it is empty; and so for
+  $\mathrm{fastFirst}$.
+\end{theorem}
+
+\begin{proof}\leanok
+  \uses{lem:Fast.searchFirst_eq_head}
+  Where the search does not run by definition, and where it runs by
+  Lemma~\ref{lem:Fast.searchFirst_eq_head}.
+\end{proof}
+
+\begin{theorem}[The fast search lists the points]\label{thm:Fast.mem_fastPoints_iff}
+  \lean{JPoints.Fast.mem_fastPoints_iff, JPoints.Fast.nodup_fastPoints}\leanok
+  \uses{def:poly, def:IsPoint, def:Fast.fastPointsWith}
+  If~$\mathit{cs}$ has at most seven entries and degree at least~$5$ and
+  $\mathrm{poly}(\mathit{cs})$ is squarefree, then
+  $p \in \mathrm{fastPoints}(\mathit{cs}, H, \mathit{all}, W)$ if and only if~$p$ is a point
+  for~$\mathit{cs}$, $H$, $\mathit{all}$ and~$W$. For every~$\mathit{cs}$ the list
+  $\mathrm{fastPoints}(\mathit{cs}, H, \mathit{all}, W)$ has no duplicates.
+\end{theorem}
+
+\begin{proof}\leanok
+  \uses{thm:mem_bruteForce_iff, thm:nodup_bruteForce, thm:Fast.fastPointsWith_eq_bruteForce}
+  By Theorem~\ref{thm:Fast.fastPointsWith_eq_bruteForce} and
+  Theorems~\ref{thm:mem_bruteForce_iff} and~\ref{thm:nodup_bruteForce} on the brute force.
+\end{proof}
+
+\begin{definition}[The program \texttt{j-points-lean}]\label{def:Fast.Cli.lines}
+  \lean{JPoints.Fast.searchedCoeffs, JPoints.Fast.backPoint, JPoints.Fast.Cli.lines, JPoints.Fast.Cli.run}\leanok
+  \uses{def:Fast.fastPointsWith}
+  $\mathrm{lines}(\mathit{args})$ reads the coefficients, the height bound~$H$ and the options
+  \verb|-a|, \verb|-w|, \verb|-1|, \verb|-q| and those of the tuning. It refuses more than seven
+  coefficients, a degree below~$5$, a polynomial that the test of \texttt{read\_input} finds not
+  squarefree (\lname{JPoints.Cli.squarefree}) and~$H$ outside $[1, 2^{26}]$. Otherwise it returns
+  the lines \verb|(a, b, c, d)| of the points of $\mathrm{fastPointsWith}$, under \verb|-1| of
+  $\mathrm{fastFirstWith}$, for the curve searched ($\mathrm{searchedCoeffs}$, a copy of
+  Definition~\ref{def:searchedCoeffs}), taken back to the curve given ($\mathrm{backPoint}$, a copy
+  of Definition~\ref{def:backPoint}). $\mathrm{run}$ prints them with the exit status~$0$, or the
+  refusal on the standard error with the status~$1$; it exits with the status~$141$ when the reader
+  of its output is gone.
+\end{definition}
+
+\begin{theorem}[The points of \texttt{j-points-lean}]
+  \label{thm:Fast.orderedPoints_eq_map_fastPointsWith}
+  \lean{JPoints.Fast.degree_eq, JPoints.Fast.searchedCoeffs_eq, JPoints.Fast.backPoint_eq, JPoints.Fast.orderedPoints_eq_map_fastPointsWith, JPoints.Fast.head?_orderedPoints_eq_map_fastFirstWith}\leanok
+  \uses{def:poly, def:searchedCoeffs, def:backPoint, def:orderedPoints, def:Fast.mkCtx, def:Fast.fastPointsWith, def:Fast.Cli.lines}
+  The copies in core Lean of the degree, of the curve searched and of the map back to the curve
+  given are the definitions of the specification (\lname{JPoints.Fast.degree},
+  \lname{JPoints.Fast.searchedCoeffs}, \lname{JPoints.Fast.backPoint}). So for every
+  tuning~$\mathit{tu}$ and all~$\mathit{cs}$, $H$, $\mathit{all}$ and~$W$, with
+  $(\mathit{cs}', \mathit{rev}, \mathit{neg}) = \mathrm{searchedCoeffs}(\mathit{cs})$,
+  \[ \mathrm{orderedPoints}(\mathit{cs}, H, \mathit{all}, W) =
+     \mathrm{map}\bigl(\mathrm{backPoint}(\mathit{rev}, \mathit{neg}),\,
+     \mathrm{fastPointsWith}(\mathit{tu}, \mathit{cs}', H, \mathit{all}, W)\bigr)\,, \]
+  and the first element of $\mathrm{orderedPoints}(\mathit{cs}, H, \mathit{all}, W)$ is the image
+  under $\mathrm{backPoint}(\mathit{rev}, \mathit{neg})$ of
+  $\mathrm{fastFirstWith}(\mathit{tu}, \mathit{cs}', H, \mathit{all}, W)$.
+\end{theorem}
+
+\begin{proof}\leanok
+  \uses{thm:orderedPoints_eq_map_bruteForce, thm:Fast.fastPointsWith_eq_bruteForce, thm:Fast.fastFirstWith_eq_head}
+  The copies agree with the specification by definition, the test $|f_1| = 1$ written in natural
+  numbers. The list of the specification is the brute force of the curve searched, taken back
+  (Theorem~\ref{thm:orderedPoints_eq_map_bruteForce}), and that brute force is the fast search
+  (Theorems~\ref{thm:Fast.fastPointsWith_eq_bruteForce} and~\ref{thm:Fast.fastFirstWith_eq_head}).
+\end{proof}
+
+So $\mathrm{lines}$ returns the lines of the points of the specification in the order of
+\jpoints{}, under \verb|-1| of the first of them, whatever the tuning. That \verb|j-points-lean|
+reads its command line and prints each point as \jpoints{} does is not proved
+(Section~\ref{sec:fastRemarks}).
+
+\section{Every test keeps the points}\label{sec:fastSound}
+
+Each test of the search holds for every coprime triple off the conic over which a point lies
+(Definition~\ref{def:HasPointOver}), so that the points over the triples that it keeps are the
+points over all of them.
+
+\begin{lemma}[A sound filter keeps the points]\label{lem:List.flatMap_filter_of_ne}
+  \lean{List.flatMap_filter_of_ne, List.flatMap_filter_eq_flatMap_filter_of_ne}\leanok
+  Let~$l$ be a list and~$g$ a function from its elements to lists.
+  \begin{enumerate}
+    \item If~$p(x)$ holds for every $x \in l$ with $g(x) \ne [\,]$, then
+      $\mathrm{flatMap}(g, \mathrm{filter}(p, l)) = \mathrm{flatMap}(g, l)$.
+    \item If~$p(x)$ implies~$q(x)$ on~$l$, and~$p(x)$ holds for every $x \in l$ with~$q(x)$ and
+      $g(x) \ne [\,]$, then $\mathrm{flatMap}(g, \mathrm{filter}(p, l)) =
+      \mathrm{flatMap}(g, \mathrm{filter}(q, l))$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}\leanok
+  (1) By induction on~$l$: an element that the filter drops has $g(x) = [\,]$. (2) The filter by~$p$
+  is the filter by~$p$ of the filter by~$q$, to which~(1) applies.
+\end{proof}
+
+\begin{lemma}[The exact check lists only points over the triple]
+  \label{lem:Fast.hasPointOver_of_exactPoints_ne_nil}
+  \lean{JPoints.Fast.hasPointOver_of_exactPoints_ne_nil}\leanok
+  \uses{def:HasPointOver, def:Fast.exactPoints}
+  A point lies over every triple $(a, b, c)$ with
+  $\mathrm{exactPoints}(\mathit{cs}, H, \mathit{all}, W, a, b, c) \ne [\,]$.
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{def:kummer, def:Lifts, def:kummerRoots, def:BruteForce.lifts, lem:lifts_iff_of_kummer_eq_zero, lem:BruteForce.candidates_eq, lem:mem_kummerRoots_iff}
+  The candidates of the brute force are those of the specification
+  (Lemma~\ref{lem:BruteForce.candidates_eq}), the roots of the Kummer equation
+  (Lemma~\ref{lem:mem_kummerRoots_iff}), on the Kummer surface, where its lifting test decides
+  $\mathrm{Lifts}$ (Lemma~\ref{lem:lifts_iff_of_kummer_eq_zero}).
+\end{proof}
+
+\begin{lemma}[Euclid's algorithm of the search]\label{lem:Fast.natGcd_eq_gcd}
+  \lean{JPoints.Fast.natGcd_eq_gcd}\leanok
+  For natural numbers~$a$ and~$b$, $\mathrm{natGcd}(a, b)$, Euclid's algorithm of the search, is
+  $\gcd(a, b)$.
+\end{lemma}
+
+\begin{proof}\leanok
+  By induction along the recursion of $\mathrm{natGcd}$, as $\gcd(a, 0) = a$ and
+  $\gcd(a, b) = \gcd(b, a \bmod b)$.
+\end{proof}
+
+\begin{lemma}[The tables of an odd prime decide the class test]\label{lem:Fast.admits_primeData}
+  \lean{JPoints.Fast.admits_primeData, JPoints.Fast.refAdmits12_eq_false_of_dead0}\leanok
+  \uses{def:refAdmits12, def:Fast.primeData}
+  Let $\delta \le 6$ and $p \in \mathrm{oddPrimes}$. Then
+  $\mathrm{primeData}(\mathit{cs}, \delta, p).\mathrm{admits}(a, b, c) =
+  \mathrm{refAdmits12}(\mathit{cs}, \delta, p, a, b, c)$ for all integers~$a$, $b$, $c$; and if the
+  flag $\mathrm{dead0}$ of~$p$ is set, this is false whenever $p \mid a$ and $p \nmid b$.
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{def:auxA2, def:refIsSquare, def:refPointOnJ}
+  The table of the square roots is $\mathrm{refSquareRoot}$, as the last even root written wins,
+  that of the inverses is $\mathrm{refInverse}$, and the remainder of~$f$ by Horner's rule
+  modulo~$p$ is that of $\mathrm{refRemainder}$, the same steps counted down; so~$t_1$ holds
+  $\mathrm{refIsPointOnJ}$ and~$t_0$ the test of the points at infinity and of $F(x, 1)$ a square,
+  in bytes, as $p < 256$. Both tests take the classes of $(1, b/a, c/a)$ and $(0, 1, c/b)$. Under
+  $\mathrm{dead0}$ the class of a triple with $p \mid a$, $p \nmid b$ is an entry of the empty
+  table~$t_0$.
+\end{proof}
+
+\begin{lemma}[The condition at~2 of the search]\label{lem:Fast.isTwoadicTable_twoadicFor}
+  \lean{JPoints.Fast.isTwoadicTable_twoadicFor, JPoints.Fast.hasPointOver_map_range_getD}\leanok
+  \uses{def:HasPointOver, def:IsTwoadicTable, def:Fast.mkCtx}
+  If $\mathrm{twoadicFor}(\mathit{cs}, u)$ has words, its words and flags satisfy
+  $\mathrm{IsTwoadicTable}$ for the coefficients $f_0, \dots, f_6$ of~$\mathit{cs}$.
+  If~$\mathit{cs}$ has at most seven entries, a point over a triple for~$\mathit{cs}$ lies over it
+  for these seven coefficients.
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{def:kummerInit, lem:twoadicTable_spec}
+  With words, the table is that of \texttt{twoadic\_table} (Lemma~\ref{lem:twoadicTable_spec}); the
+  seven coefficients are the entries of~$\mathit{cs}$ padded with zeros.
+\end{proof}
+
+So, by Lemma~\ref{lem:TwoAdic.sound_of_isTwoadicTable}, the condition at~$2$ of the search keeps
+the class of every coprime triple with $a \ne 0$ over which a point lies.
+
+\begin{lemma}[$f$ is negative on the intervals of the region]
+  \label{lem:Fast.NegInterval.sum_neg_of_check}
+  \lean{JPoints.Fast.sum_neg_of_taylorNeg, JPoints.Fast.sum_neg_of_tailBound_of_le, JPoints.Fast.sum_neg_of_tailBound_of_le_neg, JPoints.Fast.sum_neg_of_negChain, JPoints.Fast.NegInterval.sum_neg_of_check, JPoints.Fast.check_of_mem_negIntervals}\leanok
+  \uses{def:Fast.negIntervals}
+  For real~$t$:
+  \begin{enumerate}
+    \item if $\mathrm{taylorNeg}(\mathit{cs}, p, q, s)$ holds and $|2^s t - p| \le q$, then
+      $f(t) < 0$;
+    \item if $\mathrm{tailBound}(\mathit{cs}, n, r)$ holds, then $f(t) < 0$ for $t \ge 2^r$ when
+      $f_n < 0$, and for $t \le -2^r$ when $(-1)^n f_n < 0$;
+    \item if $\mathrm{negChain}$ holds for at least two breakpoints and~$t$ lies between the first
+      and the last, then $f(t) < 0$;
+    \item the intervals of $\mathrm{negIntervals}(\mathit{cs}, H)$ pass their checks, and if an
+      interval passes its check and $\mathrm{lo} \le t \le \mathrm{hi}$, then $f(t) < 0$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}\leanok
+  (1) With $u = 2^s t - p$, $2^{6s} f(t) = U_0 + \sum_{j \ge 1} U_j u^j$
+  (\lname{JPoints.Fast.foldr\_add\_eq\_foldr\_taylorShift}), and the sum is at most
+  $\sum_{j \ge 1} |U_j| q^j$ in absolute value
+  (\lname{JPoints.Fast.abs\_mul\_foldr\_le\_taylorRest}). (2) For $t \ge 2^r$ and $k < n$,
+  $|f_k|\, t^k \le |f_k|\, 2^{rk} (t/2^r)^n$, so the top term dominates
+  (\lname{Finset.sum\_range\_mul\_pow\_neg}); for $t \le -2^r$ take $f(-t)$, with the coefficients
+  $(-1)^k f_k$. (3) Each such~$t$ lies on a piece between consecutive breakpoints, to which (1)
+  or~(2) applies. (4) $\mathrm{negIntervals}$ keeps only checked intervals, and the check puts
+  $[\mathrm{lo}, \mathrm{hi}]$ between the first and the last breakpoint.
+\end{proof}
+
+\begin{lemma}[No point lies over a cut]\label{lem:Fast.not_hasPointOver_of_cutLo_le}
+  \lean{JPoints.Fast.NegInterval.exists_quadratic_eq_zero_of_cutLo_le, JPoints.Fast.NegInterval.div_le_div_of_cutLo_le, JPoints.Fast.NegInterval.div_le_div_of_le_cutHi, JPoints.Fast.not_hasPointOver_of_cutLo_le}\leanok
+  \uses{def:HasPointOver, def:Fast.negIntervals}
+  Let $\mathrm{lo} \le \mathrm{hi}$ and $e.\mathrm{cutLo}(a, b) \le c \le e.\mathrm{cutHi}(a, b)$.
+  For $a > 0$ some real $t \in [\mathrm{lo}, \mathrm{hi}]$ has $a t^2 - b t + c = 0$, and for
+  $a = 0 < b$, $\mathrm{lo} \le c/b \le \mathrm{hi}$. If~$e$ passes its check and~$\mathit{cs}$ has
+  at most seven entries, no point lies over $(a, b, c)$.
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{def:poly, lem:sum_nonneg_of_hasPointOver, lem:Fast.NegInterval.sum_neg_of_check}
+  For $a > 0$, $g(t) = b t - a t^2$ is at most~$c$ at an end of the interval and at least~$c$ at an
+  end or at the vertex, so $g(t) = c$ in between, by the intermediate value theorem. For $a = 0 < b$
+  the cut is that of $b\,\mathrm{lo}$ and $b\,\mathrm{hi}$, and otherwise it is empty. A point over
+  $(a, b, c)$ would make $f \ge 0$ at~$t$, or at~$c/b$ (Lemma~\ref{lem:sum_nonneg_of_hasPointOver}),
+  where $f < 0$ (Lemma~\ref{lem:Fast.NegInterval.sum_neg_of_check}).
+\end{proof}
+
+\begin{lemma}[The cut in words]\label{lem:Fast.RegionEnds.toInt_cutLo}
+  \lean{JPoints.Fast.RegionEnds.toInt_cutLo, JPoints.Fast.RegionEnds.toInt_cutHi, JPoints.Fast.NegInterval.abs_cutLo_le, JPoints.Fast.NegInterval.abs_cutHi_le}\leanok
+  \uses{def:Fast.negIntervals}
+  Let~$e$ pass its check, $0 \le a \le 2^{26}$ and $|b| \le 2^{26}$. The ends of the cut of the row
+  $(a, b)$ in \verb|Int64| are $e.\mathrm{cutLo}(a, b)$ and $e.\mathrm{cutHi}(a, b)$, and both are
+  at most~$2^{62}$ in absolute value.
+\end{lemma}
+
+\begin{proof}\leanok
+  As $|p_l|, |p_h| \le 2^{17}$ and $s_l, s_h \le 17$, every product of the cut is at most~$2^{61}$
+  in absolute value, such as $|p_l (b\, 2^{s_l} - a p_l)| \le 2^{17} \cdot 2^{44}$ and
+  $b^2 \le 2^{52}$. The ring operations go through $\mathrm{Int64.ofInt}$, a ring homomorphism, so
+  that only the values that a shift, a division or a comparison reads need the bound; the arithmetic
+  shift by $k < 64$ is the floor of the quotient by~$2^k$.
+\end{proof}
+
+\begin{definition}[The conditions on a triple of a row]\label{def:Fast.RowAdmits}
+  \lean{JPoints.Fast.survivorTest, JPoints.Fast.RegionAdmits, JPoints.Fast.RowAdmits}\leanok
+  \uses{def:Fast.primeData, def:Fast.negIntervals, def:Fast.mkCtx, def:Fast.blockLoop}
+  For a context and a triple $(a, b, c)$: $\mathrm{survivorTest}$ is the test of
+  $\mathrm{survivor}$, the bit primes, $b^2 \ne 4ac$ and $\gcd(a, b, c) = 1$;
+  $\mathrm{RegionAdmits}$ says that~$c$ lies in no cut of the row $(a, b)$ by an interval of the
+  region; and $\mathrm{RowAdmits}$ says that
+  \begin{enumerate}
+    \item when the condition at~$2$ is used and $a \ne 0$, the class of $(a \bmod 64, b \bmod 64)$
+      admits some~$c$ and its word has the bit $c \bmod 64$;
+    \item $c$ is odd when~$a$ and~$b$ are even;
+    \item every word prime admits the class of $(a, b, c)$;
+    \item $\mathrm{RegionAdmits}$ holds.
+  \end{enumerate}
+\end{definition}
+
+\begin{lemma}[The sieve of a row keeps the points]\label{lem:Fast.rowAdmits_of_hasPointOver}
+  \lean{JPoints.Fast.regionAdmits_of_hasPointOver, JPoints.Fast.rowAdmits_of_hasPointOver, JPoints.Fast.survivorTest_of_hasPointOver}\leanok
+  \uses{def:HasPointOver, def:Fast.negIntervals, def:Fast.mkCtx, def:Fast.RowAdmits}
+  Let~$\mathit{cs}$ have at most seven entries, let
+  $\mathit{ctx} = \mathrm{mkCtx}(\mathit{cs}, \delta, H, \mathit{rows}, \mathit{all}, W,
+  \mathit{tu})$, and let a point lie over $(a, b, c)$ with $\gcd(a, b, c) = 1$.
+  \begin{enumerate}
+    \item If $0 \le a \le 2^{26}$ and $|b| \le 2^{26}$, then $\mathrm{RegionAdmits}$ holds
+      for~$\mathit{ctx}$ and $(a, b, c)$.
+    \item If moreover~$\delta$ is the degree of~$\mathit{cs}$ and $\delta \ge 5$, then
+      $\mathrm{RowAdmits}$ holds for~$\mathit{ctx}$, its word primes and $(a, b, c)$.
+    \item If~$\delta$ is the degree of~$\mathit{cs}$, $\delta \ge 5$ and $b^2 \ne 4ac$, then
+      $\mathrm{survivorTest}(\mathit{ctx}, a, b, c)$ holds.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{def:TwoAdic.Sound, lem:refAdmits12_of_hasPointOver, lem:TwoAdic.sound_of_isTwoadicTable, lem:Fast.natGcd_eq_gcd, lem:Fast.admits_primeData, lem:Fast.isTwoadicTable_twoadicFor, lem:Fast.NegInterval.sum_neg_of_check, lem:Fast.not_hasPointOver_of_cutLo_le, lem:Fast.RegionEnds.toInt_cutLo}
+  (1) The intervals of the region of a context are intervals of
+  $\mathrm{negIntervals}(\mathit{cs}, H)$ as words, whatever the tuning and the estimates
+  (\lname{JPoints.Fast.mem\_region\_mkCtx}), so each passed its check
+  (Lemma~\ref{lem:Fast.NegInterval.sum_neg_of_check}), its cut in words is its cut
+  (Lemma~\ref{lem:Fast.RegionEnds.toInt_cutLo}), and no point lies over a triple of that cut
+  (Lemma~\ref{lem:Fast.not_hasPointOver_of_cutLo_le}). (2) and~(3) The word and the bit primes are
+  primes of $\mathrm{oddPrimes}$ with their tables, which decide $\mathrm{refAdmits12}$
+  (Lemma~\ref{lem:Fast.admits_primeData}) and so admit the class of the triple
+  (Lemma~\ref{lem:refAdmits12_of_hasPointOver}). The condition at~$2$ keeps it
+  (Lemmas~\ref{lem:Fast.isTwoadicTable_twoadicFor} and~\ref{lem:TwoAdic.sound_of_isTwoadicTable}),
+  a coprime triple with~$a$ and~$b$ even has~$c$ odd, and the test of the gcd computes the gcd
+  (Lemma~\ref{lem:Fast.natGcd_eq_gcd}).
+\end{proof}
+
+\begin{lemma}[The first coordinates and the rows]\label{lem:Fast.rowStep_dvd_of_hasPointOver}
+  \lean{JPoints.Fast.nodup_steps_mkCtx, JPoints.Fast.rowStep_dvd_of_hasPointOver, JPoints.Fast.isSquare_of_hasPointOver}\leanok
+  \uses{def:HasPointOver, def:Fast.mkCtx, def:Fast.search}
+  \begin{enumerate}
+    \item The primes of the steps of the rows of a context are distinct.
+    \item If~$\mathit{cs}$ has at most seven entries and degree $\delta \ge 5$ and a point lies over
+      $(a, b, c)$, $a \ge 0$, then the step $\mathrm{rowStep}(a)$ of the context divides~$b$.
+    \item If $f_6 = 0$, $f_5 = \pm 1$ and a point lies over $(a, b, c)$ with $a \ge 0$ and
+      $\gcd(a, b, c) = 1$, then~$a$ is a square.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{lem:isSquare_of_mem_kummerPoints, lem:refAdmits12_of_hasPointOver, lem:Fast.admits_primeData}
+  (1) The word primes are distinct, and the bit primes distinct and not word primes. (2) A prime of
+  the steps with $p \mid a$ and $p \nmid b$ would make $\mathrm{refAdmits12}$ false
+  (Lemma~\ref{lem:Fast.admits_primeData}), which holds for every triple over which a point lies
+  (Lemma~\ref{lem:refAdmits12_of_hasPointOver}); so each prime of the step divides~$b$, and so does
+  their product, by~(1). (3) is Lemma~\ref{lem:isSquare_of_mem_kummerPoints}.
+\end{proof}
+
+\section{The sieve of a row}\label{sec:fastRow}
+
+The sieve of a row computes the tests of Section~\ref{sec:fastSound} on machine words. The
+statements give the points of a part of a row as the bit positions of a range that the fill word,
+the masks of the ends and the word primes keep, mapped to the points that $\mathrm{survivor}$
+appends for them.
+
+\begin{lemma}[The bits of the long table]\label{lem:Fast.getLsbD_getElem_longTable}
+  \lean{JPoints.Fast.getLsbD_patternWord, JPoints.Fast.getLsbD_getElem!_longTable, JPoints.Fast.getElem_wordPrimes}\leanok
+  \uses{def:Fast.primeData, def:Fast.longTable}
+  Let the word primes be below~$64$, with class blocks of fewer than~$2^{32}$ bytes in all. In the
+  long table, the bit $\kappa < 64$ of the word $j < p + L$ of the block of $(\alpha, \beta)$,
+  $\alpha, \beta < p$, of the word prime~$p$ says whether $(\alpha, \beta, 64 j + \kappa)$ is
+  admitted modulo~$p$; the blocks of~$p$ start after those of the primes before it, at the byte that
+  $\mathrm{wordPrimes}$ records.
+\end{lemma}
+
+\begin{proof}\leanok
+  The table is a fold of the writes of the blocks into zeros, and a word is stored little-endian.
+  The pattern word of the phase~$t$ has at the bit~$\kappa$ the bit $(t + \kappa) \bmod p$ of the
+  pattern, as the product of a pattern of~$p$ bits with the word of the bits $0, p, 2p, \dots$ has
+  no carries (\lname{JPoints.Fast.testBit\_mul\_toNat\_fold\_or}).
+\end{proof}
+
+\begin{definition}[The offsets and the blocks of a row]\label{def:Fast.RowOffsets}
+  \lean{JPoints.Fast.classOffset, JPoints.Fast.RowOffsets, JPoints.Fast.ChunkOffsets, JPoints.Fast.WordPrimeBounds, JPoints.Fast.survivorPoints, JPoints.Fast.BlockSieve, JPoints.Fast.RowEdges, JPoints.Fast.inRanges}\leanok
+  \uses{def:Fast.exactPoints, def:Fast.longTable, def:Fast.mkCtx, def:Fast.blockLoop}
+  $\mathrm{classOffset}(q, a, b)$ is the class offset of the row $(a, b)$ at the word prime~$q$;
+  $\mathrm{RowOffsets}$ says that the first entries of an array are the class offsets of a row, and
+  $\mathrm{ChunkOffsets}$ that they are the offsets of the chunk from the block~$j_0$ on, of the
+  phases $(q.f + 8 j_0) \bmod p$. $\mathrm{WordPrimeBounds}$ bounds a word prime: $p \le 61$, its
+  phase below~$p$, its blocks in a long table of fewer than~$2^{31}$ bytes, at most~$128$ blocks in
+  a chunk. $\mathrm{survivorPoints}(n)$ is the list that $\mathrm{survivor}$ appends for the
+  position~$n$. $\mathrm{BlockSieve}$ says that the reads of the word primes at the offsets of a
+  chunk pass the test of $\mathrm{blockLoop}$ and give the bits~$P(k, n)$ that the first~$k$ word
+  primes keep; $\mathrm{RowEdges}$ that the masks of the first and the last block keep the
+  bits~$E(n)$ of the positions of a row; $\mathrm{inRanges}$ that a block lies in a range of the
+  region.
+\end{definition}
+
+\begin{lemma}[The offsets of the word primes]\label{lem:Fast.rowOffsets_mkCtx}
+  \lean{JPoints.Fast.wordPrimeBounds_mkCtx, JPoints.Fast.rowOffsets_mkCtx, JPoints.Fast.nextOffsets_mkCtx, JPoints.Fast.chunkOffsets_mkCtx, JPoints.Fast.chunkOffsets_zero_mkCtx, JPoints.Fast.blockSieve_mkCtx}\leanok
+  \uses{def:Fast.primeData, def:Fast.mkCtx, def:Fast.row, def:Fast.RowOffsets}
+  Let $H \le \mathrm{maxSearchHeight}$ and $0 \le a \le H$. For the context of a search:
+  \begin{enumerate}
+    \item the word primes satisfy $\mathrm{WordPrimeBounds}$;
+    \item for $|b| \le H$, $\mathrm{rowOffsets}$ computes the class offsets of the row $(a, b)$;
+    \item if an array holds the class offsets of the row $(a, b)$, $m \le H$, and the array of the
+      increments of the step~$m$ has room for them and fewer than~$2^{32}$ entries, then
+      $\mathrm{nextOffsets}$ computes those of the row $(a, b + m)$;
+    \item from the class offsets, $\mathrm{chunkOffsets}$ computes the offsets of the chunk
+      $c \ge 1$, and the offsets of the chunk~$0$ are the class offsets;
+    \item at the offsets of a chunk, the reads of the word primes satisfy $\mathrm{BlockSieve}$,
+      with $P(k, n)$ saying that the first~$k$ word primes admit $(a, b, n - c_{\mathrm{off}})$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{lem:Fast.getLsbD_getElem_longTable}
+  (1) The word primes are at most~$61$ and a chunk has at most~$128$ blocks, so that the long table
+  has fewer than~$2^{31}$ bytes; so the offsets, their sums with the increments and the ends of the
+  blocks of a class lie below~$2^{32}$, and their arithmetic in \verb|UInt32| and \verb|USize| is
+  exact. (2) to~(4) follow; the class of $(a, b + m)$ lies $m \bmod p$ blocks after that of
+  $(a, b)$, less~$p$ blocks past the end of the blocks of $a \bmod p$. The increments are read by
+  \lname{JPoints.Fast.get32}, which compares the index with the size of the array as a \verb|USize|,
+  on a platform of~$32$ bits the size modulo~$2^{32}$: for~$2^{32}$ entries or more it could
+  read~$0$, hence the hypothesis, which the array of the search, of three entries for each word
+  prime, meets. (5) The words read for a block are those of its phase in the class block
+  (Lemma~\ref{lem:Fast.getLsbD_getElem_longTable}), inside the table.
+\end{proof}
+
+\begin{lemma}[The blocks, the runs and the chunks]\label{lem:Fast.toList_blockLoop}
+  \lean{JPoints.Fast.PrimeData.admitsWords_bitResidues, JPoints.Fast.bitPassWords_eq_bitPass, JPoints.Fast.toList_bitsLoop, JPoints.Fast.toList_blockBits, JPoints.Fast.toList_blockLoop, JPoints.Fast.toList_runBlocks, JPoints.Fast.toList_runLoop, JPoints.Fast.toList_chunkLoop}\leanok
+  \uses{def:Fast.primeData, def:Fast.mkCtx, def:Fast.blockLoop, def:Fast.row, def:Fast.RowOffsets}
+  Let~$\phi$ be the fill word of a row and~$K$ the number of the word primes, and in~(2) to~(4) let
+  the reads of the word primes satisfy $\mathrm{BlockSieve}$ with~$P$ and the masks
+  $\mathrm{RowEdges}$ with~$E$.
+  \begin{enumerate}
+    \item If the primes of the tables are positive and below~$256$ and~$a$, $b + H$ and
+      $c + c_{\mathrm{off}}$ lie in $[0, 2^{32})$, then the test of a prime in words, with the
+      residues of $\mathrm{bitResidues}$, is $\mathrm{admits}(a, b, c)$, and $\mathrm{bitPassWords}$
+      is $\mathrm{bitPass}$.
+    \item $\mathrm{bitsLoop}$ and $\mathrm{blockBits}$ append the points $\mathrm{survivorPoints}$
+      of the set bits of a word and of a block, in increasing order.
+    \item For~$m$ blocks of a chunk from the block~$j$ on, $\mathrm{blockLoop}$ and
+      $\mathrm{runBlocks}$ append the points $\mathrm{survivorPoints}(n)$ of the positions
+      $512 j \le n < 512 (j + m)$ with the bit $n \bmod 64$ of~$\phi$, $E(n)$ and $P(K, n)$, in
+      increasing order.
+    \item $\mathrm{runLoop}$ does so for the blocks of a chunk from~$j$ on, without those in the
+      ranges of the region, and $\mathrm{chunkLoop}$ for the chunks of a row whose offsets satisfy
+      $\mathrm{BlockSieve}$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}\leanok
+  (1) The residues of~$-H$ and~$-c_{\mathrm{off}}$ turn~$b + H$ and $c + c_{\mathrm{off}}$ into~$b$
+  and~$c$ modulo~$p$, a product with an inverse has the residue of the product, and no sum or
+  product of these words reaches~$2^{64}$. (2) The lowest set bit is the count of the trailing zeros
+  (\lname{JPoints.Fast.toNat\_ctz}), and $x \mathbin{\&} (x - 1)$ clears it
+  (\lname{JPoints.Fast.getLsbD\_and\_sub\_one}). (3) By the induction of $\mathrm{blockLoop}$: after
+  the word prime~$k$ the eight words hold the bits of~$\phi$, of the masks and of the first~$k + 1$
+  word primes, as~$\mathrm{rd64}$ reads the bits of eight bytes
+  (\lname{JPoints.Fast.getLsbD\_rd64}). (4) The ends that \lname{JPoints.Fast.skipEnd} finds skip
+  only blocks in a range, and the starts that \lname{JPoints.Fast.nextStart} finds end the runs at
+  the next range.
+\end{proof}
+
+\begin{lemma}[The sieve of a row]\label{lem:Fast.row_toList}
+  \lean{JPoints.Fast.row_toList, JPoints.Fast.rowOffsets_row}\leanok
+  \uses{def:orderedTriples, def:Fast.exactPoints, def:Fast.mkCtx, def:Fast.row, def:Fast.RowOffsets, def:Fast.RowAdmits}
+  For the context of a search with $H \le \mathrm{maxSearchHeight}$, let $0 \le a \le H$,
+  $|b| \le H$, and let the first entries of~$\mathit{co}$ be the class offsets of the row $(a, b)$.
+  There is a test~$\beta$ that holds for every~$c$ with $|c| \le H$ and $\mathrm{RowAdmits}$, such
+  that the sieve of the row appends
+  \[ \mathrm{flatMap}\bigl(\mathrm{exactPoints}(\mathit{cs}, H, \mathit{all}, W, a, b, \cdot),\
+     \mathrm{filter}(c \mapsto \beta(c) \wedge \mathrm{survivorTest}(a, b, c),\
+     \mathrm{intRange}(H))\bigr)\,; \]
+  and it leaves the class offsets of the row in its array.
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{lem:Fast.NegInterval.sum_neg_of_check, lem:Fast.RegionEnds.toInt_cutLo, lem:Fast.rowOffsets_mkCtx, lem:Fast.toList_blockLoop}
+  For a row that the condition at~$2$ skips, no~$c$ satisfies $\mathrm{RowAdmits}$, and~$\beta$ is
+  false. Otherwise~$\beta(c)$ says that the block of~$c$ is in no range of the region, that the fill
+  word has the bit of~$c$, and that the word primes admit $(a, b, c)$: the masks keep the~$c$ with
+  $|c| \le H$, the chunks satisfy $\mathrm{BlockSieve}$ (Lemma~\ref{lem:Fast.rowOffsets_mkCtx}), and
+  Lemma~\ref{lem:Fast.toList_blockLoop} gives the points. A block of a range written for a cut holds
+  only~$c$ of the cut (\lname{JPoints.Fast.mem\_cut\_of\_writeBlocks}), as the cuts are at
+  most~$2^{62}$ in absolute value (Lemmas~\ref{lem:Fast.NegInterval.sum_neg_of_check}
+  and~\ref{lem:Fast.RegionEnds.toInt_cutLo}), so that $\mathrm{RegionAdmits}$ fails for it. The
+  ranges are written after the class offsets.
+\end{proof}
+
+\section{The assembly}\label{sec:fastAssembly}
+
+\begin{lemma}[The conic pass]\label{lem:Fast.toList_conicPass_false}
+  \lean{JPoints.Fast.toList_conicPass_false, JPoints.Fast.head?_conicPass_true}\leanok
+  \uses{def:bruteForce, def:Fast.exactPoints, def:Fast.conicPass}
+  Without its early exit, the conic pass appends the points $\mathrm{exactPoints}$ over the triples
+  of the box of the brute force on the conic, in their order; with it, its output has the same first
+  element.
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{def:mainTriples, lem:flatMap_orderedTriples, lem:Fast.natGcd_eq_gcd}
+  The triples of the box on the conic are $(0, 0, 1)$, for $H \ge 1$, and then the triples of the
+  double points row by row (Lemma~\ref{lem:flatMap_orderedTriples}), the row of~$s$ holding the~$t$
+  coprime to~$s$ with $t^2 \le H$ and $|2st| \le H$. With the early exit the loops take the same
+  steps until the output is not empty, and each step only appends.
+\end{proof}
+
+\begin{definition}[The rows off the conic]\label{def:Fast.rowThirds}
+  \lean{JPoints.Fast.rowThirds}\leanok
+  \uses{def:orderedTriples}
+  $\mathrm{rowThirds}(H, a, b)$ lists, increasing, the $c \in [-H, H]$ with $b^2 \ne 4ac$,
+  $\gcd(a, b, c) = 1$ and the first nonzero of $a, b, c$ positive.
+\end{definition}
+
+\begin{lemma}[The rows of the brute force]\label{lem:Fast.flatMap_filter_boxTriples}
+  \lean{JPoints.Fast.flatMap_filter_boxTriples, JPoints.filter_intRange_dvd, JPoints.filter_intRange_dvd_pos, JPoints.Fast.map_range_of_firstRow_eq}\leanok
+  \uses{def:orderedTriples, def:bruteForce, def:Fast.search, def:Fast.rowThirds}
+  \begin{enumerate}
+    \item The triples of the box of the brute force off the conic are, in their order, the
+      $(a, b, c)$ with $c \in \mathrm{rowThirds}(H, a, b)$, for $0 \le a \le H$ and $|b| \le H$.
+    \item For $m > 0$, the multiples of~$m$ in $[-H, H]$ are the~$i m$ with
+      $|i| \le \lfloor H/m \rfloor$, and the positive ones the $(i + 1) m$ with
+      $i < \lfloor H/m \rfloor$.
+    \item The rows of the first coordinate~$a$ from $\mathrm{firstRow}(H, a, m)$ by the step $m > 0$
+      are the multiples~$b$ of~$m$ in $[-H, H]$ in increasing order, for $a = 0$ those with
+      $b > 0$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}\leanok
+  (1) The box is a concatenation over~$a$, $b$ and~$c$, with which its filters commute. (2) The
+  multiples form an arithmetic progression, and~(3) follows.
+\end{proof}
+
+\begin{lemma}[The search lists the points of the brute force]\label{lem:Fast.toList_search}
+  \lean{JPoints.Fast.toList_search}\leanok
+  \uses{def:bruteForce, def:Fast.mkCtx, def:Fast.search}
+  If~$\mathit{cs}$ has at most seven entries and degree at least~$5$ and
+  $H \le \mathrm{maxSearchHeight}$, then for every tuning~$\mathit{tu}$ the list of
+  $\mathrm{search}(\mathit{cs}, H, \mathit{all}, W, \mathit{tu})$ is
+  $\mathrm{bruteForce}(\mathit{cs}, H, \mathit{all}, W)$.
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{def:HasPointOver, def:Fast.rowThirds, lem:List.flatMap_filter_of_ne, lem:Fast.hasPointOver_of_exactPoints_ne_nil, lem:Fast.rowAdmits_of_hasPointOver, lem:Fast.rowStep_dvd_of_hasPointOver, lem:Fast.rowOffsets_mkCtx, lem:Fast.row_toList, lem:Fast.toList_conicPass_false, lem:Fast.flatMap_filter_boxTriples}
+  The brute force lists the points over the triples on the conic, which the conic pass appends
+  (Lemma~\ref{lem:Fast.toList_conicPass_false}), and then those over the rows off the conic
+  (Lemma~\ref{lem:Fast.flatMap_filter_boxTriples}); every row has $0 \le a \le 2^{26}$ and
+  $|b| \le 2^{26}$. The sieve of the row $(a, b)$ lists the points over the~$c$ that~$\beta$ and
+  $\mathrm{survivorTest}$ keep (Lemma~\ref{lem:Fast.row_toList}); a triple of
+  $\mathrm{rowThirds}(H, a, b)$ whose exact check lists a point carries one
+  (Lemma~\ref{lem:Fast.hasPointOver_of_exactPoints_ne_nil}), which both tests keep
+  (Lemma~\ref{lem:Fast.rowAdmits_of_hasPointOver}), so Lemma~\ref{lem:List.flatMap_filter_of_ne}(2)
+  gives the points over $\mathrm{rowThirds}(H, a, b)$. The class offsets of each row are in its
+  array: computed for the first row of~$a$, kept by the row and moved to the next
+  (Lemmas~\ref{lem:Fast.rowOffsets_mkCtx} and~\ref{lem:Fast.row_toList}). The rows of~$a$ are the
+  multiples of its step (Lemma~\ref{lem:Fast.flatMap_filter_boxTriples}); the other rows, and for a
+  quintic with $f_5 = \pm 1$ the first coordinates that are not squares, carry no point
+  (Lemma~\ref{lem:Fast.rowStep_dvd_of_hasPointOver}), and
+  Lemma~\ref{lem:List.flatMap_filter_of_ne}(1) removes both filters.
+\end{proof}
+
+\begin{lemma}[The search for the first point]\label{lem:Fast.searchFirst_eq_head}
+  \lean{JPoints.Fast.head?_rowsFirst, JPoints.Fast.head?_mainFirst, JPoints.Fast.searchFirst_eq_head?}\leanok
+  \uses{def:orderedTriples, def:bruteForce, def:Fast.exactPoints, def:Fast.mkCtx, def:Fast.row, def:Fast.search, def:Fast.fastPointsWith, def:Fast.RowOffsets, def:Fast.rowThirds}
+  Under the hypotheses of Lemma~\ref{lem:Fast.toList_search}, the loops over the rows and over the
+  first coordinates with their early exits have the first points of the loops without them, and
+  $\mathrm{searchFirst}(\mathit{cs}, H, \mathit{all}, W, \mathit{tu})$ is the first element of
+  $\mathrm{bruteForce}(\mathit{cs}, H, \mathit{all}, W)$.
+\end{lemma}
+
+\begin{proof}\leanok
+  \uses{def:HasPointOver, lem:List.flatMap_filter_of_ne, lem:Fast.hasPointOver_of_exactPoints_ne_nil, lem:Fast.rowAdmits_of_hasPointOver, lem:Fast.rowStep_dvd_of_hasPointOver, lem:Fast.rowOffsets_mkCtx, lem:Fast.row_toList, lem:Fast.toList_conicPass_false, lem:Fast.flatMap_filter_boxTriples}
+  Until the output is not empty, a loop with its early exit takes the steps of the loop without it,
+  which only append. The conic pass with its early exit has the first point of the conic pass
+  (Lemma~\ref{lem:Fast.toList_conicPass_false}); when there is none, the main pass with its early
+  exit has the first point of the main pass, which lists the points of the brute force off the conic
+  for every tuning, as in the proof of Lemma~\ref{lem:Fast.toList_search}.
+\end{proof}
+
+\section{Remarks on the formalization}\label{sec:fastRemarks}
+
+\emph{Machine words.} The search computes the rows and the tables in \verb|UInt64| words, reads the
+tables as byte arrays eight bytes at a time at indices of type \verb|USize| whose bounds are proved,
+so that no test is left in the reads, and computes the offsets in \verb|UInt32| and the cuts in
+\verb|Int64|. The theorems rest on this arithmetic being exact, which the proofs derive from
+$H \le 2^{26}$: the bit positions of a row stay below~$2^{32}$, the offsets too, as the long table
+has fewer than~$2^{31}$ bytes (Lemma~\ref{lem:Fast.rowOffsets_mkCtx}), the tests of the bit primes
+take words below~$2^{32}$ and primes below~$256$ (Lemma~\ref{lem:Fast.toList_blockLoop}), and the
+products of a cut are at most~$2^{61}$ in absolute value
+(Lemma~\ref{lem:Fast.RegionEnds.toInt_cutLo}). A read of $\mathrm{blockLoop}$ whose test of its
+offset failed would be skipped, which only keeps more bits; the proofs show that no test fails. Of
+\verb|USize| the proofs assume only what Lean core guarantees, at least~$32$ bits.
+
+\emph{Plain code.} The fast search imports only Lean core, \verb|Std| and the model, and
+\verb|FastMain.lean| only the fast search and the model, which \verb|scripts/check_layout.py|
+checks; the fast search has no \verb|partial|, \verb|unsafe|, \verb|implemented_by| or
+\verb|extern|, so that the compiled program runs the definitions that the proofs see. Its loops are
+recursive functions with structural recursion or a measure, and its proofs inductions over them,
+with equations for the points that each loop appends, not contracts of the program logic. The arrays
+of the points and of the offsets are threaded through the loops, so that they are updated in place
+(\lname{Array.markLinear}).
+
+\emph{What is not verified.} The theorems are about the lists of the points of
+$\mathrm{fastPointsWith}$ and $\mathrm{fastFirstWith}$ on the curve searched, taken back. That
+\verb|j-points-lean| reads its command line as \jpoints{} reads the coefficients, the height bound
+and the options \verb|-a|, \verb|-w| and \verb|-1|, and prints each point as the line that
+\jpoints{} prints under \verb|-q|, is not proved, nor that Lean's compiler and runtime run the
+definitions as they are. \verb|scripts/fasttest.py| compares \verb|j-points-lean| with \jpoints{}
+under \verb|-q|, line by line, on the test curves of the C repository with five sets of options, with
+Lean's runtime set to stop at a panic and at a copy of an array that the search updates in place.
+
+\formalnote{The fast search models no C code: its declarations have no paragraphs \texttt{C:}, and
+the record of the correspondence (Chapter~\ref{chap:ccode}) does not cover it.}

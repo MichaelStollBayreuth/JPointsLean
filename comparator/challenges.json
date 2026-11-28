@@ -11,7 +11,11 @@
     "challenge_run_eq_of_readInput_eq_ok_of_quiet",
     "challenge_eq_firstIf_orderedPoints_of_run_eq",
     "challenge_mem_iff_isPoint_of_run_eq",
-    "challenge_nodup_of_run_eq"
+    "challenge_nodup_of_run_eq",
+    "challenge_fastPointsWith_eq_bruteForce",
+    "challenge_fastFirstWith_eq_head?",
+    "challenge_orderedPoints_eq_map_fastPointsWith",
+    "challenge_head?_orderedPoints_eq_map_fastFirstWith"
   ],
   "permitted_axioms": [
     "propext",

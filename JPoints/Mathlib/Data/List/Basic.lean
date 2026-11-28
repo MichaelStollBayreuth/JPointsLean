@@ -12,22 +12,28 @@ public import Mathlib.Data.List.Basic
 
 Candidates for `Mathlib.Data.List.Basic`: filtering a list before `List.flatMap f` changes nothing
 when every element `x` with `f x ≠ []` passes the filter, the counterpart of
-`Finset.prod_filter_of_ne`, next to `List.flatMap_congr`; two filters, one finer than the
-other, give the same `List.flatMap f` when the elements that pass the coarser one with `f x ≠ []`
-pass the finer one; and the parts of two lists before the first occurrence of a separator are
-equal when the lists are, next to `List.append_cons_inj_of_notMem`.
+`Finset.prod_filter_of_ne`, next to `List.flatMap_congr`; two filters, one finer than the other,
+give the same `List.flatMap f` when the elements that pass the coarser one with `f x ≠ []` pass the
+finer one; a `List.flatMap` of a function that is `[]` off a test `p` is that of the filter by `p`;
+a left fold whose steps each append to a list of the state, while they keep a property of it,
+appends the lists of all its steps, in the section on `List.foldl`, next to `List.foldl_hom₂` (a
+consequence of `List.foldl_rel` of Lean core); and the parts of two lists before the first
+occurrence of a separator are equal when the lists are, next to `List.append_cons_inj_of_notMem`.
 
 ## Main statements
 
 * `List.flatMap_filter_of_ne`: a filter before `List.flatMap` that changes nothing.
 * `List.flatMap_filter_eq_flatMap_filter_of_ne`: a finer filter before `List.flatMap` that changes
   nothing.
+* `List.flatMap_ite_nil`: a `List.flatMap` of a function that is `[]` off a test.
+* `List.foldl_eq_append_flatMap`: a left fold whose steps each append to a list of the state.
 * `List.append_cons_inj_of_notMem_left`: two lists split at the first occurrence of a separator.
 
 ## Implementation notes
 
-The two statements on `List.flatMap` are taken from `Ratpoints/Mathlib/Data/List/Basic.lean` of
-RatpointsLean (<https://github.com/MichaelStollBayreuth/RatpointsLean>).
+The statements `List.flatMap_filter_of_ne` and `List.flatMap_filter_eq_flatMap_filter_of_ne` are
+taken from `Ratpoints/Mathlib/Data/List/Basic.lean` of RatpointsLean
+(<https://github.com/MichaelStollBayreuth/RatpointsLean>).
 -/
 
 @[expose] public section
@@ -58,6 +64,23 @@ theorem flatMap_filter_eq_flatMap_filter_of_ne {l : List α} {p q : α → Bool}
     rw [filter_filter]
     exact filter_congr fun x hx ↦ by cases h : p x <;> simp [h, hpq x hx]
   rw [this, flatMap_filter_of_ne fun x hx ↦ hqp x (mem_filter.mp hx).1 (mem_filter.mp hx).2]
+
+/-- A `List.flatMap` whose function is `[]` off `p` is the `List.flatMap` of the filter by `p`. -/
+theorem flatMap_ite_nil (l : List α) (p : α → Bool) (f : α → List β) :
+    l.flatMap (fun a ↦ if p a then f a else []) = (l.filter p).flatMap f := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => by_cases h : p a <;> simp [h, ih]
+
+/-- A left fold whose steps each append `g a` to the list `f s` of the state `s`, from every state
+with the property `P`, which they keep, appends the `g a` of the whole list (`List.foldl_rel` for
+the relation `P c ∧ f c = c'`). -/
+theorem foldl_eq_append_flatMap {σ : Type*} {F : σ → α → σ} (f : σ → List β) {g : α → List β}
+    {P : σ → Prop} {l : List α} (hP : ∀ a ∈ l, ∀ s, P s → P (F s a))
+    (h : ∀ a ∈ l, ∀ s, P s → f (F s a) = f s ++ g a) {s : σ} (hs : P s) :
+    f (l.foldl F s) = f s ++ l.flatMap g :=
+  (foldl_rel (r := fun c c' ↦ P c ∧ f c = c') ⟨hs, rfl⟩ fun a ha c _ hc ↦
+    ⟨hP a ha c hc.1, by rw [h a ha c hc.1, hc.2]⟩).2.trans foldl_append_eq_append
 
 /-- Two lists that are each a part `l₁`, `l₂` without the separator `a`, then `a` and a rest, are
 equal exactly when the parts and the rests are; compare `List.append_cons_inj_of_notMem`, where the

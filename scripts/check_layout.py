@@ -8,14 +8,17 @@ Prints `FAIL <rule> <file>:<line>: <text>` for every violation and exits 1 if th
 - Imports. The model (`JPoints/Model`) imports only Lean core and `Std`; the specification
   (`JPoints/Spec`) only Mathlib, so that it can be read without the model; the candidates for
   Mathlib (`JPoints/Mathlib`) only Mathlib and its dependencies; `comparator/Challenge.lean` only
-  Mathlib and the model (it restates the specification); the root of the executable
-  (`ModelMain.lean`) only the model.
-- Roots. The part roots `JPoints/Model.lean`, `JPoints/Spec.lean` and `JPoints/Proof.lean` import,
-  directly or not, every module of their folder, so that `lake build JPointsModel` builds the
-  whole model and `scripts/Correspondence.lean` sees every declaration of it.
-- The model is plain executable code that the proofs are about: no experimental options, and no
-  `partial`, `unsafe`, `implemented_by` or `extern`, which would let the executable run code that
-  the proofs do not see.
+  Mathlib, the model and the fast search (it restates the specification); the roots of the
+  executables of the model (`ModelMain.lean`, `BruteMain.lean`) only the model; the fast search
+  (`JPoints/Fast`) and the root of its executable (`FastMain.lean`) only the model and the fast
+  search, so that they are built without Mathlib.
+- Roots. The part roots `JPoints/Model.lean`, `JPoints/Spec.lean`, `JPoints/Proof.lean` and
+  `JPoints/Fast.lean` import, directly or not, every module of their folder, so that, for one,
+  `lake build JPointsModel` builds the whole model and `scripts/Correspondence.lean` sees every
+  declaration of it.
+- The model and the fast search are plain executable code: no experimental options, and no
+  `partial`, `unsafe`, `implemented_by` or `extern`, which would let the executables run code
+  that the proofs do not see.
 - Axioms: no `native_decide`, `decide +native`, `bv_decide`, `bv_check` or `ofReduceBool`
   anywhere, since each adds an axiom that comparator rejects.
 
@@ -40,10 +43,12 @@ ALLOWED = {
     'model': ['Init', 'Std', 'JPoints.Model'],
     'spec': ['Init', 'Std', 'Mathlib', 'JPoints.Spec'],
     'mathlib': ['Init', 'Std', 'Lean', 'Batteries', 'Qq', 'Aesop', 'Mathlib', 'JPoints.Mathlib'],
-    'challenge': ['Init', 'Std', 'Mathlib', 'JPoints.Model'],
+    'challenge': ['Init', 'Std', 'Mathlib', 'JPoints.Model', 'JPoints.Fast'],
     'main': ['Init', 'Std', 'JPoints.Model'],
+    'fast': ['Init', 'Std', 'JPoints.Model', 'JPoints.Fast'],
+    'fastmain': ['Init', 'Std', 'JPoints.Model', 'JPoints.Fast'],
 }
-EXECUTABLE_ROOTS = ('ModelMain.lean', 'BruteMain.lean')
+EXECUTABLE_ROOTS = ('ModelMain.lean', 'BruteMain.lean', 'FastMain.lean')
 FORBIDDEN_EVERYWHERE = [
     ('axiom', r'\bnative_decide\b|\bdecide\s*\+native\b|\bbv_decide\b|\bbv_check\b|ofReduceBool'),
 ]
@@ -70,6 +75,10 @@ def part_of(path):
         return 'mathlib'
     if rel == 'comparator/Challenge.lean':
         return 'challenge'
+    if rel == 'JPoints/Fast.lean' or rel.startswith('JPoints/Fast/'):
+        return 'fast'
+    if rel == 'FastMain.lean':
+        return 'fastmain'
     if rel in EXECUTABLE_ROOTS:
         return 'main'
     return None
@@ -101,12 +110,12 @@ def main():
                 if part and not allowed(m.group(1), ALLOWED[part]):
                     fail(f'import-{part}', path, i, raw[i])
             rules = FORBIDDEN_EVERYWHERE
-            if part == 'model':
+            if part in ('model', 'fast', 'fastmain'):
                 rules = rules + FORBIDDEN_IN_MODEL
             for rule, pat in rules:
                 if re.search(pat, line):
                     fail(rule, path, i, raw[i])
-    for root in ('JPoints.Model', 'JPoints.Spec', 'JPoints.Proof'):
+    for root in ('JPoints.Model', 'JPoints.Spec', 'JPoints.Proof', 'JPoints.Fast'):
         seen, todo = set(), [root]
         while todo:
             mod = todo.pop()
