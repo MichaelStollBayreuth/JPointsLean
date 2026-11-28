@@ -6,19 +6,14 @@ Authors: Michael Stoll
 module
 
 public import JPoints.Fast.Search
-public import JPoints.Proof.Admits
 public import JPoints.Proof.Reference
-public import Mathlib.Algebra.Field.ZMod
 
-import JPoints.Mathlib.Data.ZMod.Basic
 import JPoints.Proof.BruteForce
 import JPoints.Proof.Containers
 import JPoints.Proof.DoubleSieve
 import JPoints.Proof.FastTables
-import JPoints.Proof.Kummer
 import JPoints.Proof.Order
 import JPoints.Proof.Reduction
-import Mathlib.Algebra.Order.Ring.Abs
 
 /-!
 # The conic pass of the fast search
@@ -49,8 +44,6 @@ which only append, so that it has the first point of the full pass
 * `JPoints.Fast.natGcd_eq_gcd`: Euclid's algorithm of the fast search computes the gcd.
 * `JPoints.Fast.hasPointOver_of_exactPoints_ne_nil`: a point lies over a triple whose exact check
   lists a point.
-* `JPoints.refHasInfinity_of_isSquare_sexticForm`: a square `F(t, s)` with `p ∣ s` coprime to `t`
-  makes the curve have points at infinity modulo `p`.
 * `JPoints.Fast.conicAdmits_conicPrimes_of_exactPoints_ne_nil`,
   `JPoints.Fast.conicSkips_conicPrimes_eq_false_of_exactPoints_ne_nil`: the sieve and the skip of
   the conic pass keep every pair with a point.
@@ -62,28 +55,6 @@ which only append, so that it has the first point of the full pass
 @[expose] public section
 
 namespace JPoints
-
-/-! ### The squares modulo a prime -/
-
-/-- The value of `t / s` modulo a prime `p ∤ s`, by the inverse of `JPoints.refInverse`. -/
-theorem val_intCast_div_natCast {p : ℕ} [Fact p.Prime] {s : ℕ} (hs : (s : ZMod p) ≠ 0) (t : ℤ) :
-    ((t : ZMod p) / s).val = (t % p).toNat * refInverse p (s % p) % p := by
-  rw [← ZMod.val_natCast p s, refInverse_val hs, ← ZMod.val_intCast_eq_toNat_emod,
-    ← ZMod.val_mul, div_eq_mul_inv]
-
-/-- A square `F(t, s)` with `p ∣ s` coprime to `t` makes the leading coefficient `f₆` a square
-modulo the odd prime `p`, since `F(t, s) ≡ f₆ t⁶`: the curve has points at infinity modulo `p`. -/
-theorem refHasInfinity_of_isSquare_sexticForm {p : ℕ} [Fact p.Prime] (hp2 : p ≠ 2) {cs : List ℤ}
-    {s t : ℤ} (hst : Int.gcd s t = 1) (hps : (p : ℤ) ∣ s)
-    (h : IsSquare (sexticForm (cs.getD · 0) t s)) : refHasInfinity cs p = true := by
-  have hs : (s : ZMod p) = 0 := (ZMod.intCast_zmod_eq_zero_iff_dvd s p).mpr hps
-  have ht : (t : ZMod p) ≠ 0 := (isCoprime_zero_left.mp (by
-    simpa [hs] using (Int.isCoprime_iff_gcd_eq_one.mpr hst).map (Int.castRingHom (ZMod p)))).ne_zero
-  rw [refHasInfinity, refIsSquare_eq hp2, decide_eq_true_iff]
-  have h' := h.map (Int.castRingHom (ZMod p))
-  simp only [eq_intCast, cast_sexticForm, hs, Finset.sum_range_succ, Finset.sum_range_zero] at h'
-  convert h'.div (IsSquare.sq ((t : ZMod p) ^ 3)) using 1
-  field
 
 namespace BruteForce
 
@@ -155,7 +126,7 @@ private theorem refIsFSquare_of_exactPoints_ne_nil {cs : List ℤ} {H : ℕ} {al
   have hs' : (s : ZMod p) ≠ 0 := by rwa [ne_eq, ZMod.natCast_eq_zero_iff]
   have := refIsFSquare_of_isSquare (ne_two_of_mem_oddPrimes hp) (b := s) (c := t) (mod_cast hs')
     ((isSquare_sexticForm_of_exactPoints_ne_nil hs h).map (Int.castRingHom (ZMod p)))
-  rwa [Int.cast_natCast, val_intCast_div_natCast hs'] at this
+  rwa [val_intCast_div_intCast (mod_cast hs'), ← Int.natCast_mod, Int.toNat_natCast] at this
 
 /-- The sieve of the conic pass keeps every coprime pair `(s, t)` with `s > 0` and a point over the
 triple `(s², 2 s t, t²)`: the tables of `JPoints.Fast.conicPrimes` are those of

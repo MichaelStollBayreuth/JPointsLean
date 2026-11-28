@@ -11,11 +11,9 @@ public import JPoints.Proof.TwoAdic
 import JPoints.Mathlib.Algebra.BigOperators.Associated
 import JPoints.Mathlib.Data.Int.GCD
 import JPoints.Mathlib.Data.List.GetD
-import JPoints.Proof.BruteForce
 import JPoints.Proof.FastConic
 import JPoints.Proof.FastRegion
 import JPoints.Proof.FastTables
-import JPoints.Proof.Order
 import JPoints.Proof.Poly
 import JPoints.Proof.Quintic
 import JPoints.Proof.Sound

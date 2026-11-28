@@ -11,6 +11,7 @@ public import Mathlib.Data.Nat.Factorization.Defs
 
 import JPoints.Mathlib.Algebra.GCDMonoid.Nat
 import JPoints.Mathlib.Data.Nat.Factorization.Defs
+import JPoints.Proof.Kummer
 import JPoints.Proof.Order
 import JPoints.Proof.Reduction
 import Mathlib.Data.Nat.Prime.Int

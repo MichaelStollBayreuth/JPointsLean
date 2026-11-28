@@ -16,21 +16,22 @@ and `Array.replicate`, an array determined by its entries read by `getElem!`, th
 loop of `Array.set!`, flags set twice, the first entries of the list of an array, the list of an
 array read by `List.getD`, the entries read by `Array.uget` and written by `Array.uset`, the size as
 a `USize`), byte arrays (the bytes after `ByteArray.set!`, a loop of writes or a fold, the reads by
-`uget`, the writes by `uset`, the size as a `USize`, the size and the bytes after
-`ByteArray.copySlice`), natural numbers (a step of Horner's rule, the residue by one conditional
-subtraction, the residue that completes a sum to a multiple, the next position in a ring, the
-remainder and the quotient by a reciprocal, the multiples and the quotients rounded up, the quotient
-of `a b + c` by `b`, the positions of the entries of tables of blocks, the values of a loop with a
-step, the binary logarithm of `2 ^ n k` beside core's `Nat.log2_two_mul`), lists (a list read by its
-indices, tests that agree on a list, two filters of a list in order, the numbers below a bound in a
-residue class, the array of a list of values, the numbers below `k m` by blocks of `k`, a filter of
-a range that keeps only a window, a fold that counts), ranges (the list of a loop over `[a:m]` and
-its cursor, the lists of the loops over `[0:n:2]` and `[1:m:2]`), integers (residues, the residue of
-`n i + t`, the halving shift and the odd parts, the Euclidean remainder by its bounds, the quotient
-rounded up, the list of a range from `1`, the step of a loop that lowers a degree, the remainder of
-C, which truncates, against the Euclidean one, the test `!=` of natural numbers as integers), the
-invariants of the loops with an early return, strings (the concatenation of the texts of a list) and
-`Except`. The lemmas on words are in `JPoints.Proof.Bits`.
+`uget`, the writes by `uset`, the size as a `USize`, the size of an empty array with a capacity, the
+size and the bytes after `ByteArray.copySlice` within the array or at its end), natural numbers (a
+step of Horner's rule, the residue by one conditional subtraction, the residue that completes a sum
+to a multiple, the next position in a ring, the remainder and the quotient by a reciprocal, the
+multiples and the quotients rounded up, the quotient of `a b + c` by `b`, the positions of the
+entries of tables of blocks, the values of a loop with a step, the binary logarithm of `2 ^ n k`
+beside core's `Nat.log2_two_mul`), lists (a list read by its indices, tests that agree on a list,
+two filters of a list in order, the numbers below a bound in a residue class, the array of a list of
+values, the numbers below `k m` by blocks of `k`, a filter of a range that keeps only a window, a
+fold that counts), ranges (the list of a loop over `[a:m]` and its cursor, the lists of the loops
+over `[0:n:2]` and `[1:m:2]`), integers (residues, the residue of a product as a natural number, the
+residue of `n i + t`, the halving shift and the odd parts, the Euclidean remainder by its bounds,
+the quotient rounded up, the list of a range from `1`, the step of a loop that lowers a degree, the
+remainder of C, which truncates, against the Euclidean one, the test `!=` of natural numbers as
+integers), the invariants of the loops with an early return, strings (the concatenation of the texts
+of a list) and `Except`. The lemmas on words are in `JPoints.Proof.Bits`.
 
 ## Implementation notes
 
@@ -681,6 +682,13 @@ namespace Int
 
 theorem toNat_emod_lt (a : Int) {p : Nat} (hp : 0 < p) : (a % (p : Int)).toNat < p :=
   (toNat_lt' hp).mpr (emod_lt_of_pos a (by lia))
+
+/-- The residue modulo `n` of the product of a natural number `m` and a nonnegative integer `x`,
+in natural numbers. -/
+theorem toNat_natCast_mul_emod {m : Nat} {x : Int} (hx : 0 ≤ x) (n : Nat) :
+    ((m : Int) * x % (n : Int)).toNat = m * x.toNat % n := by
+  rw [toNat_emod (Int.mul_nonneg (natCast_nonneg m) hx) (natCast_nonneg n),
+    toNat_mul (natCast_nonneg m) hx, toNat_natCast, toNat_natCast]
 
 theorem shiftRight_one_eq_ediv_two (x : Int) : x >>> 1 = x / 2 := by
   simp [shiftRight_eq_div_pow]
