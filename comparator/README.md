@@ -106,7 +106,7 @@ brute-force reference itself.
   searched, taken back to the curve given, so that `j-points-lean` finds the first of them under
   `-1`.
 
-On 2026-11-28 `lake comparator --paranoid` accepted the fourteen statements, with Lean's kernel and
+On 2026-12-24 `lake comparator --paranoid` accepted the fourteen statements, with Lean's kernel and
 the five external checkers.
 
 Comparator certifies these statements and their proofs; it does not certify that the executables

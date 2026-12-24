@@ -97,7 +97,7 @@ itself.
 Comparator certifies fourteen statements: the four theorems on the program under `-q`, the points of
 the specification and their distinctness, four on the brute-force reference, and four on the fast
 search `j-points-lean` (for every tuning it lists the points of the brute-force reference, under
-`-1` the first of them, and so the points of the specification in their order); on 2026-11-28
+`-1` the first of them, and so the points of the specification in their order); on 2026-12-24
 `lake comparator --paranoid` accepted them, with Lean's kernel and the five external checkers
 (`comparator/README.md`). The theorem on the run without `-q` is proved but not certified.
 Every theorem of the project depends on the axioms `propext`, `Classical.choice` and `Quot.sound`

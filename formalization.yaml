@@ -145,7 +145,7 @@ status:
     four of the fast search j-points-lean (for every tuning it lists the points of the brute-force
     reference, under -1 the first of them, and so the points of the specification in their order)
     they are the fourteen statements of comparator/challenges.json, which lake comparator --paranoid
-    accepted on 2026-11-28. Proved but not certified: what the program prints without -q, the report
+    accepted on 2026-12-24. Proved but not certified: what the program prints without -q, the report
     around the same points, with the numbers of the survivors and of the points found for some
     totals of its counters. Every line of code of the C files is recorded, with the declarations
     that model it or the reason for its exclusion, and CI checks the record against the C code at
