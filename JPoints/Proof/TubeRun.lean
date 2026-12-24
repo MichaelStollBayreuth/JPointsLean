@@ -175,9 +175,9 @@ theorem shift2_spec (q : Array Double) (deg : ℕ) (bm cm : Double) :
   | inv2 => Shift2RowsInvariant q deg bm cm
   all_goals first
     | rfl
-    | exact shift2ColsInvariant_step ‹_› ‹_›
+    | exact shift2ColsInvariant_step ‹_› rfl
     | exact shift2ColsInvariant_post ‹_›
-    | exact shift2RowsInvariant_step ‹_› ‹_›
+    | exact shift2RowsInvariant_step ‹_› rfl
     | exact shift2RowsInvariant_post ‹_›
 
 /-! ### `tube_sum` and `tube_eval` -/
@@ -387,7 +387,7 @@ theorem tubeEval_spec (qa : Array Double) (deg : ℕ) (x y : Double) :
 
 theorem run_tubeEval (qa : Array Double) (deg : ℕ) (x y : Double) :
     (tubeEval qa deg x y).run = tubeEvalGen qa deg x y :=
-  (tubeEval_spec qa deg x y).le_wp trivial
+  Std.WP.Id.run_of_triple (tubeEval_spec qa deg x y) trivial
 
 /-! ### The combinations `Q(±W)` and the signs -/
 
@@ -437,7 +437,7 @@ theorem run_tubeCellCombine (th th2 : Double) (p0 p1 p2 : Array Double) :
     (tubeCellCombine th th2 p0 p1 p2).run =
       (((List.range numCoeffs).map fun j ↦ p0[j]! + th * p1[j]! + th2 * p2[j]!).toArray,
         ((List.range numCoeffs).map fun j ↦ p0[j]! - th * p1[j]! + th2 * p2[j]!).toArray) :=
-  (tubeCellCombine_spec th th2 p0 p1 p2).le_wp trivial
+  Std.WP.Id.run_of_triple (tubeCellCombine_spec th th2 p0 p1 p2) trivial
 
 /-- The verdict of `JPoints.tubeCellAnalyze` from the values of its parts: whether `Q(W)` and
 `Q(-W)` have different signs throughout the cell, and whether the cell is out. -/
@@ -467,12 +467,12 @@ theorem tubeCellAnalyze_spec (th th2 : Double) (t : TubeState) (rp : Array Doubl
     simp only [Prod.ext_iff] at *
     casesm* _ ∧ _
     subst_vars
-    simp_all [tubeCellAnalyzeGen]
+    simp_all +zetaDelta [tubeCellAnalyzeGen]
 
 theorem run_tubeCellAnalyze (th th2 : Double) (t : TubeState) (rp : Array Double)
     (bm rb cm rc : Double) :
     (tubeCellAnalyze th th2 t rp bm rb cm rc).run = tubeCellAnalyzeGen th th2 t rp bm rb cm rc :=
-  (tubeCellAnalyze_spec th th2 t rp bm rb cm rc).le_wp trivial
+  Std.WP.Id.run_of_triple (tubeCellAnalyze_spec th th2 t rp bm rb cm rc) trivial
 
 end JPoints
 

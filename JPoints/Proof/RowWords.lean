@@ -105,13 +105,12 @@ theorem sievePeriod_spec (p : ℕ) : ⦃ 1 ≤ p ⦄ sievePeriod p ⦃ fun r ↦
     | exact sievePeriodInvariant_init p
     | exact SievePeriodInvariant.eq ‹_›
     | exact SievePeriodInvariant.exit ‹_›
-    | exact SievePeriodInvariant.add_of_lt_one ‹_› ‹_› ‹_›
+    | vc_leaf SievePeriodInvariant.add_of_lt_one _ _ _
 
 /-- `sieve_rowlen(p)` is `p + 1` for `p ≥ 1`. -/
 @[spec]
 theorem sieveRowlen_spec (p : ℕ) : ⦃ 1 ≤ p ⦄ sieveRowlen p ⦃ fun r ↦ r = p + 1 ⦄ := by
   vcgen [sieveRowlen]
-  exact congr($(‹_›) + 1)
 
 /-! ### Windows of a pattern -/
 
@@ -682,17 +681,17 @@ theorem initSieveRow_spec (tab help : Array UInt64) (p a b : ℕ) :
             ((a * maxTablePrime + b) * helpWidth) →
           RowWindows g p (p + 1) r.1 ((a * p + b) * (p + 1)) ⦄ := by
   vcgen [initSieveRow] invariants
-  · fun pref _ t ↦ RowCopyInvariant tab help ((a * p + b) * rowlen)
+  · fun pref _ t ↦ RowCopyInvariant tab help ((a * p + b) * (p + 1))
       ((a * maxTablePrime + b) * helpWidth) pref.length t
-  · fun pref _ t ↦ RowRepeatInvariant tab p ((a * p + b) * rowlen) pref.length t
+  · fun pref _ t ↦ RowRepeatInvariant tab p ((a * p + b) * (p + 1)) pref.length t
   all_goals try dsimp only at *
   all_goals with_reducible first
     | exact rowCopyInvariant_init _ _ _ _
     | exact rowRepeatInvariant_init _ _ _
-    | exact RowCopyInvariant.append_singleton ‹_› ‹_› ‹_› ‹_›
-    | exact RowRepeatInvariant.append_singleton ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact rotateArgs_of_rowArgs ‹_› ‹_› (RowCopyInvariant.size_eq ‹_›)
-    | vc_leaf initSieveRow_post _ _ _ _ _
+    | exact RowCopyInvariant.append_singleton ‹_› rfl ‹_› ‹_›
+    | exact RowRepeatInvariant.append_singleton ‹_› rfl ‹_› ‹_› ‹_› ‹_›
+    | exact rotateArgs_of_rowArgs ‹_› rfl (RowCopyInvariant.size_eq ‹_›)
+    | vc_leaf initSieveRow_post _ rfl _ _ _
     | exact RowArgs.one_le ‹_›
 
 /-! ### The rows of a table -/

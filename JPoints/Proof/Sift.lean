@@ -159,7 +159,7 @@ theorem IsStageSetup.wordResidues {g : SiftGlobals} {sd : SiftData} (h : IsStage
   have hp := h.three_le_pr hn
   rw [h.siftData.res0_eq hk hn, h.siftData.res_chunk hkc hn]
   refine ⟨Nat.mod_lt _ (by lia), Int.toNat_emod_lt _ (by lia), ?_⟩
-  rw [Nat.add_comm, Int.toNat_emod_add_mod _ _ (by lia), Int.natCast_mod, Int.add_emod_emod]
+  rw [Nat.add_comm, Int.toNat_emod_add_mod _ _ (by lia), Int.natCast_emod, Int.add_emod_emod]
 
 /-! ### The tests for common factors -/
 
@@ -207,7 +207,7 @@ theorem forIn_loop_shiftRight_spec (x : ℤ) :
   all_goals with_reducible first
     | exact oddPartInvariant_init ‹_›
     | vc_leaf OddPartInvariant.post _
-    | exact oddPartInvariant_step ‹_› ‹_›
+    | vc_leaf oddPartInvariant_step _ _
     | exact oddPartInvariant_exit ‹_› ‹_›
 
 /-- The invariant of the loop of `JPoints.oddGcd`, whose state is `(n, m)`: both odd and positive,
@@ -309,8 +309,8 @@ theorem forIn_loop_sub_shiftRight_spec (n m : ℤ) :
     | vc_leaf OddGcdInvariant.post _
     | exact shiftRight_one_sub_pos ‹_› ‹_›
     | exact shiftRight_one_sub_pos' ‹_› ‹_› ‹_›
-    | exact oddGcdInvariant_step ‹_› ‹_› ‹_›
-    | exact oddGcdInvariant_step' ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf oddGcdInvariant_step _ _ _
+    | vc_leaf oddGcdInvariant_step' _ _ _ _
     | exact oddGcdInvariant_exit ‹_› ‹_›
 
 /-- The binary algorithm of `JPoints.oddGcd` computes the gcd of two odd positive integers, by its
@@ -378,7 +378,7 @@ theorem relprime2_spec (n m : ℤ) :
     | exact pos_of_not_beq_zero ‹_› ‹_›
     | exact pos_of_not_beq_zero' ‹_› ‹_›
     | vc_leaf pos_and_emod_two_of_oddPart _ _
-    | exact oddGcd_beq_one_eq_decide_gcd ‹_› ‹_› ‹_› ‹_›
+    | exact oddGcd_beq_one_eq_decide_gcd ‹_› ‹_› ‹_› rfl
 
 private theorem coprimeKeeps_eq (a b c : ℤ) :
     coprimeKeeps a b c = decide (Int.gcd (Int.gcd a b) c = 1) := by
@@ -511,14 +511,14 @@ theorem relprime3_spec (a b c : ℤ) :
   vcgen [relprime3, forIn_loop_shiftRight_spec, oddGcd_spec, relprime2_spec]
   all_goals with_reducible first
     | exact false_eq_coprimeKeeps ‹_›
-    | (refine eq_coprimeKeeps_of_beq_zero ‹_› ‹_› ?_ ?_ <;> first | rfl | exact Int.natAbs_neg _)
-    | (refine eq_coprimeKeeps_of_beq_zero' ‹_› ‹_› ?_ ?_ <;> first | rfl | exact Int.natAbs_neg _)
-    | (refine eq_coprimeKeeps_of_beq_zero'' ‹_› ‹_› ?_ ?_ <;> first | rfl | exact Int.natAbs_neg _)
-    | (refine beq_one_eq_coprimeKeeps ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ?_ ?_ <;>
+    | (refine eq_coprimeKeeps_of_beq_zero ‹_› rfl ?_ ?_ <;> first | rfl | exact Int.natAbs_neg _)
+    | (refine eq_coprimeKeeps_of_beq_zero' ‹_› rfl ?_ ?_ <;> first | rfl | exact Int.natAbs_neg _)
+    | (refine eq_coprimeKeeps_of_beq_zero'' ‹_› rfl ?_ ?_ <;> first | rfl | exact Int.natAbs_neg _)
+    | (refine beq_one_eq_coprimeKeeps rfl rfl ‹_› ‹_› ‹_› ‹_› ?_ ?_ <;>
         first | rfl | exact Int.natAbs_neg _)
-    | (refine true_eq_coprimeKeeps ‹_› ‹_› ‹_› ‹_› ‹_› ?_; first | rfl | exact Int.natAbs_neg _)
+    | (refine true_eq_coprimeKeeps ‹_› rfl ‹_› ‹_› ‹_› ?_; first | rfl | exact Int.natAbs_neg _)
     | vc_leaf pos_and_emod_two_of_oddPart _ _
-    | vc_leaf pos_and_emod_two_of_gcd _ _ _
+    | vc_leaf pos_and_emod_two_of_gcd rfl _ _
     | exact lt_of_le_of_not_beq ‹_› ‹_›
     | exact lt_of_le_of_not_beq (not_lt.mp ‹_›) ‹_›
     | exact neg_pos.mpr ‹_›

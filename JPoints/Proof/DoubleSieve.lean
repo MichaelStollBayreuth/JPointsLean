@@ -498,7 +498,6 @@ theorem findDoublePointsSetup_spec (g : SiftGlobals) (skip : Bool) (ssp0 : Array
           a % sievingPrime g.pnn n = 0 ∧ g.curve.hasInfinity[g.pnn[n]!]! = false) ⦄ := by
   vcgen [findDoublePointsSetup] invariants
   · DoubleSetupInvariant g skip a
-  all_goals try dsimp only at *
   all_goals with_reducible first
     | exact DoubleSetupInvariant.init ‹_› _
     | vc_leaf DoubleSetupInvariant.post_some _ _

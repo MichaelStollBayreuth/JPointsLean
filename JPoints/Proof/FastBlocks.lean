@@ -210,6 +210,7 @@ def survivorPoints (ctx : Ctx) (a b : ℤ) (n : ℕ) : List Point :=
 private theorem toList_survivor (ctx : Ctx) (a b : ℤ) (n : USize) (out : Array Point) :
     (survivor ctx a b n out).toList = out.toList ++ survivorPoints ctx a b n.toNat := by
   rw [survivor, survivorPoints, USize.toUInt64_eq_toNat_toUInt64]
+  dsimp only
   split_ifs <;> simp [pushPoints]
 
 /-- `JPoints.Fast.bitsLoop` pushes the points of the set bits of a word in increasing order, with
@@ -831,7 +832,7 @@ theorem toList_chunkLoop {ctx : Ctx} (first : Bool) (co : Array UInt32)
     (hB : ∀ c X, c * ctx.cb.toNat < NB → Q c X →
       BlockSieve ctx X (c * ctx.cb.toNat) (min (c * ctx.cb.toNat + ctx.cb.toNat) NB) P)
     (hQ0 : Q 0 co) (hQ : ∀ c : USize, c ≠ 0 → ∀ cw hcw,
-      Q c.toNat (chunkOffsets ctx co hco c 0 cw hcw).1)
+      Q c.toNat (chunkOffsets ctx co hco c 0 cw hcw).val)
     (c j : USize) (hj : j.toNat < NB → j.toNat = c.toNat * ctx.cb.toNat) (hc : c.toNat ≤ NB)
     (out : Array Point) (cw : { cw : Array UInt32 // ctx.wps.usize ≤ cw.usize }) :
     (chunkLoop ctx first co hco a b fill c j out cw).1.toList = pushFlatMap first out.toList
@@ -883,7 +884,7 @@ theorem toList_chunkLoop {ctx : Ctx} (first : Bool) (co : Array UInt32)
     have hje := toNat_chunkEnd_of_rowEdges hE hcb hcb' hjn
     have hjc := hj hjn'
     have hc' : (c + 1).toNat = c.toNat + 1 := USize.toNat_add_ofNat_of_lt (by lia)
-    have hS := hB c.toNat cw' (by lia) (by simpa only [heq] using hQ c hc0 cw.1 cw.2)
+    have hS := hB c.toNat cw' (by lia) (by simpa only [heq] using hQ c hc0 cw.val cw.property)
     rw [← hjc] at hS
     rw [ih (by rw [hje, hc', Nat.succ_mul]; lia)
       (by rw [hc']; lia [Nat.le_mul_of_pos_right c.toNat hcb]),

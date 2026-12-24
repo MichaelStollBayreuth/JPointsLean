@@ -451,7 +451,7 @@ theorem twoadicCoeffs_spec (coeffs : Array ℤ) (k : KummerCoeffs) :
     | exact twoadicCoeffsInvariant_replicate coeffs
     | exact TwoadicCoeffsInvariant.set! ‹_› ‹_›
     | exact TwoadicCoeffsInvariant.getElem! ‹_› ‹_›
-    | exact getElem!_snd_run_twoadicCoeffs coeffs k ‹_›
+    | simpa +zetaDelta [twoadicCoeffs] using getElem!_snd_run_twoadicCoeffs coeffs k ‹_›
 
 /-! ### The powers -/
 
@@ -908,7 +908,6 @@ theorem twoadicCell_spec {coeffs fm km : Array ℤ} {sol : Array UInt64} {sq : A
     ⦃ True ⦄ twoadicCell fm km sol sq odd ap bp a2 b2 c2
     ⦃ fun r ↦ TwoadicAdmissible (coeffs.toList.getD · 0) a2 b2 c2 → r = true ⦄ := by
   vcgen [twoadicCell, twoadicAdmits_spec h]
-  all_goals try simp only [Nat.cast_ofNat] at *
   all_goals first
     | vc_leaf twoadicCell_bounds _
     | exact twoadicCell_post hr hap hbp ‹_› ‹_› ‹_› ‹_›
@@ -1001,7 +1000,8 @@ theorem twoadicRow_spec {coeffs fm km : Array ℤ} {sol : Array UInt64} {sq : Ar
     twoadicRow fm km sol sq odd ap bp a2 b2
     ⦃ fun r ↦ ∀ c2 < (64 : ℕ), ¬(a2 % 2 = 0 ∧ b2 % 2 = 0 ∧ c2 % 2 = 0) →
         TwoadicAdmissible (coeffs.toList.getD · 0) a2 b2 c2 → r.1.toBitVec.getLsbD c2 = true ⦄ :=
-  ⟨fun ⟨hap, hbp⟩ ↦ (twoadicRow_spec_of h hr hap hbp).le_wp trivial⟩
+  Std.WP.Id.triple_of_run fun ⟨hap, hbp⟩ ↦
+    Std.WP.Id.run_of_triple (twoadicRow_spec_of h hr hap hbp) trivial
 
 /-! ### The classes -/
 
@@ -1106,7 +1106,8 @@ theorem twoadicClasses_spec (coeffs : Array ℤ) {fm km : Array ℤ} {sol : Arra
         alive.size = 64 * 64 ⦄
     twoadicClasses fm km sol sq odd masks alive
     ⦃ fun r ↦ IsTwoadicTable coeffs r.masks r.alive ⦄ :=
-  ⟨fun ⟨h, hr, hm, ha⟩ ↦ (twoadicClasses_spec_of h hr hm ha).le_wp trivial⟩
+  Std.WP.Id.triple_of_run fun ⟨h, hr, hm, ha⟩ ↦
+    Std.WP.Id.run_of_triple (twoadicClasses_spec_of h hr hm ha) trivial
 
 /-! ### The table modulo `64` -/
 
@@ -1175,7 +1176,8 @@ theorem twoadicTable_spec (coeffs : Array ℤ) (k : KummerCoeffs) (masks : Array
     ⦃ k = kummerInit coeffs ∧ masks.size = 64 * 64 ∧ alive.size = 64 * 64 ⦄
     twoadicTable coeffs k masks alive
     ⦃ fun r ↦ IsTwoadicTable coeffs r.masks r.alive ⦄ :=
-  ⟨fun ⟨hk, hs⟩ ↦ hk ▸ (twoadicTable_spec_kummerInit coeffs masks alive).le_wp hs⟩
+  Std.WP.Id.triple_of_run fun ⟨hk, hs⟩ ↦
+    hk ▸ Std.WP.Id.run_of_triple (twoadicTable_spec_kummerInit coeffs masks alive) hs
 
 /-- The table modulo `64` of `JPoints.twoadicTable` at the coefficients `kummer_init(coeffs)` of the
 quartic keeps the classes of the condition at 2 (`JPoints.IsTwoadicTable`), for arrays of the

@@ -426,7 +426,7 @@ theorem walkParts_spec (sd : SiftData) (n p : ℕ) (w : WalkSpec) (off len : ℕ
     walkParts sd n p w off len
     ⦃ fun r ↦ r.IsWalk p len (w.first + off) ⦄ := by
   vcgen [walkParts]
-  all_goals exact walkParts_vc ‹_› (by lia) (by lia)
+  all_goals exact walkParts_vc ⟨‹_›, rfl, ‹_›⟩ (by lia) (by lia)
 
 /-- Whether the rows of the sieve tables of the primes of the indices `l`, from the indices
 `rowptr[n]` on in `sieve_tab[n]`, have the bit `j` in their words `i mod p` for the word `i` of a
@@ -474,7 +474,7 @@ from its start is that of the word `i + t` of the row, for a walk from a word co
 theorem WalkSpec.IsWalk.mod_eq {w : WalkSpec} {p len : ℕ} {i : ℤ} (hw : w.IsWalk p len i) (t : ℕ) :
     (w.first + t) % p = ((i + t) % p).toNat := by
   have hp : 0 < p := hw.first_pos.trans_le (by lia [hw.first_add_head_le])
-  rw [← Int.toNat_natCast ((w.first + t) % p), Int.natCast_mod, Nat.cast_add, Int.add_emod,
+  rw [← Int.toNat_natCast ((w.first + t) % p), Int.natCast_emod, Nat.cast_add, Int.add_emod,
     hw.first_emod, ← Int.add_emod]
 
 /-- The postcondition of `JPoints.sift0Fill` and `JPoints.siftRangeFill` for the bit array `sv`, the
@@ -589,12 +589,12 @@ theorem sift0Masks_spec (g : SiftGlobals) (sd : SiftData) (sv : Array UInt64) (c
             t == (c0 >>> longShift - ch.wLow).toNat && j == (c0 % 64).toNat)) ⦄ := by
   vcgen [sift0Masks]
   all_goals first
-    | (simp; done)
+    | (simp +zetaDelta; done)
     | rename_i t ht j
       have ht' : t < sv.size := by lia
       have hn := toNat_emod_longLength_lt c0
-      try simp only [Array.getLsbD_getElem!_set!_and_not, Array.size_set!, ht', hn]
-      try simp only [Array.getLsbD_getElem!_set!_and, Array.size_set!, ht']
+      try simp +zetaDelta only [Array.getLsbD_getElem!_set!_and_not, Array.size_set!, ht', hn]
+      try simp +zetaDelta only [Array.getLsbD_getElem!_set!_and, Array.size_set!, ht']
       simp only [longLength, Nat.cast_ofNat] at *
       grind
 
@@ -1014,10 +1014,13 @@ theorem sift0_spec (g : SiftGlobals) (sd : SiftData) (s : SiftState) (a b : ℤ)
     sift0 g sd s a b k mask c0
     ⦃ fun r ↦ SiftPost g sd s
         (rowRangePoints g sd a b (sd.chunks[k]!).wLow (sd.chunks[k]!).wHigh) r ⦄ := by
+  rename' s => s₀
   vcgen [sift0, sift0Fill_spec, sift0Masks_spec, walk_spec, scanWords_spec] invariants
-  · WalksInvariant g sd s.rowptr survivors (sd.chunks[k]!) 0
+  · WalksInvariant g sd s₀.rowptr survivors (sd.chunks[k]!) 0
       ((sd.chunks[k]!).wHigh - (sd.chunks[k]!).wLow).toNat
   all_goals try dsimp only at *
+  all_goals have hpre : Sift0Pre g sd s₀ a b k (siftMask g a b).2 (siftMask g a b).1 :=
+    ⟨‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, rfl, rfl⟩
   all_goals with_reducible first
     | vc_leaf sift0_fill_pre _
     | vc_leaf sift0_masks_pre _ _
@@ -1189,7 +1192,6 @@ theorem sift_spec (bg : BandGlobals) (sd : SiftData) (s : SiftState) (a b : ℤ)
         s.out.Found bg.sift.check (rowPoints bg.sift sd a b) r.1 r.2.out ⦄ := by
   vcgen [sift] invariants
   · SiftInvariant bg.sift sd s a b
-  all_goals try dsimp only at *
   all_goals with_reducible first
     | vc_leaf sift_rowSetup_pre _
     | exact siftInvariant_init ‹_› ‹_›

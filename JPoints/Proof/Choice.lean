@@ -12,6 +12,7 @@ public import JPoints.Proof.Rates
 import JPoints.Proof.Containers
 import JPoints.Proof.Qsort
 import JPoints.Proof.VCSimp
+import JPoints.Proof.Values
 import Mathlib.Tactic.IntervalCases
 import Std.Tactic.Do
 
@@ -150,7 +151,7 @@ theorem choosePrimesModeFirst_spec (s : ModeShape) (t : PrimeTerms) (c : Cli.Cos
   · fun pref _ u ↦ UsedClearInvariant nPrimes pref.length u
   · fun pref _ s ↦ IsUsed list1 pref.length s.2.2.2
   all_goals try dsimp only at *
-  all_goals obtain ⟨hs, hn, hu, hl⟩ := ‹used.size = numPrimes ∧ _›
+  all_goals obtain ⟨hs, hn, hu, hl⟩ := ‹Array.size _ = numPrimes ∧ _›
   all_goals with_reducible first
     | exact usedClearInvariant_nil hs hu
     | exact UsedClearInvariant.set! ‹_› ‹_›
@@ -282,8 +283,8 @@ theorem choosePrimesModeList2_spec (s : ModeShape) (t : PrimeTerms) (c : Cli.Cos
 
 private theorem false_eq_any_nil (g : ℕ → Bool) : false = ([] : List ℕ).any g := rfl
 
-private theorem any_append_singleton_of_beq {g : ℕ → Bool} {pref : List ℕ} {k : ℕ} {b : Bool}
-    (hc : g k = true) (_ : b = pref.any g) : true = (pref ++ [k]).any g := by
+private theorem any_append_singleton_of_beq {g : ℕ → Bool} {pref : List ℕ} {k : ℕ}
+    (hc : g k = true) : true = (pref ++ [k]).any g := by
   simp [hc]
 
 private theorem any_append_singleton_of_not_beq {g : ℕ → Bool} {pref : List ℕ} {k : ℕ}
@@ -343,10 +344,10 @@ theorem choosePrimesModeList3_spec (s : ModeShape) (t : PrimeTerms) (c : Cli.Cos
   all_goals with_reducible first
     | exact pushInvariant_nil _ _
     | exact false_eq_any_nil _
-    | exact any_append_singleton_of_beq ‹_› ‹_›
-    | exact any_append_singleton_of_not_beq ‹_› ‹_›
-    | exact list3_push ‹_› ‹_› ‹_› rfl
-    | exact list3_skip ‹_› ‹_› ‹_›
+    | exact any_append_singleton_of_beq ‹_›
+    | exact any_append_singleton_of_not_beq ‹_› rfl
+    | exact list3_push ‹_› rfl ‹_› rfl
+    | exact list3_skip ‹_› rfl ‹_›
     | exact list3_post ‹_›
 
 /-! ### The stages of a choice -/
@@ -664,9 +665,7 @@ theorem choosePrimesModeLoop3_spec (s : ModeShape) (t : PrimeTerms) (c : Cli.Cos
     ⦃ fun r ↦ r = b ∨ ∃ n3, n2 ≤ n3 ∧ n3 ≤ n3hi ∧ IsKept list1 list2 list3 n1 n2 n3 r ⦄ := by
   vcgen [choosePrimesModeLoop3] invariants
   · fun _ _ s ↦ s.2.2.2 = b ∨ ∃ n3, n2 ≤ n3 ∧ n3 ≤ n3hi ∧ IsKept list1 list2 list3 n1 n2 n3 s.2.2.2
-  all_goals dsimp only at *
   all_goals with_reducible first
-    | exact .inl rfl
     | vc_leaf loop3_pre _ _ _
     | exact loop3_keep ‹_› ‹_›
     | assumption
@@ -675,7 +674,7 @@ theorem choosePrimesModeLoop3_spec (s : ModeShape) (t : PrimeTerms) (c : Cli.Cos
 private theorem choosePrimesModeSecond_true (s : ModeShape) (t : PrimeTerms) (c : Cli.Costs)
     (prec : Array Entry) (st : FirstStage) (s1 : Float) (list2 : Array Cand) (n1 n2 : ℕ) :
     ⦃ True ⦄ choosePrimesModeSecond s t c prec st s1 list2 n1 n2 ⦃ fun _ ↦ True ⦄ :=
-  ⟨fun _ ↦ trivial⟩
+  Std.WP.Id.triple_of_run fun _ ↦ trivial
 
 -- The verification conditions of `JPoints.choosePrimesModeLoop2`, each in its shape.
 
@@ -817,19 +816,18 @@ theorem choosePrimesModeLoop1_spec (g : ChoiceGlobals) (s : ModeShape) (t : Prim
   vcgen [choosePrimesModeLoop1] invariants
   · fun _ _ s ↦ s.1.size = numPrimes ∧ (∀ n, s.1[n]! = true → n < g.input.numPrimes.toNat) ∧
       s.2.WF g.input.numPrimes.toNat g.input.sievePrimes3 prec
-  all_goals dsimp only at *
   all_goals with_reducible first
     | vc_leaf loop1_init _
     | exact ‹_ ∧ _ ∧ _›.2.2
     | vc_leaf loop1_pre_first _ _ _
     | exact ‹_ ∧ CandsWF _ _ ∧ _›.2.1.nodup
     | vc_leaf loop1_pre_loop2 _ _ _ _ _
-    | exact loop1_post_loop2 ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf loop1_post_loop2 _ _ _ _
 
 -- The terms of the primes, as a value: no contract reads them.
 private theorem choosePrimesModeTerms_true (c : Cli.Costs) (prec : Array Entry) (nPrimes : ℕ) :
     ⦃ True ⦄ choosePrimesModeTerms c prec nPrimes ⦃ fun _ ↦ True ⦄ :=
-  ⟨fun _ ↦ trivial⟩
+  Std.WP.Id.triple_of_run fun _ ↦ trivial
 
 /-- The plan `pnn` of the primes of the first `m` positions of the cheapest choice `b` by their
 indices in `prec`: `pnn` keeps its size, and holds at these positions the indices in the table of
@@ -1045,7 +1043,6 @@ theorem choosePrimes_spec (g : ChoiceGlobals) (prec : Array Entry) (plan : Plan)
       SetLoopInvariant (numPrimes + 1) (fun n x ↦ x = pn[n]!) pref.length pnn
   | inv3 _ plan' _ _ => fun pref _ pn ↦
       SetLoopInvariant numPrimes (fun n x ↦ x = plan'.pnn[n]!) pref.length pn
-  all_goals dsimp only at *
   all_goals obtain ⟨hp, hn, hs⟩ := ‹PrecWF _ prec ∧ _›
   all_goals with_reducible first
     | exact choiceInvariant_init hs
@@ -1163,7 +1160,6 @@ theorem initFmodpsquareTables_spec_of_tablesInvariant (cs : List ℤ) (nPrimes :
     ⦃ fun r ↦ r.1.WF cs deg nPrimes plan.pnn plan.sievePrimes3 ⦄ := by
   vcgen [initFmodpsquareTables] invariants
   · fun pref _ s ↦ TablesInvariant cs deg nPrimes plan.pnn pref.length s.1 s.2
-  all_goals dsimp only at *
   all_goals obtain ⟨ht, hd, hn, hpnn, -⟩ := ‹t.WF ∧ _›
   all_goals with_reducible first
     | exact ‹_ ∧ _ ∧ _ ∧ _ ∧ _›.2.2.2.2
@@ -1183,9 +1179,10 @@ theorem initFmodpsquareTables_spec (t : Tables) (ct : CurveTables) (deg : ℕ) (
         (∀ n < plan.sievePrimes3, plan.pnn[n]! < nPrimes) →
         TablesInvariant cs deg nPrimes plan.pnn 0 ct tabled →
         r.1.WF cs deg nPrimes plan.pnn plan.sievePrimes3 ⦄ :=
-  ⟨fun ⟨ht, hd⟩ cs nPrimes hn hpnn h ↦
-    (initFmodpsquareTables_spec_of_tablesInvariant cs nPrimes t ct deg plan tabled).le_wp
-      ⟨ht, hd, hn, hpnn, h⟩⟩
+  Std.WP.Id.triple_of_run fun ⟨ht, hd⟩ cs nPrimes hn hpnn h ↦
+    Std.WP.Id.run_of_triple
+      (initFmodpsquareTables_spec_of_tablesInvariant cs nPrimes t ct deg plan tabled)
+      ⟨ht, hd, hn, hpnn, h⟩
 
 end JPoints
 

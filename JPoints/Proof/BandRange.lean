@@ -129,10 +129,10 @@ theorem seekChunk_spec (g : SiftGlobals) (sd : SiftData) (cur : ℕ) (i : ℤ) :
   all_goals try vc_simp
   all_goals with_reducible first
     | exact seekUpInvariant_init ‹_›
-    | exact SeekUpInvariant.step ‹_› ‹_› ‹_›
+    | vc_leaf SeekUpInvariant.step _ _ _
     | exact SeekUpInvariant.exit ‹_› ‹_›
     | exact SeekUpInvariant.seekDown ‹_›
-    | exact SeekDownInvariant.step ‹_› ‹_› ‹_›
+    | vc_leaf SeekDownInvariant.step _ _ _
     | exact SeekDownInvariant.exit ‹_› ‹_›
     | vc_leaf SeekDownInvariant.post _
 
@@ -174,7 +174,9 @@ private theorem tubeWordInvariant_init (hpre : TubeWordPre g sd s a b i mask c0)
     simp only [Bool.and_eq_true, beq_iff_eq, Int.shiftRight_longShift]
     lia
   obtain ⟨-, -, -, -, -, -, h1, h2, -, -, -, -, hmask, -⟩ := hpre
-  rw [hm j hj, hc, maskKeeps, hj', ← hmask, rangeKeeps, hi, hj', decide_eq_true ⟨h1, h2⟩]
+  rw [hm j hj, hc, maskKeeps, hj', ← hmask]
+  dsimp only [rangeKeeps]
+  rw [hi, hj', decide_eq_true ⟨h1, h2⟩]
   simp only [List.all_nil, Bool.and_true, Bool.true_and, bne]
   cases mask.toBitVec.getLsbD j <;> cases (i == sd.wLowAll) <;> cases (i == sd.wHighAll - 1) <;>
     cases (64 * i + j == c0) <;> rfl
@@ -309,20 +311,23 @@ theorem tubeWord_spec (g : SiftGlobals) (sd : SiftData) (s : SiftState) (a b i :
     ⦃ TubeWordPre g sd s a b i mask c0 ⦄
     tubeWord g sd s a b i mask c0
     ⦃ fun r ↦ TubeWordPost g sd s a b i r ⦄ := by
+  rename' s => s₀
   vcgen [tubeWord, seekChunk_spec g sd] invariants
   -- one invariant for each of the eight initial words
-  all_goals try exact TubeWordInvariant g sd a b i c0
+  all_goals try exact TubeWordInvariant g sd a b i (siftMask g a b).1
+  all_goals have hpre : TubeWordPre g sd s₀ a b i (siftMask g a b).2 (siftMask g a b).1 :=
+    ⟨‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, rfl, rfl⟩
   all_goals with_reducible first
     | (refine tubeWordInvariant_init ‹_› fun j hj ↦ ?_
-       simp_all only [UInt64.toBitVec_and, BitVec.getLsbD_and,
+       simp_all +zetaDelta only [UInt64.toBitVec_and, BitVec.getLsbD_and,
          UInt64.getLsbD_not_one_shiftLeft_emod, bne, Bool.not_eq_true, Bool.not_true,
          Bool.not_false, Bool.true_and, Bool.and_true, Bool.false_or, Bool.true_or,
          Bool.false_and, longLength, Nat.cast_ofNat])
-    | exact tubeWordInvariant_step (mask := mask) ‹_› ‹_› ‹_› ‹_›
+    | exact tubeWordInvariant_step ‹_› ‹_› ‹_› ‹_›
     | vc_leaf tubeWord_seek_pre _
-    | vc_leaf tubeWord_checkBits_pre (mask := mask) _ _ _
-    | vc_leaf tubeWord_post_found (mask := mask) _ _ _ _
-    | vc_leaf tubeWord_post_zero (mask := mask) _ _ _ _
+    | vc_leaf tubeWord_checkBits_pre _ _ _
+    | vc_leaf tubeWord_post_found _ _ _ _
+    | vc_leaf tubeWord_post_zero _ _ _ _
 
 /-! ### A range of the tube -/
 
@@ -473,9 +478,11 @@ theorem siftBandsTube_spec (g : SiftGlobals) (sd : SiftData) (s : SiftState) (a 
     ⦃ BandRangePre g sd s a b lo hi mask c0 ⦄
     siftBandsTube g sd s a b lo hi mask c0
     ⦃ fun r ↦ BandRangePost g sd s (rowRangePoints g sd a b lo hi) r ⦄ := by
+  rename' s => s₀
   vcgen [siftBandsTube] invariants
-  · SiftBandsTubeInvariant g sd s a b lo hi
-  all_goals try dsimp only at *
+  · SiftBandsTubeInvariant g sd s₀ a b lo hi
+  all_goals have hpre : BandRangePre g sd s₀ a b lo hi (siftMask g a b).2 (siftMask g a b).1 :=
+    ⟨‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, rfl, rfl⟩
   all_goals with_reducible first
     | exact siftBandsTubeInvariant_init ‹_›
     | vc_leaf siftBandsTube_tubeWord_pre _ _ _
@@ -666,9 +673,11 @@ theorem siftBandsRegion_spec (g : SiftGlobals) (sd : SiftData) (s : SiftState) (
     ⦃ BandRangePre g sd s a b lo hi mask c0 ⦄
     siftBandsRegion g sd s a b lo hi mask c0
     ⦃ fun r ↦ BandRangePost g sd s (rowRangePoints g sd a b lo hi) r ⦄ := by
+  rename' s => s₀
   vcgen [siftBandsRegion, seekChunk_spec g sd] invariants
-  | inv1 cur _ => SiftBandsRegionInvariant g sd s a b lo hi cur
-  all_goals try dsimp only at *
+  | inv1 cur _ => SiftBandsRegionInvariant g sd s₀ a b lo hi cur
+  all_goals have hpre : BandRangePre g sd s₀ a b lo hi (siftMask g a b).2 (siftMask g a b).1 :=
+    ⟨‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, rfl, rfl⟩
   all_goals with_reducible first
     | vc_leaf siftBandsRegion_seek_pre _
     | exact siftBandsRegionInvariant_init ‹_› ‹_›

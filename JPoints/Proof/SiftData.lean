@@ -167,16 +167,16 @@ theorem initSiftPrimes_spec (g : SiftGlobals) (sd : SiftData) :
   | inv2 => fun pref _ a ↦ SetLoopInvariant maxPrimeEven (fun _ b ↦ b = true) pref.length a
   | inv3 => fun pref _ a ↦ Recip3Invariant g pref.length a
   all_goals obtain ⟨hs, h3, hpnn⟩ := ‹sd.Sized ∧ _›
-  all_goals with_reducible first
-    | exact siftPrimesInvariant_nil g hs
-    | exact setLoopInvariant_nil _ hs.size_allOnes
-    | exact setLoopInvariant_nil _ hs.size_recip3
-    | exact rfl
-    | exact SiftPrimesInvariant.primesWF ‹_› ‹_› ‹_›
+  all_goals first
+    | with_reducible first
+      | exact siftPrimesInvariant_nil g hs
+      | exact setLoopInvariant_nil _ hs.size_allOnes
+      | exact setLoopInvariant_nil _ hs.size_recip3
+      | exact SiftPrimesInvariant.primesWF ‹_› ‹_› ‹_›
+      | exact SetLoopInvariant.set! ‹_› (Nat.le_refl _) ‹_› rfl
+      | exact SiftPrimesInvariant.one_le_getElem!_set! h3 hpnn ‹_› ‹_›
+      | exact SiftPrimesInvariant.set! h3 ‹_› ‹_› rfl
     | exact SiftPrimesInvariant.recip3Invariant_set! h3 ‹_› ‹_› ‹_›
-    | exact SetLoopInvariant.set! ‹_› (Nat.le_refl _) ‹_› rfl
-    | exact SiftPrimesInvariant.one_le_getElem!_set! h3 hpnn ‹_› ‹_›
-    | exact SiftPrimesInvariant.set! h3 ‹_› ‹_› ‹_›
 
 /-! ### The chunks of a row -/
 
@@ -244,7 +244,7 @@ theorem initSiftChunk_spec (g : SiftGlobals) (sd : SiftData) (wLow wHigh : ℤ) 
   all_goals obtain ⟨hnpr, hpr⟩ := ‹sd.npr = _ ∧ _›
   all_goals with_reducible first
     | exact pushLoopInvariant_nil _
-    | exact PushLoopInvariant.push ‹_› ‹_› ‹_›
+    | exact PushLoopInvariant.push ‹_› ‹_› rfl
     | exact PushLoopInvariant.push ‹_› ‹_› congr(Int.toNat $(Int.tmod_add_natCast_eq_emod ‹_›))
     | exact PushLoopInvariant.push ‹_› ‹_› congr(Int.toNat $(Int.tmod_natCast_eq_emod ‹_›))
     | exact ChunkSpec.wf_mk hnpr hpr (Int.min_eq_right (Int.le_of_lt ‹_›)).symm ‹_› ‹_›
@@ -349,7 +349,6 @@ theorem initSiftResidues_spec (g : SiftGlobals) (sd : SiftData) :
   | inv2 cur _ _ _ _ _ => fun pref _ r ↦ ResiduesInvariant g sd cur pref.length r
   all_goals with_reducible first
     | exact residuesLoopInvariant_nil g sd
-    | exact rfl
     | exact ResiduesLoopInvariant.residuesWF ‹_›
     | exact ResiduesLoopInvariant.residuesInvariant ‹_› ‹_›
     | exact ResiduesInvariant.set! ‹_› ‹_› ‹_›

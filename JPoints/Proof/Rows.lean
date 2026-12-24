@@ -184,11 +184,13 @@ private theorem SetOnesInvariant.set! {help h : Array UInt64} {p aa : ℕ}
 private theorem SetOnesInvariant.post {help h : Array UInt64} {p aa : ℕ}
     (hinv : SetOnesInvariant help p aa (ForIn.toList [:aa + 1]).length h) :
     h.size = help.size ∧ ∀ a < p, ∀ b < p, ∀ w ≤ aa,
-      h[(a * maxTablePrime + b) * helpWidth + w]! = if a = 0 ∧ b = 0 then ~~~0 else 0 := by
+      h[(a * maxTablePrime + b) * helpWidth + w]! =
+        if a = 0 ∧ b = 0 then 0xFFFFFFFFFFFFFFFF else 0 := by
   rw [Std.Legacy.Range.length_toList_zero_start] at hinv
   refine ⟨hinv.1, fun a ha b hb w hw ↦ ?_⟩
   rw [hinv.2 a ha b hb w hw]
-  simp [show w < aa + 1 by lia]
+  simp only [show w < aa + 1 by lia, and_true]
+  rfl
 
 attribute [local irreducible] ClearInvariant SetOnesInvariant in
 /-- The clear of `init_sieve` sets the words `w ≤ aa` of the rows `(a, b)`, `a, b < p`, of `help`
@@ -835,7 +837,7 @@ theorem initSievePrime_spec (t : Tables) (ct : CurveTables) (n : ℕ) (help : Ar
     | vc_leaf PrimeArgs.clearArgs_shiftRight _
     | exact PrimeArgs.patternArgs_of_clear ‹_› ‹_›
     | exact PrimeArgs.patternArgs_of_orBits ‹_› ‹_›
-    | exact PrimeArgs.rowArgs ‹_› ‹_› ‹_›
+    | exact PrimeArgs.rowArgs ‹_› rfl ‹_›
     | vc_leaf PrimeArgs.post _ (one_eq_div_add_one_mul_div (PrimeArgs.odd _) _) _ _ _ _
     | vc_leaf PrimeArgs.post _ (shiftRight_eq_div_add_one_mul_div (PrimeArgs.odd _) _) _ _ _ _
 

@@ -298,8 +298,8 @@ theorem remainderModulo_spec (pu pv : Array ℚ) (du dv : ℤ) :
     | exact subtractInvariant_nil _ _ _ _ _
     | exact SubtractInvariant.append_singleton ‹_› ‹_› ‹_› ‹_› ‹_›
     | exact descentInvariant_sub_one ‹_› ‹_› ‹_› ‹_›
-    | exact RemainderInvariant.of_descentInvariant ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact DescentInvariant.sub_one ‹_› ‹_›
+    | vc_leaf RemainderInvariant.of_descentInvariant _ _ _ _ _
+    | vc_leaf DescentInvariant.sub_one _ _
     | exact DescentInvariant.exit ‹_› ‹_›
 
 /-! ### Squarefreeness -/
@@ -458,7 +458,7 @@ theorem squarefree_spec (coeffs : Array ℤ) (degree : ℤ) :
     | exact DerivativeInvariant.append_singleton ‹_› ‹_› ‹_›
     | exact euclidInvariant_derivative ‹_› ‹_› ‹_›
     | vc_leaf EuclidInvariant.hasDegree _ _
-    | exact EuclidInvariant.remainder ‹_› ‹_›
+    | vc_leaf EuclidInvariant.remainder _ _
     | exact EuclidInvariant.exit ‹_› ‹_›
     | exact EuclidInvariant.squarefree ‹_› ‹_›
 
@@ -512,12 +512,11 @@ private theorem readCoefficientsInvariant_zero {coeffs : Array ℤ}
 
 private theorem ReadCoefficientsInvariant.add_one
     {ret : Option (Except Failure (Array ℤ × ℤ))} {s : Option (List Char)} {c : Array ℤ} {d : ℤ}
-    {m : ℕ} (hd : d ≤ 6) (h : (7 - d).toNat = m ∧ ReadCoefficientsInvariant false (ret, s, c, d))
-    (s' : Option (List Char)) (x : ℤ) :
-    (7 - (d + 1)).toNat < m ∧
+    {m : ℕ} (hd : d ≤ 6) (h : (7 - d).toNat = m ∧ ReadCoefficientsInvariant false (ret, s, c, d)) :
+    (7 - (d + 1)).toNat < m ∧ ∀ (s' : Option (List Char)) (x : ℤ),
       ReadCoefficientsInvariant false (none, s', c.set! d.toNat x, d + 1) := by
   obtain ⟨rfl, -, hs, hd0, hd7, hz⟩ := h
-  refine ⟨by lia, nofun, by simp [hs], by lia, by lia, fun n hn ↦ ?_⟩
+  refine ⟨by lia, fun s' x ↦ ⟨nofun, by simp [hs], by lia, by lia, fun n hn ↦ ?_⟩⟩
   rw [Array.getElem!_set!_ne _ _ _ _ (by lia), hz n (by lia)]
 
 private theorem ReadCoefficientsInvariant.exit
@@ -580,17 +579,17 @@ theorem readCoefficients_spec (s : List Char) (coeffs : Array ℤ) :
   | inv1 => ReadCoefficientsInvariant
   | inv2 => .ofMeasure fun s : Option (Except Failure (Array ℤ × ℤ)) × Option (List Char) ×
       Array ℤ × ℤ ↦ (7 - s.2.2.2).toNat
-  | inv3 c _ _ _ _ _ => TrimInvariant c
+  | inv3 c _ _ _ _ => TrimInvariant c
   | inv4 => .ofMeasure fun d : ℤ ↦ (d + 1).toNat
   all_goals try vc_simp [reduceCtorEq]
   all_goals with_reducible first
     | exact readCoefficientsInvariant_zero ‹_› _
-    | exact ReadCoefficientsInvariant.add_one ‹_› ‹_› _ _
+    | vc_leaf ReadCoefficientsInvariant.add_one _ _
     | exact ReadCoefficientsInvariant.exit ‹_› _
     | exact ReadCoefficientsInvariant.error ‹_› _
     | vc_leaf ReadCoefficientsInvariant.post _ _ _
     | exact trimInvariant_sub_one ‹_›
-    | exact TrimInvariant.sub_one ‹_› ‹_›
+    | vc_leaf TrimInvariant.sub_one _ _
     | exact TrimInvariant.exit ‹_› ‹_›
     | vc_leaf TrimInvariant.post _ _ _
 
@@ -648,8 +647,10 @@ theorem of_eq {st' : Input} (h : st.OptionsWF) (hc : st'.coeffs = st.coeffs)
     (h1 : st'.sievePrimes1 = st.sievePrimes1) (h2 : st'.sievePrimes2 = st.sievePrimes2)
     (h3 : st'.sievePrimes3 = st.sievePrimes3) (ha : st'.arraySize = st.arraySize)
     (hw : st'.dbound = st.dbound) : st'.OptionsWF :=
-  ⟨hc ▸ h.1, hc ▸ hd ▸ h.2, hd ▸ h.3, hc ▸ h.4, hh ▸ h.5, hh ▸ h.6, hp ▸ h.7, hp ▸ h.8,
-    h1 ▸ h.9, h2 ▸ h.10, h3 ▸ h.11, ha ▸ h.12, hw ▸ h.13⟩
+  ⟨hc ▸ h.size_coeffs, hc ▸ hd ▸ h.degree_coeffs, hd ▸ h.five_le_degree, hc ▸ h.squarefree,
+    hh ▸ h.one_le_height, hh ▸ h.height_le_maxSearchHeight, hp ▸ h.one_le_numPrimes,
+    hp ▸ h.numPrimes_le, h1 ▸ h.neg_one_le_sievePrimes1, h2 ▸ h.neg_one_le_sievePrimes2,
+    h3 ▸ h.neg_one_le_sievePrimes3, ha ▸ h.one_le_arraySize, hw ▸ h.dbound_lt⟩
 
 private theorem setSievePrimes1 (h : st.OptionsWF) {x : ℤ} (hx : ¬x < 0) :
     { st with sievePrimes1 := x }.OptionsWF :=
@@ -709,13 +710,12 @@ private theorem SetCostsInvariant.exit {ret r : Option (Option Input)} {s : List
 constants of the cost model that the item sets keep `JPoints.Cli.Input.OptionsWF`. -/
 private theorem SetCostsInvariant.setCost {ret : Option (Option Input)} {s : List Char} {st : Input}
     {m j n : ℕ} (he : ¬((s.drop j).drop n).isEmpty = true)
-    (h : s.length = m ∧ SetCostsInvariant false (ret, s, st)) {cs : Costs} {cset : Array Bool}
-    {b : Bool} :
-    ((s.drop j).drop n).tail.length < m ∧
+    (h : s.length = m ∧ SetCostsInvariant false (ret, s, st)) :
+    ((s.drop j).drop n).tail.length < m ∧ ∀ (cs : Costs) (cset : Array Bool) (b : Bool),
       SetCostsInvariant false (none, ((s.drop j).drop n).tail,
         { st with costs := cs, costSet := cset, costsSet := b }) := by
   obtain ⟨rfl, -, hst⟩ := h
-  refine ⟨?_, rfl, { hst with }⟩
+  refine ⟨?_, fun _ _ _ ↦ ⟨rfl, { hst with }⟩⟩
   simp [← List.length_eq_zero_iff] at he ⊢
   lia
 
@@ -744,14 +744,16 @@ attribute [local irreducible] SetCostsInvariant in
 @[spec]
 theorem setCosts_spec (s : List Char) (st : Input) :
     ⦃ st.OptionsWF ⦄ setCosts s st ⦃ fun r ↦ ∀ st', r = some st' → st'.OptionsWF ⦄ := by
-  vcgen [setCosts] invariants
+  -- `vcgen` fails on the projections of the destructured value of `strtod` that it makes itself
+  dsimp only [setCosts]
+  vcgen invariants
   | inv1 => SetCostsInvariant
   | inv2 => .ofMeasure fun s : Option (Option Input) × List Char × Input ↦ s.2.1.length
   all_goals try vc_simp
   all_goals with_reducible first
     | exact setCostsInvariant_none ‹_› _
     | exact SetCostsInvariant.exit ‹_› rfl
-    | exact SetCostsInvariant.setCost ‹_› ‹_›
+    | vc_leaf SetCostsInvariant.setCost _ _
     | exact SetCostsInvariant.setLast ‹_›
     | exact SetCostsInvariant.post_some ‹_› ‹_› ‹_›
     | exact SetCostsInvariant.post_none ‹_› ‹_›
@@ -848,7 +850,7 @@ theorem readOptions_spec (args : Array String) (st : Input) :
     | exact ReadOptionsInvariant.post_some ‹_› ‹_› ‹_›
     | exact ReadOptionsInvariant.post_none ‹_› ‹_›
     | exact ReadOptionsInvariant.optionsWF ‹_›
-    | exact ReadOptionsInvariant.of_readOption ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf ReadOptionsInvariant.of_readOption _ _ _ _
     | exact ReadOptionsInvariant.exit ‹_› fun _ h ↦ by cases h
 
 /-! ### `read_input` -/
@@ -923,7 +925,7 @@ theorem readInput_spec (args : Array String) :
     ⦃ fun r ↦ ∀ input, r = .ok input →
         2 ≤ args.size ∧ args.toList ≠ ["-c", "list"] ∧ input.WF ⦄ := by
   vcgen [readInput]
-  all_goals vc_simp [reduceCtorEq]
+  all_goals try vc_simp [reduceCtorEq]
   all_goals with_reducible first
     | exact Array.size_replicate ..
     | exact getElem!_replicate_zero 7 _
@@ -939,15 +941,15 @@ seven coefficients of a squarefree polynomial of degree at least `5`, the height
 settled. -/
 theorem Input.WF.of_readInput_eq_ok {args : Array String} {input : Input}
     (h : (readInput args).run = .ok input) : input.WF :=
-  ((readInput_spec args).le_wp trivial input h).2.2
+  (Std.WP.Id.run_of_triple (readInput_spec args) trivial input h).2.2
 
 theorem two_le_size_of_readInput_eq_ok {args : Array String} {input : Input}
     (h : (readInput args).run = .ok input) : 2 ≤ args.size :=
-  ((readInput_spec args).le_wp trivial input h).1
+  (Std.WP.Id.run_of_triple (readInput_spec args) trivial input h).1
 
 theorem toList_ne_of_readInput_eq_ok {args : Array String} {input : Input}
     (h : (readInput args).run = .ok input) : args.toList ≠ ["-c", "list"] :=
-  ((readInput_spec args).le_wp trivial input h).2.1
+  (Std.WP.Id.run_of_triple (readInput_spec args) trivial input h).2.1
 
 end JPoints.Cli
 

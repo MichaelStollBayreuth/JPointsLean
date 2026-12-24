@@ -196,14 +196,14 @@ def choiceText (t : Tables) (g : ChoiceGlobals) (plan : Plan) : String :=
 
 private theorem message4_true (g : ChoiceGlobals) (plan : Plan) :
     ⦃ True ⦄ message4 g plan ⦃ fun _ ↦ True ⦄ :=
-  ⟨fun _ ↦ trivial⟩
+  Std.WP.Id.triple_of_run fun _ ↦ trivial
 
 private theorem message7_true (plan : Plan) : ⦃ True ⦄ message7 plan ⦃ fun _ ↦ True ⦄ :=
-  ⟨fun _ ↦ trivial⟩
+  Std.WP.Id.triple_of_run fun _ ↦ trivial
 
 private theorem message8_true (prec : Array Entry) (nPrimes : ℕ) (plan : Plan) :
     ⦃ True ⦄ message8 prec nPrimes plan ⦃ fun _ ↦ True ⦄ :=
-  ⟨fun _ ↦ trivial⟩
+  Std.WP.Id.triple_of_run fun _ ↦ trivial
 
 -- The verification conditions of `JPoints.initFmodpsquare`, each in its shape.
 
@@ -315,7 +315,8 @@ theorem initFmodpsquare_spec (t : Tables) (g : ChoiceGlobals) (plan : Plan) :
     ⦃ fun r ↦ (IsChoice g r.1 r.2.2.1 ∧
         r.2.2.2.1 = if r.2.2.1.sievePrimes3 = 0 then { g.two with use2 := false } else g.two) ∧
       r.2.2.2.2 = choiceText t g plan ⦄ :=
-  ⟨fun h ↦ ⟨(initFmodpsquare_isChoice t g plan).le_wp h, rfl⟩⟩
+  Std.WP.Id.triple_of_run fun h ↦
+    ⟨Std.WP.Id.run_of_triple (initFmodpsquare_isChoice t g plan) h, rfl⟩
 
 theorem choiceText_of_quiet {t : Tables} {g : ChoiceGlobals} (h : g.input.quiet = true)
     (plan : Plan) : choiceText t g plan = "" := by
@@ -383,8 +384,8 @@ private theorem initSift_post {g : SiftGlobals} {sd r r' : SiftData} {chunks : A
   obtain ⟨hr', hq⟩ := h'
   rw [hr'] at hq ⊢
   rw [hr] at hq ⊢
-  exact SiftData.PrimesWF.wf ⟨hp.1, hp.2, hp.3, hp.4, hp.5⟩ hq hnpr hlow hhigh hnum hc.size_eq
-    hc.forall_lt ht rfl
+  exact SiftData.PrimesWF.wf ⟨hp.pr_eq, hp.rowlen_eq, hp.blocklen_eq, hp.allOnes_eq, hp.recip3_eq⟩
+    hq hnpr hlow hhigh hnum hc.size_eq hc.forall_lt ht rfl
 
 attribute [local irreducible] PushLoopInvariant in
 /-- `init_sift` computes the static data of the sieve for the globals `g` of the sieve
@@ -404,10 +405,10 @@ theorem initSift_spec (g : SiftGlobals) (sd : SiftData) :
       ((g.check.height >>> longShift) + 1) k) pref.length chunks
   all_goals obtain ⟨hs, -, -, h3, hpnn⟩ := ‹SiftData.Sized _ ∧ _›
   all_goals have := hs.size_invp
-  all_goals try dsimp only
   all_goals with_reducible first
     | assumption
-    | exact ⟨hs.1, hs.2, hs.3, hs.4, hs.5, hs.6⟩
+    | exact ⟨hs.size_allOnes, hs.size_recip3, hs.size_pr, hs.size_rowlen, hs.size_blocklen,
+        hs.size_invp⟩
     | exact hpnn _ ‹_›
     | exact pushLoopInvariant_nil _
     | exact PushLoopInvariant.push ‹_› ‹_› ‹_›
@@ -429,7 +430,6 @@ theorem twoadicInit_spec (coeffs : Array ℤ) (k : KummerCoeffs) :
   vcgen [twoadicInit]
   all_goals first
     | exact TwoAdic.sound_of_use2_eq_false rfl _
-    | exact ‹_ ∧ _ ∧ k = kummerInit coeffs›.2.2
     | exact Array.size_replicate ..
     | exact TwoAdic.sound_of_isTwoadicTable ‹_›
 
@@ -495,6 +495,15 @@ private theorem recordPre_of_isolated {coeffs : Array ℤ} {deg : ℕ}
   exact (ho r hr).recordPre hS h7 hd (by lia) hsq hch
     (fun y hy ↦ by rw [Rat.cast_intCast]; exact abs_lt_of_isRoot_map_poly hd hsq.ne_zero hB hy)
 
+-- `JPoints.realRootsRecord_spec` for the empty record given as a value, the form in which `vcgen`
+-- meets it in `JPoints.realRootsInit_spec` (the record a `let` of the program).
+private theorem realRootsRecord_spec_of_eq (coeffs : Array ℤ) (deg : ℕ) (roots : RootIntervals)
+    (neg : NegativeIntervals) :
+    ⦃ neg = {} ∧ RecordPre coeffs deg roots ⦄ realRootsRecord coeffs deg roots neg
+    ⦃ fun r ↦ r.Sound coeffs.toList ⦄ :=
+  Std.WP.Id.triple_of_run fun ⟨hneg, h⟩ ↦
+    hneg ▸ Std.WP.Id.run_of_triple (realRootsRecord_spec coeffs deg roots) h
+
 /-- Under Sturm's theorem, `real_roots_init` finds intervals on which the squarefree polynomial `f`
 with the seven coefficients `coeffs` of degree `deg ≥ 5` is negative
 (`JPoints.NegativeIntervals.Sound`): the Sturm chain is Mathlib's Sturm sequence of `f` and `f'`
@@ -510,11 +519,12 @@ theorem realRootsInit_spec (coeffs : Array ℤ) (deg : ℕ) :
     realRootsInit coeffs deg
     ⦃ fun r ↦ r.Sound coeffs.toList ⦄ := by
   vcgen [realRootsInit, realRootsChain_spec (poly coeffs.toList),
-    Std.WP.Id.triple_eq_run (sturmChanges _ _), sturmIsolate_spec_self]
+    Std.WP.Id.triple_eq_run (sturmChanges _ _), sturmIsolate_spec_self,
+    realRootsRecord_spec_of_eq]
   all_goals with_reducible first
     | vc_leaf startPre_of_pre _
     | vc_leaf getElem!_ne_zero_of_pre _
-    | exact isolatePre_initial ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
+    | exact isolatePre_initial ‹_› ‹_› ‹_› ‹_› rfl rfl
     | exact recordPre_of_isolated ‹_› ‹_› ‹_› ‹_› ‹_›
     | exact NegativeIntervals.sound_initial _
 
@@ -538,7 +548,6 @@ theorem tubeInit_spec (gl : CheckGlobals) (plan : Plan) (sd : SiftData) (t : Tub
   all_goals try dsimp only at *
   all_goals first
     | exact ‹gl.WF ∧ t.WF›.2
-    | assumption
     | exact ‹(_ → _) ∧ TubeState.WF _›.1 ‹_›
     | exact ‹(_ → _) ∧ TubeState.WF _›.2
 

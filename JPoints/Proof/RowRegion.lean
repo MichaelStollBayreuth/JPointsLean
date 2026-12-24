@@ -484,7 +484,7 @@ theorem rowRegionSort_spec (xlo xhi : Array Double) (n : ℕ) :
     | exact regionSortInvariant_init ‹_› _ _
     | vc_leaf RegionSortInvariant.post _
     | exact RegionSortInvariant.inner ‹_› ‹_›
-    | exact RegionSortInnerInvariant.step ‹_› ‹_›
+    | vc_leaf RegionSortInnerInvariant.step _ _
     | exact RegionSortInnerInvariant.exit ‹_›
     | vc_leaf RegionSortInnerInvariant.post _ _ _
 
@@ -697,7 +697,6 @@ theorem rowRegionWords_spec (sd : SiftData) (xlo xhi : Array Double) (n : ℕ) :
     ⦃ fun r ↦ RangesIn sd.wLowAll sd.wHighAll (rangeList r) ⦄ := by
   vcgen [rowRegionWords] invariants
   · RowRegionWordsInvariant sd
-  all_goals try dsimp only at *
   all_goals first
     | exact ⟨le_rfl, le_of_lt ‹_›, rfl, rfl, rangesIn_nil _ _⟩
     | vc_leaf rowRegionWordsInvariant_post_push _ _
@@ -788,7 +787,7 @@ theorem exists_mem_rangeList_rowRegion_or_regionExcludes {neg : NegativeInterval
     (∃ q ∈ rangeList (rowRegion neg sd a b).run, q.1 ≤ v ∧ v < q.2) ∨
       ∃ i < neg.numNeg, ∃ lo hi, RegionInterval neg a b i lo hi ∧
         RegionExcludes sd (rowRegionMarginLo lo) (rowRegionMarginHi hi) v :=
-  (rowRegion_cover neg sd a b).le_wp hw v hv1 hv2
+  Std.WP.Id.run_of_triple (rowRegion_cover neg sd a b) hw v hv1 hv2
 
 end JPoints
 

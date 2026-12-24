@@ -123,7 +123,7 @@ private theorem refIsFSquare_of_mem_oddPrimes {cs : List ℤ} {p : ℕ} (hp : p 
   have hs' : (s : ZMod p) ≠ 0 := by rwa [ne_eq, ZMod.natCast_eq_zero_iff]
   have := refIsFSquare_of_isSquare (ne_two_of_mem_oddPrimes hp) (b := s) (c := t) (mod_cast hs')
     (h.map (Int.castRingHom (ZMod p)))
-  rwa [val_intCast_div_intCast (mod_cast hs'), ← Int.natCast_mod, Int.toNat_natCast] at this
+  rwa [val_intCast_div_intCast (mod_cast hs'), ← Int.natCast_emod, Int.toNat_natCast] at this
 
 /-- The sieve of the conic pass keeps every coprime pair `(s, t)` with `F(t, s)` a square, as a
 point over the triple `(s², 2 s t, t²)` makes it (`JPoints.isSquare_sexticForm_of_hasPointOver`):
@@ -185,7 +185,7 @@ private theorem doubleRow_eq_filterMap (H : ℕ) {s : ℕ} (hs : 0 < s) :
       if natGcd s t.natAbs = 1 then some (((s * s : ℕ) : ℤ), 2 * s * t, t * t) else none := by
   rw [intRange_min_eq_filter H hs, List.filterMap_filter, doubleRow, ← List.filterMap_eq_map',
     List.filterMap_filter]
-  refine List.filterMap_congr fun t _ ↦ ?_
+  refine List.filterMap_congr rfl fun t _ ↦ ?_
   rw [natGcd_eq_gcd, ← Int.natAbs_natCast s, ← Int.gcd_eq_natAbs_gcd_natAbs]
   by_cases h : t ^ 2 ≤ H ∧ |2 * (s : ℤ) * t| ≤ H <;> by_cases hg : Int.gcd s t = 1 <;>
     simp [hg, sq]

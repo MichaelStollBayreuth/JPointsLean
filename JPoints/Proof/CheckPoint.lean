@@ -420,12 +420,12 @@ theorem checkBits_spec (g : SiftGlobals) (sd : SiftData) (s : SiftState) (nums :
     | vc_leaf checkBitsInvariant_post_none _ _
     | exact CheckBitsPre.a_nonneg ‹_›
     | vc_leaf checkBitsPre_checkBit _ _ _
-    | vc_leaf checkBitsPre_checkOnePoint _ _ _ _ _ _
-    | exact checkBitsInvariant_return ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact checkBitsInvariant_point ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact checkBitsInvariant_stage3_false ‹_› ‹_› ‹_› ‹_›
-    | exact checkBitsInvariant_coprime_false ‹_› ‹_› ‹_› ‹_›
-    | exact checkBitsInvariant_skip ‹_› ‹_› ‹_›
+    | vc_leaf checkBitsPre_checkOnePoint _ _ _ _ rfl _
+    | exact checkBitsInvariant_return ‹_› ‹_› ‹_› rfl ‹_› ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf checkBitsInvariant_point _ _ _ rfl _ _ _ _ _
+    | vc_leaf checkBitsInvariant_stage3_false _ _ _ _
+    | vc_leaf checkBitsInvariant_coprime_false _ _ rfl _
+    | vc_leaf checkBitsInvariant_skip _ _ _
     | exact checkBitsInvariant_done ‹_› ‹_›
 
 /-! ### The second stage of a word -/
@@ -599,6 +599,7 @@ theorem checkPoint_spec (g : SiftGlobals) (sd : SiftData) (s : SiftState) (nums 
         s.out.Found g.check (g.check.wordPoints (fun c ↦
           nums.toBitVec.getLsbD (c % 64).toNat && stage2Keeps g a b c && coprimeKeeps a b c &&
             stage3Keeps g a b c) a b i) r.1 r.2.out ⦄ := by
+  rename' s => s₀
   vcgen [checkPoint] invariants
   · CheckPointInvariant g nums a b i
   all_goals try dsimp only at *
@@ -608,8 +609,9 @@ theorem checkPoint_spec (g : SiftGlobals) (sd : SiftData) (s : SiftState) (nums 
     | vc_leaf checkPoint_post_of_checkBits _ _
     | vc_leaf checkPoint_post_zero _ _ _
     | exact checkPointInvariant_break ‹_› ‹_› ‹_›
-    | exact checkPointInvariant_step ‹_› ‹_› ‹_› (residue2_eq_sub_of_le ‹_› ‹_› ‹_›)
-    | exact checkPointInvariant_step ‹_› ‹_› ‹_› (Nat.mod_eq_of_lt (Nat.lt_of_not_le ‹_›)).symm
+    | exact checkPointInvariant_step (s := s₀) ‹_› ‹_› ‹_› (residue2_eq_sub_of_le ‹_› ‹_› ‹_›)
+    | exact checkPointInvariant_step (s := s₀) ‹_› ‹_› ‹_›
+        (Nat.mod_eq_of_lt (Nat.lt_of_not_le ‹_›)).symm
 
 end JPoints
 

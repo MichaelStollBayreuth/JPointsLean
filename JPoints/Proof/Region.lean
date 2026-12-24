@@ -319,7 +319,6 @@ theorem siftBandsRow_spec (g : BandGlobals) (sd : SiftData) (s0 : SiftState) (a 
   vcgen [siftBandsRow, Std.WP.Id.triple_eq_run (siftBandsRanges _ _ _ _ _ _ _),
     siftBandsTube_spec, siftBandsRegion_spec] invariants
   · SiftBandsRowInvariant g.sift sd s a b R
-  all_goals try dsimp only at *
   all_goals with_reducible first
     | exact siftBandsRowInvariant_init ‹_› ‹_›
     | vc_leaf siftBandsRow_range_pre _ _ _ _ _
@@ -753,22 +752,23 @@ theorem siftBands_spec (g : BandGlobals) (sd : SiftData) (s : SiftState) (a bFir
     siftBands g sd s a bFirst m
     ⦃ fun r ↦ r.2.WF g sd ∧
         s.out.Found g.sift.check (bandsPoints g sd a bFirst m) r.1 r.2.out ⦄ := by
+  rename' s => s₀
   vcgen [siftBands, siftBandsRow_spec, tubeAInit_spec,
     Std.WP.Id.triple_eq_run (siftBandsBand _ _ _ _ _)] invariants
-  | inv1 => SiftBandsInvariant g sd s a bFirst m
-  | inv2 tb _ => SiftBandsBandInvariant g sd s a bFirst m tb
+  | inv1 => SiftBandsInvariant g sd s₀ a bFirst m
+  | inv2 => SiftBandsBandInvariant g sd s₀ a bFirst m s.tube
   all_goals try dsimp only at *
   all_goals with_reducible first
     | exact siftBands_tube_wf ‹_›
-    | exact siftBandsInvariant_init ‹_› ‹_›
+    | (subst_vars; exact siftBandsInvariant_init ‹_› ⟨‹_›, rfl⟩)
     | vc_leaf siftBands_post_some _ _
     | vc_leaf siftBands_post_end _ _ _
-    | exact siftBandsBandInvariant_init ‹_› ‹_› ‹_›
+    | exact siftBandsBandInvariant_init ‹_› ‹_› rfl
     | vc_leaf siftBandsBand_post_some _ _
-    | vc_leaf siftBandsBand_post_end _ _ _ _ _ _
-    | vc_leaf siftBandsRow_pre _ _ _ _ _
-    | exact siftBandsRow_return ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact siftBandsRow_next ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf siftBandsBand_post_end _ _ _ rfl _ _
+    | vc_leaf siftBandsRow_pre _ _ rfl _ _
+    | exact siftBandsRow_return ‹_› ‹_› rfl ‹_› ‹_› ‹_› ‹_›
+    | exact siftBandsRow_next ‹_› ‹_› rfl ‹_› ‹_› ‹_› ‹_›
 
 end JPoints
 

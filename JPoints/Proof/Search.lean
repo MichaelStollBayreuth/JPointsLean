@@ -12,6 +12,7 @@ public import Std.WP
 import JPoints.Proof.Constants
 import JPoints.Proof.Containers
 import JPoints.Proof.DoublePoints
+import JPoints.Proof.Values
 import Mathlib.Algebra.Order.BigOperators.GroupWithZero.List
 import Std.Tactic.Do
 
@@ -204,7 +205,7 @@ theorem run_rowStep {g : SiftGlobals} (hH : 1 ≤ g.check.height)
     (h : ∀ n < g.sievePrimes3, g.pnn[n]! < numPrimes) (a : ℤ) :
     (rowStep g a).run = if ((rowStepPrimes g a).prod : ℤ) ≤ g.check.height then
       ((rowStepPrimes g a).prod : ℤ) else g.check.height + 1 :=
-  (rowStep_spec_prod g a).le_wp ⟨hH, h⟩
+  Std.WP.Id.run_of_triple (rowStep_spec_prod g a) ⟨hH, h⟩
 
 section RowStepRun
 
@@ -234,7 +235,7 @@ theorem rowStep_spec (g : SiftGlobals) (a : ℤ) :
     ⦃ 1 ≤ g.check.height ∧ ∀ n < g.sievePrimes3, g.pnn[n]! < numPrimes ⦄
     rowStep g a
     ⦃ fun m ↦ m = (rowStep g a).run ∧ 1 ≤ m ∧ m ≤ g.check.height + 1 ⦄ :=
-  ⟨fun ⟨hH, h⟩ ↦ ⟨rfl, one_le_run_rowStep hH h a, run_rowStep_le hH h a⟩⟩
+  Std.WP.Id.triple_of_run fun ⟨hH, h⟩ ↦ ⟨rfl, one_le_run_rowStep hH h a, run_rowStep_le hH h a⟩
 
 theorem IsSieveSetup.one_le_height_and_pnn_lt {bg : BandGlobals} {sd : SiftData}
     (h : IsSieveSetup bg sd) :
@@ -258,7 +259,8 @@ theorem findDoublePoints_spec (bg : BandGlobals) (out : Output) :
     findDoublePoints bg.sift out
     ⦃ fun r ↦ out.Found bg.sift.check
         ((doubleTriples bg.sift.check.H).flatMap bg.sift.check.points) r.1 r.2 ⦄ :=
-  ⟨fun ⟨_, h⟩ ↦ (findDoublePoints_spec_of_doubleSetup bg.sift out).le_wp h.doubleSetup⟩
+  Std.WP.Id.triple_of_run fun ⟨_, h⟩ ↦
+    Std.WP.Id.run_of_triple (findDoublePoints_spec_of_doubleSetup bg.sift out) h.doubleSetup
 
 end JPoints
 

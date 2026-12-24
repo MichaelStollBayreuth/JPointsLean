@@ -68,7 +68,8 @@ theorem pointOf_eq (a b c d₁ : ℤ) {d₂ : ℤ} (hd : d₂ ≠ 0) :
   have hcop : Nat.Coprime (d₁ / Int.gcd d₁ d₂).natAbs (d₂ / Int.gcd d₁ d₂).natAbs :=
     Int.gcd_ediv_gcd_ediv_gcd_of_ne_zero_right hd
   have hm : d₂ / Int.gcd d₁ d₂ ≠ 0 := Int.ediv_gcd_ne_zero_of_ne_zero_right d₁ hd
-  rw [pointOf, ← Rat.intCast_ediv_gcd_div_intCast_ediv_gcd d₁ hd]
+  dsimp only [pointOf]
+  rw [← Rat.intCast_ediv_gcd_div_intCast_ediv_gcd d₁ hd]
   generalize d₁ / Int.gcd d₁ d₂ = n, d₂ / Int.gcd d₁ d₂ = m at *
   split_ifs with h
   · rw [Rat.num_div_eq_neg_of_coprime h hcop, Rat.den_div_eq_neg_of_coprime h hcop]

@@ -396,8 +396,9 @@ theorem runA_spec (bg : BandGlobals) (sd : SiftData) (s : SiftState) (a : ℤ) :
     runA bg sd s a
     ⦃ fun r ↦ r.2.WF bg sd ∧ s.out.Found bg.sift.check
         ((unitTriples bg.sift.check.H a.toNat).flatMap bg.sift.check.points) r.1 r.2.out ⦄ := by
+  rename' s => s₀
   vcgen [runA] invariants
-  · RunAInvariant bg sd s a (if a == 0 then m else -bg.sift.check.height.tdiv m * m) m
+  · RunAInvariant bg sd s₀ a b0 (rowStep bg.sift a).run
   all_goals with_reducible first
     | vc_leaf runA_pre_rowStep _
     | vc_leaf runA_pre_siftBands _ _ _
@@ -407,7 +408,7 @@ theorem runA_spec (bg : BandGlobals) (sd : SiftData) (s : SiftState) (a : ℤ) :
     | vc_leaf RunAInvariant.post_none _ _ _ _
     | exact RunAInvariant.skip ‹_› ‹_›
     | vc_leaf RunAInvariant.pre_sift _ _ _ _
-    | exact RunAInvariant.stop ‹_› ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
+    | exact RunAInvariant.stop ‹_› ⟨rfl, ‹_›⟩ ‹_› ‹_› ‹_› ‹_› ‹_›
     | exact RunAInvariant.next ‹_› ‹_› ‹_› ‹_›
 
 end RunA
@@ -432,30 +433,27 @@ section RunUnits
 
 variable {bg : BandGlobals} {sd : SiftData} {s : SiftState} {units : ℤ}
 
-private theorem RunUnitsInvariant.init
-    (h : IsSieveSetup bg sd ∧ s.WF bg sd ∧ units = if bg.sift.check.curve.degree == 5 &&
-      bg.sift.check.curve.coeffs[5]! == 1 then (bg.sift.check.height.toNat.sqrt : ℤ) + 1
-      else bg.sift.check.height + 1) (l : List ℕ) :
+-- The precondition of `JPoints.runUnits_spec`.
+private abbrev RunUnitsPre (bg : BandGlobals) (sd : SiftData) (s : SiftState) (units : ℤ) : Prop :=
+  IsSieveSetup bg sd ∧ s.WF bg sd ∧
+    units = if bg.sift.check.curve.degree == 5 && bg.sift.check.curve.coeffs[5]! == 1 then
+      (bg.sift.check.height.toNat.sqrt : ℤ) + 1 else bg.sift.check.height + 1
+
+private theorem RunUnitsInvariant.init (h : RunUnitsPre bg sd s units) (l : List ℕ) :
     RunUnitsInvariant bg sd s [] l s :=
   ⟨h.2.1, by simp, by simp⟩
 
-private theorem RunUnitsInvariant.post
-    (h : IsSieveSetup bg sd ∧ s.WF bg sd ∧ units = if bg.sift.check.curve.degree == 5 &&
-      bg.sift.check.curve.coeffs[5]! == 1 then (bg.sift.check.height.toNat.sqrt : ℤ) + 1
-      else bg.sift.check.height + 1) {s' : SiftState}
-    (hinv : RunUnitsInvariant bg sd s (ForIn.toList [:units.toNat]) [] s') (t : Totals) :
-    (t, s').2.WF bg sd ∧ (t, s').2.out = s.out.appendPoints bg.sift.check
+private theorem RunUnitsInvariant.post (h : RunUnitsPre bg sd s units) {s' : SiftState}
+    (hinv : RunUnitsInvariant bg sd s (ForIn.toList [:units.toNat]) [] s') :
+    s'.WF bg sd ∧ s'.out = s.out.appendPoints bg.sift.check
       (firstIf bg.sift.check.onePoint
         ((mainTriples bg.sift.check.H).flatMap bg.sift.check.points)) := by
   obtain ⟨hwf, hout, -⟩ := hinv
   rw [Std.Legacy.Range.toList_eq_range, flatMap_range_unitTriples_unitA h.1.check h.2.2] at hout
   exact ⟨hwf, hout⟩
 
-private theorem RunUnitsInvariant.pre_runA
-    (h : IsSieveSetup bg sd ∧ s.WF bg sd ∧ units = if bg.sift.check.curve.degree == 5 &&
-      bg.sift.check.curve.coeffs[5]! == 1 then (bg.sift.check.height.toNat.sqrt : ℤ) + 1
-      else bg.sift.check.height + 1) {pref suff : List ℕ} {cur : ℕ}
-    (hl : ForIn.toList [:units.toNat] = pref ++ cur :: suff) {s' : SiftState}
+private theorem RunUnitsInvariant.pre_runA (h : RunUnitsPre bg sd s units) {pref suff : List ℕ}
+    {cur : ℕ} (hl : ForIn.toList [:units.toNat] = pref ++ cur :: suff) {s' : SiftState}
     (hinv : RunUnitsInvariant bg sd s pref (cur :: suff) s') :
     IsSieveSetup bg sd ∧ s'.WF bg sd ∧ 0 ≤ unitA bg.sift.check.curve cur ∧
       unitA bg.sift.check.curve cur ≤ bg.sift.check.height := by
@@ -522,11 +520,13 @@ theorem runUnits_spec (bg : BandGlobals) (sd : SiftData) (s : SiftState) (units 
     ⦃ fun r ↦ r.2.WF bg sd ∧ r.2.out = s.out.appendPoints bg.sift.check
         (firstIf bg.sift.check.onePoint
           ((mainTriples bg.sift.check.H).flatMap bg.sift.check.points)) ⦄ := by
+  rename' s => s₀
   vcgen [runUnits] invariants
-  · RunUnitsInvariant bg sd s
+  · RunUnitsInvariant bg sd s₀
+  all_goals have hpre : RunUnitsPre bg sd s₀ _ := ⟨‹_›, ‹_›, rfl⟩
   all_goals with_reducible first
     | exact RunUnitsInvariant.init ‹_› _
-    | vc_leaf RunUnitsInvariant.post _ _ _
+    | vc_leaf RunUnitsInvariant.post _ _
     | vc_leaf RunUnitsInvariant.pre_runA _ _ _
     | exact RunUnitsInvariant.stop ‹_› ‹_› ‹_› ‹_›
     | exact RunUnitsInvariant.next ‹_› ‹_› ‹_›
@@ -916,7 +916,8 @@ private theorem mainSearch_pre_findPoints {q : Bool}
     have hneg : neg = (realRootsInit curve.coeffs curve.degree).run := hneg
     change neg.Sound curve.coeffs.toList
     rw [hneg]
-    exact (realRootsInit_spec curve.coeffs curve.degree).le_wp ⟨hS, h7, hd, h5, hsq hi.squarefree⟩
+    exact Std.WP.Id.run_of_triple (realRootsInit_spec curve.coeffs curve.degree)
+      ⟨hS, h7, hd, h5, hsq hi.squarefree⟩
   · have hplan : plan = _ := hplan
     rw [hplan]
     exact Array.size_replicate
@@ -981,7 +982,7 @@ private theorem normalizePost_of_eq {q : Bool}
     {curve : SearchCurve} {text : String}
     (hn : (curve, text) = (normalizeCurve input.coeffs input.degree.toNat input.quiet).run) :
     NormalizePost input (curve, text) :=
-  hn ▸ (normalizeCurve_spec _ _ _).le_wp (mainSearch_pre_normalize h)
+  hn ▸ Std.WP.Id.run_of_triple (normalizeCurve_spec _ _ _) (mainSearch_pre_normalize h)
 
 private theorem tubeInitPost_of_eq {q : Bool}
     (h : t.WF ∧ input.WF ∧ input.quiet = q ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
@@ -991,7 +992,8 @@ private theorem tubeInitPost_of_eq {q : Bool}
     {stats : TubeStats} (ht : (kd, plan, neg, sd, tube, stats) =
       (tubeInit (mainCheck input curve) {} SiftData.initial TubeState.initial).run) :
     TubeInitPost (mainCheck input curve) (kd, plan, neg, sd, tube, stats) :=
-  ht ▸ (tubeInit_spec _ _ _ _).le_wp (mainSearch_pre_tubeInit h (normalizePost_of_eq h hn))
+  ht ▸ Std.WP.Id.run_of_triple (tubeInit_spec _ _ _ _)
+    (mainSearch_pre_tubeInit h (normalizePost_of_eq h hn))
 
 private theorem mainSearch_pre_findPoints_twoadicInit
     (h : t.WF ∧ input.WF ∧ input.quiet = false ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
@@ -1006,7 +1008,7 @@ private theorem mainSearch_pre_findPoints_twoadicInit
       plan.pnn.size = numPrimes + 1 ∧ sd.Sized ∧ tube.WF := by
   have hn' := normalizePost_of_eq h hn
   refine mainSearch_pre_findPoints h hn' (tubeInitPost_of_eq h hn ht) (htwo ▸ ?_)
-  exact (twoadicInit_spec _ _).le_wp ⟨hn'.2.1, hn'.2.2.1 ▸ hn'.2.2.2.1, rfl⟩
+  exact Std.WP.Id.run_of_triple (twoadicInit_spec _ _) ⟨hn'.2.1, hn'.2.2.1 ▸ hn'.2.2.2.1, rfl⟩
 
 private theorem mainSearch_pre_findPoints_initial
     (h : t.WF ∧ input.WF ∧ input.quiet = false ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))

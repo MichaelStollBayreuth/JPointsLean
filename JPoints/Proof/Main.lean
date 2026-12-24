@@ -14,6 +14,7 @@ import JPoints.Proof.Containers
 import JPoints.Proof.Input
 import JPoints.Proof.Printf
 import JPoints.Proof.Transform
+import JPoints.Proof.Values
 
 /-!
 # The main theorems
@@ -243,8 +244,8 @@ theorem run_eq_of_readInput_eq_ok_of_quiet {args : List String} {input : Cli.Inp
     run args = (String.join ((firstIf input.onePoint (orderedPoints input.coeffs.toList
       input.height.toNat input.allPoints input.dboundOption)).map (pointText f)), 0) := by
   have hs : (mainSearch (initMain Tables.initial).run input).run = _ :=
-    (mainSearch_spec _ input).le_wp
-      ⟨initMain_spec.le_wp trivial, .of_readInput_eq_ok hi, hq, hS⟩
+    Std.WP.Id.run_of_triple (mainSearch_spec _ input)
+      ⟨Std.WP.Id.run_of_triple initMain_spec trivial, .of_readInput_eq_ok hi, hq, hS⟩
   rw [run_eq_of_readInput_eq_ok hi hf, run_mainHead_of_quiet hq, hs,
     textOf_firstIf_flatMap_orderedTriples hf, String.empty_append]
 
@@ -266,9 +267,9 @@ theorem exists_run_eq_of_readInput_eq_ok_of_quiet_eq_false {args : List String}
         input.allPoints input.dboundOption)).map (pointText f)) ++
       (message { choice := choiceGlobalsOf input, totals } 12 0).run ++
       (message { choice := choiceGlobalsOf input, totals } 2 0).run, 0) := by
-  obtain ⟨totals, hs⟩ := Std.WP.Id.of_run_eq_wp rfl _
-    ((mainSearch_spec_of_quiet_eq_false (initMain Tables.initial).run input).le_wp
-      ⟨initMain_spec.le_wp trivial, .of_readInput_eq_ok hi, hq, hS⟩)
+  obtain ⟨totals, hs⟩ := Std.WP.Id.run_of_triple
+    (mainSearch_spec_of_quiet_eq_false (initMain Tables.initial).run input)
+    ⟨Std.WP.Id.run_of_triple initMain_spec trivial, .of_readInput_eq_ok hi, hq, hS⟩
   refine ⟨totals, ?_⟩
   rw [run_eq_of_readInput_eq_ok hi hf, hs, textOf_firstIf_flatMap_orderedTriples hf]
   simp only [String.append_assoc]

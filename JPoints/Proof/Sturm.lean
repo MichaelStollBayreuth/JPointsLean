@@ -221,8 +221,8 @@ theorem sturmRefine_spec (ch : SturmChain) (lo₀ hi₀ lo hi : ℚ) (nlo : ℕ)
     | exact refineInvariant_init ‹_›
     | vc_leaf RefineInvariant.post _
     | exact RefineInvariant.exit ‹_›
-    | exact RefineInvariant.lower ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact RefineInvariant.upper ‹_› ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf RefineInvariant.lower _ _ rfl _ _
+    | vc_leaf RefineInvariant.upper _ _ rfl _ _
 
 /-- The isolating intervals `roots` that `JPoints.sturmIsolate` has recorded up to `x`, for the
 chain `ch` with the count `v₀` at the lower end of the whole interval: arrays of six ends, the
@@ -373,8 +373,8 @@ theorem sturmIsolate_spec (ch : SturmChain) (lo₀ hi₀ : ℚ) (fuel : ℕ) (lo
       | exact IsolatePre.isolated_record ‹_› ‹_› ‹_› ‹_› ‹_›
       | exact IsolatePre.isolated_of_not_lt ‹_› ‹_› ‹_› _
       | exact RootIntervals.isolated_of_none_eq_some ‹_›
-      | exact IsolatePre.lower ‹_› ‹_›
-      | exact IsolatePre.upper ‹_› ‹_› ‹_› ‹_›
+      | exact IsolatePre.lower ‹_› rfl
+      | exact IsolatePre.upper ‹_› rfl ‹_› ‹_›
 
 /-- The number of the sign variations of the Sturm sequence of `F` and `F'` at `x`, the count of
 `JPoints.SturmTheorem`. -/
@@ -388,7 +388,7 @@ theorem SturmChain.IsFinished.run_sturmChanges {f : ℚ[X]} {ch : SturmChain}
     (sturmChanges ch x).run = sturmV (f.map (algebraMap ℚ ℝ)) x := by
   have hc : (sturmChanges ch x).run =
       ((List.range ch.len).map fun i ↦ (rowPoly ch.sturm i).eval x).signVariations :=
-    (sturmChanges_spec f ch x).le_wp h.toWF
+    Std.WP.Id.run_of_triple (sturmChanges_spec f ch x) h.toWF
   rw [hc, sturmV, derivative_map, sturmSeq_map, ← h.map_rowPoly_eq_sturmSeq,
     List.map_map, List.map_map,
     ← List.signVariations_map (f := fun q : ℚ ↦ (q : ℝ)) sign_ratCast, List.map_map]
