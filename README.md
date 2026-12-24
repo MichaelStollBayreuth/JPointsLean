@@ -197,9 +197,9 @@ $ .lake/build/bin/j-points-lean '21 116 171 128 55 12 1' 30
 (1, -4, -3, 28)
 ```
 
-In user-mode cycles (the median of three runs on one core), `j-points-lean` takes 0.9 to 1.2 times
+In user-mode cycles (the median of three runs on one core), `j-points-lean` takes 0.9 to 1.1 times
 as long as `j-points -q` with `-a`, on three sextics and a quintic at `H = 3000` and on the quintic
-`1 178 817 -274 16 1` at `H = 10 ^ 4`, and 0.95 to 2.2 times as long without `-a`, where `j-points`
+`1 178 817 -274 16 1` at `H = 10 ^ 4`, and 0.9 to 2.0 times as long without `-a`, where `j-points`
 also cuts the rows by the tube around the real points, which the fast search does not have. Under
 `-1`, on four curves whose first point the search reaches only after many rows, it takes 0.3 to 0.5
 times as long as `j-points` at `H = 10 ^ 5` and 0.7 to 1.2 times as long at `H = 10 ^ 6`; on curves
