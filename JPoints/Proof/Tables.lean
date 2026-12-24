@@ -14,6 +14,7 @@ import JPoints.Proof.Bits
 import JPoints.Proof.Constants
 import JPoints.Proof.Containers
 import JPoints.Proof.VCSimp
+import JPoints.Proof.Values
 import Std.Tactic.Do
 
 /-!
@@ -176,8 +177,8 @@ theorem invert_spec (a p : ℕ) : ⦃ 3 ≤ p ⦄ invert a p ⦃ fun r ↦ r = (
   all_goals with_reducible first
     | exact invertInvariant_init ‹_›
     | exact InvertInvariant.tmod_eq ‹_›
-    | exact InvertInvariant.shiftRight_of_odd ‹_› ‹_› ‹_›
-    | exact InvertInvariant.shiftRight_of_even ‹_› ‹_› ‹_›
+    | vc_leaf InvertInvariant.shiftRight_of_odd _ _ _
+    | vc_leaf InvertInvariant.shiftRight_of_even _ _ _
     | exact InvertInvariant.exit ‹_› ‹_›
 
 /-- The table `inverses` of `JPoints.initInverses` filled up to the residue `a` of the prime
@@ -264,7 +265,7 @@ theorem initInverses_spec (inv : Array ℤ) :
     | exact InversesUpTo.one ‹_› ‹_›
     | exact InversesUpTo.next ‹_› ‹_›
     | exact three_le_getElem!_primeTable_of_toList_eq_append_cons ‹_›
-    | exact InversesUpTo.set ‹_› ‹_› ‹_› ‹_›
+    | exact InversesUpTo.set ‹_› ‹_› ‹_› rfl
 
 /-! ### The square roots -/
 
@@ -638,8 +639,8 @@ theorem pointOnJ_spec (squares coeffsModP : Array ℤ) (deg pn p : ℕ) (recip :
     ⦃ deg ≤ 6 ∧ b < p ∧ c < p ⦄ pointOnJ squares coeffsModP deg pn p recip b c
     ⦃ fun r ↦ ∀ cs, PointOnJArgs squares coeffsModP pn p recip cs →
         r = refPointOnJ cs deg p b c ⦄ :=
-  ⟨fun h cs hcs ↦ (pointOnJ_spec_of_pointOnJArgs squares coeffsModP deg pn p recip b c cs).le_wp
-    ⟨hcs, h⟩⟩
+  Std.WP.Id.triple_of_run fun h cs hcs ↦ Std.WP.Id.run_of_triple
+    (pointOnJ_spec_of_pointOnJArgs squares coeffsModP deg pn p recip b c cs) ⟨hcs, h⟩
 
 /-! ### The tables of the curve -/
 
@@ -907,6 +908,17 @@ private theorem TableRowsUpTo.post {ct : CurveTables} {cs : List ℤ} {deg pn : 
   rw [Std.Legacy.Range.length_toList, Int.toNat_natCast, Nat.sub_zero] at h
   exact ⟨h.1, h.2.2.1, h.2.1⟩
 
+-- `JPoints.pointOnJ_spec` for the prime `prime[pn]` given as a value, the form in which `vcgen`
+-- meets it in `JPoints.initTable_spec_of_coeffsModP` (the prime a `let` of the program).
+private theorem pointOnJ_spec_of_eq (squares coeffsModP : Array ℤ) (deg pn : ℕ) (p : ℤ)
+    (recip : UInt64) (b c : ℕ) :
+    ⦃ p = primeTable[pn]! ∧ deg ≤ 6 ∧ b < primeTable[pn]! ∧ c < primeTable[pn]! ⦄
+    pointOnJ squares coeffsModP deg pn p recip b c
+    ⦃ fun r ↦ ∀ cs, PointOnJArgs squares coeffsModP pn primeTable[pn]! recip cs →
+        r = refPointOnJ cs deg primeTable[pn]! b c ⦄ :=
+  Std.WP.Id.triple_of_run fun ⟨hp, h⟩ ↦
+    hp ▸ Std.WP.Id.run_of_triple (pointOnJ_spec squares coeffsModP deg pn _ recip b c) h
+
 attribute [local irreducible] TableRowsUpTo in
 /-- `init_table` fills the rows of the prime `prime[pn]` in the table of the third stage as
 `JPoints.refIsPointOnJ` for the curve with the coefficients `cs` whose residues are those of the
@@ -921,7 +933,7 @@ theorem initTable_spec_of_coeffsModP (t : Tables) (ct : CurveTables) (deg pn : �
         r.1.RowsWF cs deg pn ∧ ∀ pn' ≠ pn, ∀ b < maxPrimeEven, ∀ c < maxPrimeEven,
           r.1.isPointOnJ[(pn' * maxPrimeEven + b) * maxPrimeEven + c]! =
             ct.isPointOnJ[(pn' * maxPrimeEven + b) * maxPrimeEven + c]! ⦄ := by
-  vcgen [initTable] invariants
+  vcgen [initTable, pointOnJ_spec_of_eq] invariants
   | inv1 => fun pref _ s ↦ TableRowsUpTo ct cs deg pn s.1 pref.length 0
   | inv2 _ cur _ _ _ _ _ => fun pref _ s ↦ TableRowsUpTo ct cs deg pn s.1 cur pref.length
   all_goals obtain ⟨ht, hpn, hd, hsize, hcs⟩ := ‹t.WF ∧ _›
@@ -931,7 +943,6 @@ theorem initTable_spec_of_coeffsModP (t : Tables) (ct : CurveTables) (deg pn : �
     | exact TableRowsUpTo.rowStart ‹_› ‹_›
     | exact TableRowsUpTo.rowEnd ‹_› ‹_›
     | exact TableRowsUpTo.set_of_beq hpn hsize ‹_› ‹_› ‹_› ‹_›
-    | exact absurd rfl ‹¬true = true›
     | vc_leaf pointOnJ_pre_initTable hd _ _
     | exact TableRowsUpTo.set_of_pointOnJ ht hpn hsize hcs ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
     | exact TableRowsUpTo.set_of_pointOnJ ht hpn hsize hcs ‹_› ‹_› ‹_› ‹_› ‹_›
@@ -949,10 +960,10 @@ theorem initTable_spec (t : Tables) (ct : CurveTables) (deg pn : ℕ) :
     ⦃ fun r ↦ ∀ cs, (∀ n ≤ 6, ct.coeffsModP[pn * 8 + n]! = cs.getD n 0 % primeTable[pn]!) →
         r.1.coeffsModP = ct.coeffsModP ∧ r.1.hasInfinity = ct.hasInfinity ∧
         r.1.isFSquare = ct.isFSquare ∧ ct.EqOff r.1 pn ∧ r.1.RowsWF cs deg pn ⦄ :=
-  ⟨fun ⟨ht, hpn, hd, hs⟩ cs hcs ↦
+  Std.WP.Id.triple_of_run fun ⟨ht, hpn, hd, hs⟩ cs hcs ↦
     have ⟨h1, h2, h3, h4, h5, h6⟩ :=
-      (initTable_spec_of_coeffsModP t ct deg pn cs).le_wp ⟨ht, hpn, hd, hs, hcs⟩
-    ⟨h1, h2, h3, CurveTables.eqOff_of_isPointOnJ h1 h2 h3 h4 h6, h5⟩⟩
+      Std.WP.Id.run_of_triple (initTable_spec_of_coeffsModP t ct deg pn cs) ⟨ht, hpn, hd, hs, hcs⟩
+    ⟨h1, h2, h3, CurveTables.eqOff_of_isPointOnJ h1 h2 h3 h4 h6, h5⟩
 
 end JPoints
 

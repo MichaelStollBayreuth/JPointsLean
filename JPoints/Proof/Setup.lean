@@ -6,7 +6,6 @@ Authors: Michael Stoll
 module
 
 public import JPoints.Proof.Globals
-public import JPoints.Spec.Sturm
 public import Std.WP
 
 import JPoints.Proof.Choice
@@ -196,14 +195,14 @@ def choiceText (t : Tables) (g : ChoiceGlobals) (plan : Plan) : String :=
 
 private theorem message4_true (g : ChoiceGlobals) (plan : Plan) :
     ⦃ True ⦄ message4 g plan ⦃ fun _ ↦ True ⦄ :=
-  ⟨fun _ ↦ trivial⟩
+  Std.WP.Id.triple_of_run fun _ ↦ trivial
 
 private theorem message7_true (plan : Plan) : ⦃ True ⦄ message7 plan ⦃ fun _ ↦ True ⦄ :=
-  ⟨fun _ ↦ trivial⟩
+  Std.WP.Id.triple_of_run fun _ ↦ trivial
 
 private theorem message8_true (prec : Array Entry) (nPrimes : ℕ) (plan : Plan) :
     ⦃ True ⦄ message8 prec nPrimes plan ⦃ fun _ ↦ True ⦄ :=
-  ⟨fun _ ↦ trivial⟩
+  Std.WP.Id.triple_of_run fun _ ↦ trivial
 
 -- The verification conditions of `JPoints.initFmodpsquare`, each in its shape.
 
@@ -315,7 +314,8 @@ theorem initFmodpsquare_spec (t : Tables) (g : ChoiceGlobals) (plan : Plan) :
     ⦃ fun r ↦ (IsChoice g r.1 r.2.2.1 ∧
         r.2.2.2.1 = if r.2.2.1.sievePrimes3 = 0 then { g.two with use2 := false } else g.two) ∧
       r.2.2.2.2 = choiceText t g plan ⦄ :=
-  ⟨fun h ↦ ⟨(initFmodpsquare_isChoice t g plan).le_wp h, rfl⟩⟩
+  Std.WP.Id.triple_of_run fun h ↦
+    ⟨Std.WP.Id.run_of_triple (initFmodpsquare_isChoice t g plan) h, rfl⟩
 
 theorem choiceText_of_quiet {t : Tables} {g : ChoiceGlobals} (h : g.input.quiet = true)
     (plan : Plan) : choiceText t g plan = "" := by
@@ -383,8 +383,8 @@ private theorem initSift_post {g : SiftGlobals} {sd r r' : SiftData} {chunks : A
   obtain ⟨hr', hq⟩ := h'
   rw [hr'] at hq ⊢
   rw [hr] at hq ⊢
-  exact SiftData.PrimesWF.wf ⟨hp.1, hp.2, hp.3, hp.4, hp.5⟩ hq hnpr hlow hhigh hnum hc.size_eq
-    hc.forall_lt ht rfl
+  exact SiftData.PrimesWF.wf ⟨hp.pr_eq, hp.rowlen_eq, hp.blocklen_eq, hp.allOnes_eq, hp.recip3_eq⟩
+    hq hnpr hlow hhigh hnum hc.size_eq hc.forall_lt ht rfl
 
 attribute [local irreducible] PushLoopInvariant in
 /-- `init_sift` computes the static data of the sieve for the globals `g` of the sieve
@@ -404,10 +404,10 @@ theorem initSift_spec (g : SiftGlobals) (sd : SiftData) :
       ((g.check.height >>> longShift) + 1) k) pref.length chunks
   all_goals obtain ⟨hs, -, -, h3, hpnn⟩ := ‹SiftData.Sized _ ∧ _›
   all_goals have := hs.size_invp
-  all_goals try dsimp only
   all_goals with_reducible first
     | assumption
-    | exact ⟨hs.1, hs.2, hs.3, hs.4, hs.5, hs.6⟩
+    | exact ⟨hs.size_allOnes, hs.size_recip3, hs.size_pr, hs.size_rowlen, hs.size_blocklen,
+        hs.size_invp⟩
     | exact hpnn _ ‹_›
     | exact pushLoopInvariant_nil _
     | exact PushLoopInvariant.push ‹_› ‹_› ‹_›
@@ -429,7 +429,6 @@ theorem twoadicInit_spec (coeffs : Array ℤ) (k : KummerCoeffs) :
   vcgen [twoadicInit]
   all_goals first
     | exact TwoAdic.sound_of_use2_eq_false rfl _
-    | exact ‹_ ∧ _ ∧ k = kummerInit coeffs›.2.2
     | exact Array.size_replicate ..
     | exact TwoAdic.sound_of_isTwoadicTable ‹_›
 
@@ -451,14 +450,14 @@ private theorem lt_two_pow_of_log2_add_one_le {B : ℤ} (h : B.natAbs.log2 + 1 �
   exact Int.le_natAbs.trans_lt (h0.trans_le h1)
 
 private theorem startPre_of_pre {coeffs : Array ℤ} {deg : ℕ}
-    (h : SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
+    (h : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
       Squarefree (poly coeffs.toList)) : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 1 ≤ deg :=
-  ⟨h.2.1, h.2.2.1, by lia [h.2.2.2.1]⟩
+  ⟨h.1, h.2.1, by lia [h.2.2.1]⟩
 
 private theorem getElem!_ne_zero_of_pre {coeffs : Array ℤ} {deg : ℕ}
-    (h : SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
+    (h : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
       Squarefree (poly coeffs.toList)) : ¬coeffs[deg]! = 0 :=
-  getElem!_degree_ne_zero h.2.2.1 (by lia [h.2.2.2.1])
+  getElem!_degree_ne_zero h.2.1 (by lia [h.2.2.1])
 
 private theorem RootIntervals.isolated_initial (ch : SturmChain) (x : ℚ) :
     ({} : RootIntervals).Isolated ch (sturmChanges ch x).run x :=
@@ -470,51 +469,60 @@ private theorem NegativeIntervals.sound_initial (cs : List ℤ) : ({} : Negative
 -- The start of the isolation in `real_roots_init`: the interval `(-B, B]` with the counts at its
 -- ends and no interval recorded.
 private theorem isolatePre_initial {coeffs : Array ℤ} {deg : ℕ}
-    (hpre : SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
+    (hpre : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
       Squarefree (poly coeffs.toList)) {ch : SturmChain}
     (hch : ch.IsFinished (poly coeffs.toList)) {B : ℤ}
     (hB : 2 ≤ B ∧ ∀ k < deg, (coeffs[k]!.natAbs : ℤ) ≤ coeffs[deg]!.natAbs * (B - 2))
     (hlog : B.natAbs.log2 + 1 ≤ rootBits) {nlo nhi : ℕ}
     (hlo : nlo = (sturmChanges ch (-(B : ℚ))).run) (hhi : nhi = (sturmChanges ch (B : ℚ)).run) :
     IsolatePre ch (-(B : ℚ)) B (-(B : ℚ)) B nlo nhi {} := by
-  obtain ⟨hS, h7, hd, h5, hsq⟩ := hpre
+  obtain ⟨h7, hd, h5, hsq⟩ := hpre
   have h2 : (2 : ℚ) ≤ B := mod_cast hB.1
-  exact ⟨hch.counts hS h7 hd hsq (fun y hy ↦ abs_lt_of_isRoot_map_poly hd hsq.ne_zero hB hy)
+  exact ⟨hch.counts h7 hd hsq (fun y hy ↦ abs_lt_of_isRoot_map_poly hd hsq.ne_zero hB hy)
     (lt_two_pow_of_log2_add_one_le hlog), le_rfl, by linarith, le_rfl, hlo.symm, hhi.symm,
     RootIntervals.isolated_initial ch _⟩
 
 private theorem recordPre_of_isolated {coeffs : Array ℤ} {deg : ℕ}
-    (hpre : SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
+    (hpre : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
       Squarefree (poly coeffs.toList)) {ch : SturmChain}
     (hch : ch.IsFinished (poly coeffs.toList)) {B : ℤ}
     (hB : 2 ≤ B ∧ ∀ k < deg, (coeffs[k]!.natAbs : ℤ) ≤ coeffs[deg]!.natAbs * (B - 2))
     {o : Option RootIntervals}
     (ho : ∀ r, o = some r → r.Isolated ch (sturmChanges ch (-(B : ℚ))).run B)
     {r : RootIntervals} (hr : o = some r) : RecordPre coeffs deg r := by
-  obtain ⟨hS, h7, hd, h5, hsq⟩ := hpre
-  exact (ho r hr).recordPre hS h7 hd (by lia) hsq hch
+  obtain ⟨h7, hd, h5, hsq⟩ := hpre
+  exact (ho r hr).recordPre h7 hd (by lia) hsq hch
     (fun y hy ↦ by rw [Rat.cast_intCast]; exact abs_lt_of_isRoot_map_poly hd hsq.ne_zero hB hy)
 
-/-- Under Sturm's theorem, `real_roots_init` finds intervals on which the squarefree polynomial `f`
-with the seven coefficients `coeffs` of degree `deg ≥ 5` is negative
-(`JPoints.NegativeIntervals.Sound`): the Sturm chain is Mathlib's Sturm sequence of `f` and `f'`
-(`JPoints.realRootsChain_spec`), whose counts isolate the real roots in the Cauchy bound `(-B, B)`
-(`JPoints.realRootsBound_spec`, `JPoints.sturmIsolate_spec`), and the gaps between the isolating
-intervals of a negative sign, shrunk by the doubles of their ends, lie where `f < 0`
-(`JPoints.RootIntervals.Isolated.recordPre`, `JPoints.realRootsRecord_spec`); for a bound of more
-than `ROOT_BITS` bits, or a fuel that runs out, there is no interval. -/
+-- `JPoints.realRootsRecord_spec` for the empty record given as a value, the form in which `vcgen`
+-- meets it in `JPoints.realRootsInit_spec` (the record a `let` of the program).
+private theorem realRootsRecord_spec_of_eq (coeffs : Array ℤ) (deg : ℕ) (roots : RootIntervals)
+    (neg : NegativeIntervals) :
+    ⦃ neg = {} ∧ RecordPre coeffs deg roots ⦄ realRootsRecord coeffs deg roots neg
+    ⦃ fun r ↦ r.Sound coeffs.toList ⦄ :=
+  Std.WP.Id.triple_of_run fun ⟨hneg, h⟩ ↦
+    hneg ▸ Std.WP.Id.run_of_triple (realRootsRecord_spec coeffs deg roots) h
+
+/-- `real_roots_init` finds intervals on which the squarefree polynomial `f` with the seven
+coefficients `coeffs` of degree `deg ≥ 5` is negative (`JPoints.NegativeIntervals.Sound`): the Sturm
+chain is Mathlib's Sturm sequence of `f` and `f'` (`JPoints.realRootsChain_spec`), whose counts
+isolate the real roots in the Cauchy bound `(-B, B)` (`JPoints.realRootsBound_spec`,
+`JPoints.sturmIsolate_spec`), and the gaps between the isolating intervals of a negative sign,
+shrunk by the doubles of their ends, lie where `f < 0` (`JPoints.RootIntervals.Isolated.recordPre`,
+`JPoints.realRootsRecord_spec`); for a bound of more than `ROOT_BITS` bits, or a fuel that runs out,
+there is no interval. -/
 @[spec]
 theorem realRootsInit_spec (coeffs : Array ℤ) (deg : ℕ) :
-    ⦃ SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
-      Squarefree (poly coeffs.toList) ⦄
+    ⦃ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧ Squarefree (poly coeffs.toList) ⦄
     realRootsInit coeffs deg
     ⦃ fun r ↦ r.Sound coeffs.toList ⦄ := by
   vcgen [realRootsInit, realRootsChain_spec (poly coeffs.toList),
-    Std.WP.Id.triple_eq_run (sturmChanges _ _), sturmIsolate_spec_self]
+    Std.WP.Id.triple_eq_run (sturmChanges _ _), sturmIsolate_spec_self,
+    realRootsRecord_spec_of_eq]
   all_goals with_reducible first
     | vc_leaf startPre_of_pre _
     | vc_leaf getElem!_ne_zero_of_pre _
-    | exact isolatePre_initial ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
+    | exact isolatePre_initial ‹_› ‹_› ‹_› ‹_› rfl rfl
     | exact recordPre_of_isolated ‹_› ‹_› ‹_› ‹_› ‹_›
     | exact NegativeIntervals.sound_initial _
 
@@ -538,7 +546,6 @@ theorem tubeInit_spec (gl : CheckGlobals) (plan : Plan) (sd : SiftData) (t : Tub
   all_goals try dsimp only at *
   all_goals first
     | exact ‹gl.WF ∧ t.WF›.2
-    | assumption
     | exact ‹(_ → _) ∧ TubeState.WF _›.1 ‹_›
     | exact ‹(_ → _) ∧ TubeState.WF _›.2
 

@@ -617,8 +617,8 @@ theorem realRootsReduce_spec (ch : SturmChain) (i1 i2 : ℕ) (d : ℤ) :
     | exact subtractRowInvariant_nil ‹_› _ _
     | exact SubtractRowInvariant.append_singleton ‹_› ‹_› ‹_› ‹_› ‹_›
     | exact descentRowInvariant_sub_one ‹_› ‹_› ‹_› ‹_›
-    | exact ReduceInvariant.of_descentRowInvariant ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact DescentRowInvariant.sub_one ‹_› ‹_›
+    | vc_leaf ReduceInvariant.of_descentRowInvariant _ _ _ _ _
+    | vc_leaf DescentRowInvariant.sub_one _ _
     | exact DescentRowInvariant.exit ‹_› ‹_›
 
 /-- The invariant of the loop of `JPoints.realRootsChain` for the polynomial `f`: the chain is
@@ -921,7 +921,7 @@ theorem realRootsChain_spec (f : ℚ[X]) (ch : SturmChain) :
     | exact ChainInvariant.of_reducePost_of_neg ‹_› ‹_› ‹_› ‹_›
     | exact negateRowInvariant_nil ‹_› _
     | exact NegateRowInvariant.append_singleton ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact ChainInvariant.of_negateRowInvariant ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf ChainInvariant.of_negateRowInvariant _ _ _ _ _ _
 
 /-- The polynomials of a finished chain for `f` (`JPoints.realRootsChain_spec`) are the Sturm
 sequence of `f` and `f'`. -/
@@ -1075,7 +1075,6 @@ theorem sturmChanges_spec (f : ℚ[X]) (ch : SturmChain) (x : ℚ) :
   vcgen [sturmChanges] invariants
   | inv1 => ChangesInvariant ch x
   | inv2 _ cur _ _ _ _ _ => HornerRowInvariant ch cur x
-  all_goals try vc_simp
   all_goals with_reducible first
     | exact changesInvariant_nil ch x
     | exact ChangesInvariant.post ‹_›

@@ -605,25 +605,25 @@ tube with the cut by both.
 \begin{lemma}[The real region keeps the points]\label{lem:exists_mem_rangeList_rowRegion_of_points_ne_nil}
   \lean{JPoints.exists_mem_rangeList_rowRegion_of_points_ne_nil}
   \leanok
-  \uses{def:orderedTriples, def:HasPointOver, def:CheckGlobals, def:IsSearchSetup, def:NegativeIntervals.Sound, def:rowRegion}
+  \uses{def:orderedTriples, def:HasPointOver, def:CheckGlobals, def:IsSearchSetup, def:rowRegion}
   Suppose that the globals and the statics are set up as \texttt{find\_points} sets them up
-  ($\mathrm{IsSieveSetup}$), which gives $H \le 2^{26}$, and that the intervals
-  $\mathrm{bg}.\mathrm{neg}$ are sound for the coefficients of the curve searched. Let $(a, b, c)$
-  be a triple of the box ($\mathrm{boxTriples}(H)$, Definition~\ref{def:orderedTriples}) off the
-  conic $b^2 = 4ac$ with a point over it within the bounds of the search. Then the word
-  $\lfloor c/64 \rfloor$ lies in a range of $\mathrm{rowRegion}(\mathrm{bg}.\mathrm{neg},
-  \mathrm{sd}, a, b)$.
+  ($\mathrm{IsSieveSetup}$), which gives $H \le 2^{26}$ and the intervals $\mathrm{bg}.\mathrm{neg}$
+  of \texttt{real\_roots\_init}. Let $(a, b, c)$ be a triple of the box ($\mathrm{boxTriples}(H)$,
+  Definition~\ref{def:orderedTriples}) off the conic $b^2 = 4ac$ with a point over it within the
+  bounds of the search. Then the word $\lfloor c/64 \rfloor$ lies in a range of
+  $\mathrm{rowRegion}(\mathrm{bg}.\mathrm{neg}, \mathrm{sd}, a, b)$.
 \end{lemma}
 
 \begin{proof}
   \leanok
-  \uses{def:poly, def:kummer, def:Lifts, def:IsNormalized, def:InBounds, def:IsPoint, def:kummerRoots, lem:mem_orderedTriples_iff, def:colKeeps, def:Cli.Input, def:Cli.Input.WF, def:CheckGlobals.WF, def:IsSearchGlobals, def:Tables.WF, def:SieveTables.WF, def:SiftData.WF, def:IsStageSetup, def:RegionExcludes, lem:rowRegion_cover, lem:NegativeIntervals.Sound.not_regionExcludes_of_hasPointOver}
+  \uses{def:poly, def:kummer, def:Lifts, def:IsNormalized, def:InBounds, def:IsPoint, def:kummerRoots, lem:mem_orderedTriples_iff, def:colKeeps, def:Cli.Input, def:Cli.Input.WF, def:CheckGlobals.WF, def:IsSearchGlobals, def:Tables.WF, def:SieveTables.WF, def:SiftData.WF, def:IsStageSetup, def:NegativeIntervals.Sound, def:RegionExcludes, lem:rowRegion_cover, lem:NegativeIntervals.Sound.not_regionExcludes_of_hasPointOver}
   The word lies in the row. By Lemma~\ref{lem:rowRegion_cover} it lies in a range or is taken out
   for an excluded interval with its margins, and
   Lemma~\ref{lem:NegativeIntervals.Sound.not_regionExcludes_of_hasPointOver} rules out the latter:
-  $|a|, |b|, |c| \le H \le 2^{26}$, the polynomial of the set-up is squarefree with at most seven
-  coefficients, and $b > 0$ when $a = 0$, since the first nonzero coordinate of a triple of the box
-  is positive and the triples $(0, 0, c)$ lie on the conic.
+  the intervals are sound (Definition~\ref{def:NegativeIntervals.Sound}) by the set-up, $|a|, |b|,
+  |c| \le H \le 2^{26}$, the polynomial of the set-up is squarefree with at most seven coefficients,
+  and $b > 0$ when $a = 0$, since the first nonzero coordinate of a triple of the box is positive
+  and the triples $(0, 0, c)$ lie on the conic.
 \end{proof}
 
 \begin{lemma}[The tube keeps the points]\label{lem:exists_mem_rowRanges_siftBandsBand_of_points_ne_nil}
@@ -679,15 +679,14 @@ tube with the cut by both.
 
 \begin{proof}
   \leanok
-  \uses{lem:mem_orderedTriples_iff, def:Cli.Input, def:Cli.Input.WF, def:CheckGlobals.WF, def:IsSearchGlobals, def:Tables.WF, def:SieveTables.WF, def:SiftData.WF, def:IsStageSetup, def:NegativeIntervals.Sound, def:TubeBands.rowRanges, def:tubeCell, lem:tubeAInit_spec, def:rowRegion, lem:rowRegion_spec, lem:exists_mem_rangeList_rowRegion_of_points_ne_nil, def:cutRanges, lem:exists_mem_cutRanges, lem:exists_mem_rowRanges_siftBandsBand_of_points_ne_nil, def:bandOf, def:bandRowRanges, lem:bandRanges_eq_bandRowRanges}
+  \uses{lem:mem_orderedTriples_iff, def:Cli.Input, def:Cli.Input.WF, def:CheckGlobals.WF, def:IsSearchGlobals, def:Tables.WF, def:SieveTables.WF, def:SiftData.WF, def:IsStageSetup, def:TubeBands.rowRanges, def:tubeCell, lem:tubeAInit_spec, def:rowRegion, lem:rowRegion_spec, lem:exists_mem_rangeList_rowRegion_of_points_ne_nil, def:cutRanges, lem:exists_mem_cutRanges, lem:exists_mem_rowRanges_siftBandsBand_of_points_ne_nil, def:bandOf, def:bandRowRanges, lem:bandRanges_eq_bandRowRanges}
   In the box the test keeps every third coordinate. Otherwise the ranges of the test are those of
   the band $\mathrm{bandOf}(H, b_{\mathrm{first}}, m, b)$
   (Lemma~\ref{lem:bandRanges_eq_bandRowRanges}), a band of at most \texttt{TUBE\_BAND} rows within
   $[-H, H]$ that holds~$b$. In the tube the fourth coordinate is bounded, and
-  Lemma~\ref{lem:exists_mem_rowRanges_siftBandsBand_of_points_ne_nil} applies. In the tube or the
-  real region the third stage of the sieve has primes, so that the set-up, with Sturm's theorem as
-  the main theorems assume it, makes the intervals on which~$f$ is negative sound, and Lemma~\ref{lem:exists_mem_rangeList_rowRegion_of_points_ne_nil} applies. With the cut,
-  both apply, the ranges of the tube and of the real region are each in increasing order
+  Lemma~\ref{lem:exists_mem_rowRanges_siftBandsBand_of_points_ne_nil} applies. In the real region
+  Lemma~\ref{lem:exists_mem_rangeList_rowRegion_of_points_ne_nil} applies. With the cut, both apply,
+  the ranges of the tube and of the real region are each in increasing order
   (Lemma~\ref{lem:rowRegion_spec}), and Lemma~\ref{lem:exists_mem_cutRanges} gives the claim.
 \end{proof}
 

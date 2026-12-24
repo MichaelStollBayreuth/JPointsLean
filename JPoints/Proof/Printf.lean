@@ -10,6 +10,7 @@ public import JPoints.Spec.Basic
 public import Std.WP
 
 import JPoints.Proof.VCSimp
+import JPoints.Proof.Values
 import Mathlib.Tactic.IntervalCases
 import Std.Tactic.Do
 
@@ -611,7 +612,7 @@ theorem rewriteFormatScan_spec (s : Array Char) (i : ℕ) :
   all_goals try vc_simp [Array.getInternal_eq_getElem]
   all_goals with_reducible first
     | exact rewriteScanInvariant_add_one ‹_›
-    | exact RewriteScanInvariant.add_one ‹_› ‹_›
+    | vc_leaf RewriteScanInvariant.add_one _ _
     | exact RewriteScanInvariant.exit ‹_› ‹_›
 
 /-- After the scan of a conversion from its `%` at the index `i` to the index `k`: the format is the
@@ -704,10 +705,10 @@ theorem rewriteFormatLoop_spec (s : Array Char) (f : List Piece) :
   all_goals with_reducible first
     | exact rewriteInvariant_zero ‹_›
     | exact RewriteInvariant.post ‹_› ‹_›
-    | exact RewriteInvariant.add_two ‹_› ‹_› ‹_› ‹_›
-    | exact RewriteInvariant.conversion ‹_› ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf RewriteInvariant.add_two _ _ _ _
+    | vc_leaf RewriteInvariant.conversion _ _ _ _ _
     | exact absurd (RewriteInvariant.lengthModifier ‹_› ‹_› ‹_› ‹_› ‹_›) ‹_›
-    | exact RewriteInvariant.add_one ‹_› ‹_› ‹_›
+    | vc_leaf RewriteInvariant.add_one _ _ _
     | exact RewriteInvariant.exit ‹_› ‹_›
     | assumption
 
@@ -787,7 +788,7 @@ theorem parseFormat_run_rewriteFormat {format : String} {f : List Piece}
     (hf : parseFormat 'l' format = some f) :
     parseFormat 'Z' (rewriteFormat format).run = some (f.map Piece.gmpSpec) := by
   rw [parseFormat_eq_some_iff] at hf ⊢
-  exact ⟨Std.WP.Id.of_run_eq_wp rfl _ ((rewriteFormat_spec format f).le_wp hf.1),
+  exact ⟨Std.WP.Id.run_of_triple (rewriteFormat_spec format f) hf.1,
     (length_filter_map_gmpSpec f).trans_le hf.2⟩
 
 /-- `emit_point` prints the point of the curve given (`JPoints.backPoint`) under the pieces of an

@@ -49,21 +49,21 @@ open scoped Std.WP
 /-- A program `x` in `Id` returns its value `x.run`: the contract of a component that a
 composition by `vcgen` calls without reasoning about its result. -/
 theorem Std.WP.Id.triple_eq_run {α : Type u} (x : Id α) : ⦃ True ⦄ x ⦃ fun r ↦ r = x.run ⦄ :=
-  ⟨fun _ ↦ rfl⟩
+  ⟨fun _ ↦ (Std.WP.Id.wp_apply_eq ..).mpr rfl⟩
 
 /-- A program `x` in `Id` meets a contract when its value `x.run` meets the postcondition wherever
 the precondition holds: the contract of a component whose value is computed outside the program
 logic. -/
 theorem Std.WP.Id.triple_of_run {α : Type u} {P : Prop} {Q : α → Prop} {x : Id α}
     (h : P → Q x.run) : ⦃ P ⦄ x ⦃ Q ⦄ :=
-  ⟨h⟩
+  ⟨fun hp ↦ (Std.WP.Id.wp_apply_eq ..).mpr (h hp)⟩
 
 /-- The value `x.run` of a program `x` in `Id` meets the postcondition of a contract of `x` where
 the precondition holds. -/
 @[elab_without_expected_type]
 theorem Std.WP.Id.run_of_triple {α : Type u} {P : Prop} {Q : α → Prop} {x : Id α}
     (h : ⦃ P ⦄ x ⦃ Q ⦄) (hp : P) : Q x.run :=
-  h.le_wp hp
+  (Std.WP.Id.wp_apply_eq ..).mp (h.le_wp hp)
 
 namespace JPoints
 

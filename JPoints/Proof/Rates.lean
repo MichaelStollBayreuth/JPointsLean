@@ -119,7 +119,7 @@ theorem initFmodpsquareCoeffs_spec (coeffs coeffsModP : Array ℤ) (pn p : ℕ) 
         ∀ pn' ≠ pn, ∀ n < 8, r[pn' * 8 + n]! = coeffsModP[pn' * 8 + n]! ⦄ := by
   vcgen [initFmodpsquareCoeffs] invariants
   · fun pref _ arr ↦ CoeffsUpTo coeffs coeffsModP pn p arr pref.length
-  all_goals obtain ⟨hsize, hpn⟩ := ‹coeffsModP.size = numPrimes * 8 ∧ _›
+  all_goals obtain ⟨hsize, hpn⟩ := ‹Array.size _ = numPrimes * 8 ∧ _›
   all_goals with_reducible first
     | exact coeffsUpTo_nil coeffs coeffsModP pn p
     | vc_leaf CoeffsUpTo.post _
@@ -231,9 +231,9 @@ private theorem FSquaresUpTo.set {cs : List ℤ} {pn p : ℕ} {isFSquare arr : A
 
 private theorem fsquaresUpTo_one {squares coeffsModP : Array ℤ} {isFSquare : Array Bool} {pn p : ℕ}
     {cs : List ℤ} (h : PrimeRowArgs squares coeffsModP pn p cs) (hpn : pn < numPrimes)
-    (hpM : p ≤ maxPrimeEven) (hsize : isFSquare.size = numPrimes * maxPrimeEven) (n : ℕ) :
-    FSquaresUpTo cs pn p isFSquare (n, isFSquare.set! (pn * maxPrimeEven)
-      (squares[pn * maxPrime + coeffsModP[pn * 8]!.toNat]! != (p : ℤ))).2
+    (hpM : p ≤ maxPrimeEven) (hsize : isFSquare.size = numPrimes * maxPrimeEven) :
+    FSquaresUpTo cs pn p isFSquare (isFSquare.set! (pn * maxPrimeEven)
+      (squares[pn * maxPrime + coeffsModP[pn * 8]!.toNat]! != (p : ℤ)))
       (([] : List ℕ).length + 1) := by
   have h0 := h.coeffs (n := 0) (by lia)
   rw [Nat.add_zero] at h0
@@ -251,10 +251,9 @@ private theorem FSquaresUpTo.append_singleton {squares coeffsModP : Array ℤ}
     (hsize : isFSquare.size = numPrimes * maxPrimeEven) {pref suff : List ℕ} {cur : ℕ}
     (hc : ForIn.toList [1:p] = pref ++ cur :: suff) {arr : Array Bool}
     (hinv : FSquaresUpTo cs pn p isFSquare arr (pref.length + 1)) {s : ℤ}
-    (hs : s = (∑ i ∈ Finset.range (deg + 1), coeffsModP[pn * 8 + i]! * (cur : ℤ) ^ i) % p)
-    (n : ℕ) :
-    FSquaresUpTo cs pn p isFSquare (n, arr.set! (pn * maxPrimeEven + cur)
-      (squares[pn * maxPrime + s.toNat]! != (p : ℤ))).2 ((pref ++ [cur]).length + 1) := by
+    (hs : s = (∑ i ∈ Finset.range (deg + 1), coeffsModP[pn * 8 + i]! * (cur : ℤ) ^ i) % p) :
+    FSquaresUpTo cs pn p isFSquare (arr.set! (pn * maxPrimeEven + cur)
+      (squares[pn * maxPrime + s.toNat]! != (p : ℤ))) ((pref ++ [cur]).length + 1) := by
   have hcur := Std.Legacy.Range.add_length_eq_of_toList_eq_append_cons hc
   have hcp := Std.Legacy.Range.lt_of_toList_eq_append_cons hc
   rw [List.length_append, List.length_singleton]
@@ -300,13 +299,14 @@ private theorem initFmodpsquareValues_spec_of_primeRowArgs (squares coeffsModP :
         (∀ x < p, r.2.1[pn * maxPrimeEven + x]! = refIsFSquare cs p x) ∧
         ∀ pn' ≠ pn, ∀ x < maxPrimeEven,
           r.2.1[pn' * maxPrimeEven + x]! = isFSquare[pn' * maxPrimeEven + x]! ⦄ := by
+  rename' isFSquare => isFSquare₀
   vcgen [initFmodpsquareValues] invariants
-  · fun pref _ s ↦ FSquaresUpTo cs pn p isFSquare s.2 (pref.length + 1)
-  · fun pref _ s ↦ FSquaresUpTo cs pn p isFSquare s.2 (pref.length + 1)
+  · fun pref _ s ↦ FSquaresUpTo cs pn p isFSquare₀ s.2 (pref.length + 1)
+  · fun pref _ s ↦ FSquaresUpTo cs pn p isFSquare₀ s.2 (pref.length + 1)
   all_goals obtain ⟨h, hd, h6, hpn, hpM, hsize⟩ := ‹PrimeRowArgs squares coeffsModP pn p cs ∧ _›
   all_goals with_reducible first
-    | exact fsquaresUpTo_one h hpn hpM hsize _
-    | exact FSquaresUpTo.append_singleton h hd h6 hpn hpM hsize ‹_› ‹_› ‹_› _
+    | exact fsquaresUpTo_one h hpn hpM hsize
+    | exact FSquaresUpTo.append_singleton h hd h6 hpn hpM hsize ‹_› ‹_› rfl
     | vc_leaf FSquaresUpTo.post h _
     | vc_leaf h.initFmodpsquareEval_pre h6
     | exact Int.natCast_nonneg _
@@ -326,8 +326,9 @@ theorem initFmodpsquareValues_spec (squares coeffsModP : Array ℤ)
         (∀ x < p, r.2.1[pn * maxPrimeEven + x]! = refIsFSquare cs p x) ∧
         ∀ pn' ≠ pn, ∀ x < maxPrimeEven,
           r.2.1[pn' * maxPrimeEven + x]! = isFSquare[pn' * maxPrimeEven + x]! ⦄ :=
-  ⟨fun ⟨h6, hpn, hpM, hs⟩ cs h hd ↦ (initFmodpsquareValues_spec_of_primeRowArgs squares coeffsModP
-    hasInfinity isFSquare deg pn p cs).le_wp ⟨h, hd, h6, hpn, hpM, hs⟩⟩
+  Std.WP.Id.triple_of_run fun ⟨h6, hpn, hpM, hs⟩ cs h hd ↦ Std.WP.Id.run_of_triple
+    (initFmodpsquareValues_spec_of_primeRowArgs squares coeffsModP hasInfinity isFSquare deg pn p
+      cs) ⟨h, hd, h6, hpn, hpM, hs⟩
 
 /-! ### The tables of the curve at a prime -/
 
@@ -656,9 +657,13 @@ theorem initFmodpsquareRates_spec (t : Tables) (coeffs : Array ℤ) (deg nPrimes
       ct.isPointOnJ.size = numPrimes * maxPrimeEven * maxPrimeEven ∧ prec.size = numPrimes ⦄
     initFmodpsquareRates t coeffs deg nPrimes ct prec
     ⦃ fun r ↦ r.2.WF r.1 coeffs.toList deg nPrimes ⦄ := by
-  vcgen [initFmodpsquareRates] invariants
+  have hs := initFmodpsquarePrime_spec t coeffs deg
+  -- a variable, which the kernel cannot unfold when it checks the proof that `vcgen` makes
+  obtain ⟨F, hF⟩ : ∃ F, F = initFmodpsquarePrime t coeffs deg := ⟨_, rfl⟩
+  rw [initFmodpsquareRates]
+  rw [← hF] at hs ⊢
+  vcgen [hs] invariants
   · fun pref _ s ↦ RatesInvariant coeffs.toList deg pref.length s.1 s.2
-  all_goals dsimp only at *
   all_goals obtain ⟨ht, hn, hd, h6, h1, h2, h3, h4, hp⟩ := ‹t.WF ∧ _›
   all_goals with_reducible first
     | exact ratesInvariant_nil h1 h2 h3 h4 hp

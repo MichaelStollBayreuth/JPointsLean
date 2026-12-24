@@ -516,9 +516,9 @@ accepts: the globals of the exact check (`JPoints.CheckGlobals.WF`) from the glo
 line (`JPoints.Cli.Input.WF`), the tables of `init_main` (`JPoints.Tables.WF`), the curve searched
 for the choice, the coefficients of the analysis of the tube (`JPoints.tubeInitCoeffs`), the
 condition at 2 that admits every point (`JPoints.TwoAdic.Sound`), the intervals of `real_roots_init`
-(`JPoints.realRootsInit`), on which `f` is negative unless the sieve has no primes at all, which
-`-N 0` gives (`JPoints.NegativeIntervals.Sound`), the size of the bit array and the masks of the
-ends of a row (`JPoints.Program.mainMasks`); and the curve searched squarefree. -/
+(`JPoints.realRootsInit`), on which `f` is negative (`JPoints.NegativeIntervals.Sound`), the size of
+the bit array and the masks of the ends of a row (`JPoints.Program.mainMasks`); and the curve
+searched squarefree. -/
 structure IsSearchGlobals (g : SearchGlobals) : Prop where
   /-- The globals of the exact check. -/
   check : g.check.WF
@@ -540,8 +540,8 @@ structure IsSearchGlobals (g : SearchGlobals) : Prop where
   two : g.choice.two.Sound g.check.coeffList
   /-- The intervals of `real_roots_init`. -/
   neg_eq : g.neg = (realRootsInit g.check.curve.coeffs g.check.curve.degree).run
-  /-- `f` is negative on them, unless the sieve has no primes at all, which `-N 0` gives. -/
-  neg : g.choice.input.sievePrimes3 = 0 ∨ g.neg.Sound g.check.coeffList
+  /-- `f` is negative on them. -/
+  neg : g.neg.Sound g.check.coeffList
   /-- The bit array has a word. -/
   one_le_arraySize : 1 ≤ g.arraySize
   /-- The mask of the first word of a row. -/
@@ -647,15 +647,11 @@ theorem IsSieveSetup.height_le {bg : BandGlobals} {sd : SiftData} (h : IsSieveSe
   let ⟨_, hg, hs⟩ := h
   hs.check_eq ▸ hg.height_le
 
-/-- The intervals of `real_roots_init` on which `f` is negative are sound when the search sieves in
-the tube or in the real region: the sieve then has primes, so that `-N` is not given the value
-`0`. -/
-theorem IsSieveSetup.sound_neg {bg : BandGlobals} {sd : SiftData} (h : IsSieveSetup bg sd)
-    (hmode : bg.sieveMode ≠ 0) : bg.neg.Sound bg.sift.check.coeffList := by
-  obtain ⟨g, hg, hs⟩ := h
-  rcases hg.neg with h0 | hn
-  · exact absurd (hs.sieveMode_eq_zero_of_sievePrimes3_eq_zero (hs.sievePrimes3_eq_zero h0)) hmode
-  · rwa [hs.neg_eq, hs.check_eq]
+/-- `f` is negative on the intervals of `real_roots_init`. -/
+theorem IsSieveSetup.sound_neg {bg : BandGlobals} {sd : SiftData} (h : IsSieveSetup bg sd) :
+    bg.neg.Sound bg.sift.check.coeffList :=
+  let ⟨_, hg, hs⟩ := h
+  hs.check_eq ▸ hs.neg_eq ▸ hg.neg
 
 /-- The globals of the exact check bound the fourth coordinate when the search sieves in the tube,
 which needs the bound. -/

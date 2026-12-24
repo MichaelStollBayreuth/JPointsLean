@@ -11,6 +11,7 @@ public import Std.WP
 import JPoints.Proof.Constants
 import JPoints.Proof.Containers
 import JPoints.Proof.VCSimp
+import JPoints.Proof.Values
 import Mathlib.Data.List.Basic
 import Mathlib.Tactic.Linarith
 import Std.Tactic.Do
@@ -298,9 +299,9 @@ attribute [local irreducible] EmitRowsInvariant in
 theorem tubeEmitRows_spec (t : TubeState) (bLo bHi iLo iHi : ℤ) :
     ⦃ True ⦄ tubeEmitRows t bLo bHi iLo iHi
     ⦃ fun r ↦ r = { t with bands := emitRows t.bands bLo bHi iLo iHi } ⦄ := by
+  rename' t => t0
   vcgen [tubeEmitRows] invariants
-  · EmitRowsInvariant t.bands bLo iLo iHi
-  all_goals try dsimp only at *
+  · EmitRowsInvariant t0.bands bLo iLo iHi
   all_goals with_reducible first
     | exact emitRowsInvariant_nil
     | exact emitRowsInvariant_step ‹_›
@@ -308,7 +309,7 @@ theorem tubeEmitRows_spec (t : TubeState) (bLo bHi iLo iHi : ℤ) :
 
 theorem run_tubeEmitRows (t : TubeState) (bLo bHi iLo iHi : ℤ) :
     (tubeEmitRows t bLo bHi iLo iHi).run = { t with bands := emitRows t.bands bLo bHi iLo iHi } :=
-  (tubeEmitRows_spec t bLo bHi iLo iHi).le_wp trivial
+  Std.WP.Id.run_of_triple (tubeEmitRows_spec t bLo bHi iLo iHi) trivial
 
 private theorem size_tubeEmit (bd : TubeBands) (b iLo iHi : ℤ) :
     (tubeEmit bd b iLo iHi).bandNr.size = bd.bandNr.size ∧
@@ -870,10 +871,10 @@ theorem rowCut_spec (bd : TubeBands) (row nreg : ℕ) (reglo reghi : Array ℤ) 
     | exact rowCutInvariant_init
     | exact rowCutInvariant_post ‹_›
     | exact rowCutInvariant_exit ‹_› ‹_›
-    | exact rowCutInvariant_push_left ‹_› ‹_› ‹_› ‹_›
-    | exact rowCutInvariant_push_right ‹_› ‹_› ‹_› ‹_›
-    | exact rowCutInvariant_skip_left ‹_› ‹_› ‹_› ‹_›
-    | exact rowCutInvariant_skip_right ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf rowCutInvariant_push_left _ _ _ _
+    | vc_leaf rowCutInvariant_push_right _ _ _ _
+    | vc_leaf rowCutInvariant_skip_left _ _ _ _
+    | vc_leaf rowCutInvariant_skip_right _ _ _ _
 
 end JPoints
 

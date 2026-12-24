@@ -62,11 +62,12 @@ section RangeFill
 variable {g : SiftGlobals} {sd : SiftData} {rowptr : Array ℕ} {sv S : Array UInt64}
   {ch : ChunkSpec} {surv0 off len : ℕ} {mask : UInt64}
 
+-- the bound `2 ^ 48` of the words as the literal that `vcgen` makes of it
 private theorem rangeFill_parts_pre (hpre : RangeFillPre g sd sv ch surv0 off len)
     (h : ¬(g.sievePrimes1 == 0) = true) :
     (∃ g' : SiftGlobals, IsStageSetup g' sd ∧ 0 < g'.sievePrimes3 ∧ off ≤ g'.arraySize ∧
       len ≤ g'.arraySize) ∧ 0 < (ch.walk[0]!).first ∧ (ch.walk[0]!).first ≤ sd.pr[0]! ∧
-      len < 2 ^ 48 := by
+      len < 281474976710656 := by
   obtain ⟨hs, hw, -, hoff, hlen, hlen48, -⟩ := hpre
   have h0 : 0 < g.sievePrimes1 := Nat.pos_of_ne_zero (by simpa using h)
   have hw0 := hw 0 h0
@@ -113,7 +114,7 @@ theorem siftRangeFill_spec (g : SiftGlobals) (sd : SiftData) (rowptr : Array ℕ
     siftRangeFill g sd rowptr sv ch surv0 off len mask
     ⦃ fun r ↦ FillPost g sd rowptr sv ch surv0 len mask r.1 r.2 ⦄ := by
   vcgen [siftRangeFill, walkParts_spec, walk_spec] invariants
-  · FillInvariant sv surv0 mask
+  · FillInvariant sv off mask
   all_goals with_reducible first
     | exact fillInvariant_nil
     | vc_leaf fillInvariant_post (g := g) (sd := sd) (rowptr := rowptr) (ch := ch) _
@@ -139,12 +140,12 @@ theorem siftRangeMasks_spec (g : SiftGlobals) (sd : SiftData) (sv : Array UInt64
             j == (c0 % 64).toNat)) ⦄ := by
   vcgen [siftRangeMasks]
   all_goals first
-    | (simp; done)
+    | (simp +zetaDelta; done)
     | rename_i t ht j
       have ht' : off + t < sv.size := by lia
       have hn := toNat_emod_longLength_lt c0
-      try simp only [Array.getLsbD_getElem!_set!_and_not, Array.size_set!, ht', hn]
-      try simp only [Array.getLsbD_getElem!_set!_and, Array.size_set!, ht']
+      try simp +zetaDelta only [Array.getLsbD_getElem!_set!_and_not, Array.size_set!, ht', hn]
+      try simp +zetaDelta only [Array.getLsbD_getElem!_set!_and, Array.size_set!, ht']
       simp only [longLength, Nat.cast_ofNat] at *
       grind
 
@@ -232,10 +233,12 @@ private theorem siftRange_bits (hpre : SiftRangePre g sd s a b k lo hi mask c0)
     ← tabBits_range_append hF.2.1, bne]
   ac_rfl
 
+-- the bound `2 ^ 48` of the words as the literal that `vcgen` makes of it, here and in
+-- `siftRange_parts_pre`
 private theorem siftRange_fill_pre (hpre : SiftRangePre g sd s a b k lo hi mask c0) :
     IsStageSetup g sd ∧ ChunkWalks g sd (sd.chunks[k]!) ∧
       (lo - (sd.chunks[k]!).wLow).toNat ≤ g.arraySize ∧ (hi - lo).toNat ≤ g.arraySize ∧
-      (hi - lo).toNat < 2 ^ 48 ∧
+      (hi - lo).toNat < 281474976710656 ∧
       (lo - (sd.chunks[k]!).wLow).toNat + (hi - lo).toNat ≤ s.survivors.size := by
   have hlen := hpre.off_add_len_le
   obtain ⟨h, hk, -, -, -, -, -, -, -, hsize, -⟩ := hpre
@@ -256,7 +259,7 @@ private theorem siftRange_parts_pre (hpre : SiftRangePre g sd s a b k lo hi mask
     (∃ g' : SiftGlobals, IsStageSetup g' sd ∧ cur < g'.sievePrimes3 ∧
       (lo - (sd.chunks[k]!).wLow).toNat ≤ g'.arraySize ∧ (hi - lo).toNat ≤ g'.arraySize) ∧
       0 < ((sd.chunks[k]!).walk[cur]!).first ∧ ((sd.chunks[k]!).walk[cur]!).first ≤ sd.pr[cur]! ∧
-      (hi - lo).toNat < 2 ^ 48 := by
+      (hi - lo).toNat < 281474976710656 := by
   obtain ⟨hs, hw, hoff, hlen, hlen48, -⟩ := siftRange_fill_pre hpre
   have hcur := Std.Legacy.Range.lt_of_toList_eq_append_cons hc
   have hw0 := hw cur hcur
@@ -349,11 +352,14 @@ theorem siftRange_spec (g : SiftGlobals) (sd : SiftData) (s : SiftState) (a b : 
     ⦃ SiftRangePre g sd s a b k lo hi mask c0 ⦄
     siftRange g sd s a b k lo hi mask c0
     ⦃ fun r ↦ SiftPost g sd s (rowRangePoints g sd a b lo hi) r ⦄ := by
+  rename' s => s₀
   vcgen [siftRange, siftRangeFill_spec, siftRangeMasks_spec, walkParts_spec, walk_spec,
     scanWords_spec] invariants
-  · WalksInvariant g sd s.rowptr survivors (sd.chunks[k]!) (lo - (sd.chunks[k]!).wLow).toNat
+  · WalksInvariant g sd s₀.rowptr survivors (sd.chunks[k]!) (lo - (sd.chunks[k]!).wLow).toNat
       (hi - lo).toNat
   all_goals try dsimp only at *
+  all_goals have hpre : SiftRangePre g sd s₀ a b k lo hi (siftMask g a b).2 (siftMask g a b).1 :=
+    ⟨‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, ‹_›, rfl, rfl⟩
   all_goals with_reducible first
     | vc_leaf siftRange_fill_pre _
     | vc_leaf siftRange_masks_pre _ _

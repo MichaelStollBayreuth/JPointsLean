@@ -132,7 +132,6 @@ theorem siftBandsRanges_spec (g : BandGlobals) (sd : SiftData) (bd : TubeBands) 
     ⦃ fun r ↦ r = bandRowRanges g sd (bd.rowRanges (b - bLo).toNat) a b tube ⦄ := by
   vcgen [siftBandsRanges, rowCut_spec, Std.WP.Id.triple_eq_run (rowRegion _ _ _ _)] invariants
   · CopyRangesInvariant bd (b - bLo).toNat
-  all_goals try dsimp only at *
   all_goals first
     | exact ⟨rfl, rfl⟩
     | exact copyRangesInvariant_step ‹_›
@@ -221,26 +220,27 @@ theorem siftBandsBand_spec (sd : SiftData) (t : TubeState) (bLo bHi : ℤ) (tube
     ⦃ fun r ↦ r = if tube then (tubeCell sd.th sd.th2 { t with bands := resetBands t.bands bLo bHi }
         bLo bHi sd.wLowAll sd.wHighAll).run
       else { t with bands := { t.bands with bandB0 := bLo } } ⦄ := by
+  rename' t => t0
   vcgen [siftBandsBand, Std.WP.Id.triple_eq_run (tubeCell _ _ _ _ _ _ _)] invariants
-  · ResetBandsInvariant t.bands bLo
+  · ResetBandsInvariant t0.bands bLo
   all_goals try dsimp only at *
   all_goals with_reducible first
     | exact resetBandsInvariant_nil
     | exact ResetBandsInvariant.step ‹_›
     | exact (ite_eq_right ‹_›).symm
-    | exact siftBandsBand_post_tube ‹_› ‹_› ‹_›
+    | exact siftBandsBand_post_tube ‹_› ‹_› rfl
 
 theorem run_siftBandsRanges (g : BandGlobals) (sd : SiftData) (bd : TubeBands) (a b bLo : ℤ)
     (tube : Bool) :
     (siftBandsRanges g sd bd a b bLo tube).run =
       bandRowRanges g sd (bd.rowRanges (b - bLo).toNat) a b tube :=
-  (siftBandsRanges_spec g sd bd a b bLo tube).le_wp trivial
+  Std.WP.Id.run_of_triple (siftBandsRanges_spec g sd bd a b bLo tube) trivial
 
 theorem run_siftBandsBand (sd : SiftData) (t : TubeState) (bLo bHi : ℤ) (tube : Bool) :
     (siftBandsBand sd t bLo bHi tube).run = if tube then (tubeCell sd.th sd.th2
         { t with bands := resetBands t.bands bLo bHi } bLo bHi sd.wLowAll sd.wHighAll).run
       else { t with bands := { t.bands with bandB0 := bLo } } :=
-  (siftBandsBand_spec sd t bLo bHi tube).le_wp trivial
+  Std.WP.Id.run_of_triple (siftBandsBand_spec sd t bLo bHi tube) trivial
 
 theorem bandB0_siftBandsBand (sd : SiftData) (t : TubeState) (bLo bHi : ℤ) (tube : Bool) :
     (siftBandsBand sd t bLo bHi tube).run.bands.bandB0 = bLo := by
@@ -364,7 +364,7 @@ private theorem rangesIn_bandRowRanges {g : BandGlobals} {sd : SiftData}
     {rs : List (ℤ × ℤ)} {a b : ℤ} {tube : Bool}
     (hrs : tube = true → RangesIn sd.wLowAll sd.wHighAll rs) :
     RangesIn sd.wLowAll sd.wHighAll (rangeList (bandRowRanges g sd rs a b tube)) := by
-  have hreg := (rowRegion_spec g.neg sd a b).le_wp hw
+  have hreg := Std.WP.Id.run_of_triple (rowRegion_spec g.neg sd a b) hw
   simp only [bandRowRanges]
   split_ifs with h1 h2
   · rw [rangeList_ofList]
@@ -417,7 +417,7 @@ theorem exists_mem_rangeList_bandRowRanges {g : BandGlobals} {sd : SiftData}
     (hR : (tube && !g.tubeCut) = false →
       ∃ r ∈ rangeList (rowRegion g.neg sd a b).run, r.1 ≤ x ∧ x < r.2) :
     ∃ r ∈ rangeList (bandRowRanges g sd rs a b tube), r.1 ≤ x ∧ x < r.2 := by
-  have hreg := (rowRegion_spec g.neg sd a b).le_wp hw
+  have hreg := Std.WP.Id.run_of_triple (rowRegion_spec g.neg sd a b) hw
   simp only [bandRowRanges]
   split_ifs with h1 h2
   · rw [rangeList_ofList]

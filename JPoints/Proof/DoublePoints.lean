@@ -55,6 +55,10 @@ under `-1`, where it stops (`JPoints.Output.Searched`).
 bound, with the ranges `-⌊√H⌋…⌊√H⌋` and `-H/(2a)…H/(2a)`; the same invariant serves both, and the
 verification conditions that read the range come in two forms. The floor of the square root of the
 height bound in doubles is `⌊√H⌋` by `JPoints.Double.toInt_toInt64_floor_sqrt_ofInt`.
+
+The contracts of the loops hide their precondition behind a variable `P` while `vcgen` runs, which
+would split the conjunction and substitute its equation for `wheight` in the program, but not in the
+invariants.
 -/
 
 @[expose] public section
@@ -286,9 +290,12 @@ theorem findDoublePointsRows_spec (g : SiftGlobals) (ssp0 : Array Stype) (wheigh
       ∀ n < g.sievePrimes3, ssp0[n]! = doubleRecord g a n ⦄
     findDoublePointsRows g ssp0 wheight out a
     ⦃ fun r ↦ out.Found g.check ((doubleRow g.check.H a).flatMap g.check.points) r.1 r.2 ⦄ := by
+  change ⦃ DoubleRowsPre g ssp0 wheight a ⦄ _ ⦃ _ ⦄
+  generalize hP : DoubleRowsPre g ssp0 wheight a = P
   vcgen [findDoublePointsRows] invariants
   · DoubleRowsInvariant g out a
   · DoubleRowsInvariant g out a
+  all_goals subst hP
   all_goals with_reducible first
     | exact DoubleRowsInvariant.init _
     | vc_leaf DoubleRowsInvariant.post_some _ _
@@ -296,14 +303,13 @@ theorem findDoublePointsRows_spec (g : SiftGlobals) (ssp0 : Array Stype) (wheigh
     | vc_leaf DoubleRowsInvariant.post_none_of_min_eq _ (min_eq_of_not_lt _ _) _ _
     | vc_leaf doubleRows_pre_relprime _
     | vc_leaf doubleRows_pre_sieve _ _
-    | vc_leaf doubleRows_pre_check_of_min_eq _ (min_eq_of_lt _ _) _ _ _
-    | vc_leaf doubleRows_pre_check_of_min_eq _ (min_eq_of_not_lt _ _) _ _ _
-    | exact DoubleRowsInvariant.stop_of_min_eq ‹_› (min_eq_of_lt ‹_› ‹_›) ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact DoubleRowsInvariant.stop_of_min_eq ‹_› (min_eq_of_not_lt ‹_› ‹_›) ‹_› ‹_› ‹_› ‹_› ‹_›
-        ‹_›
-    | exact DoubleRowsInvariant.next ‹_› ‹_› ‹_› ‹_› ‹_›
-    | exact DoubleRowsInvariant.coprime_false ‹_› ‹_› ‹_›
-    | exact DoubleRowsInvariant.sieve_false ‹_› ‹_› ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf doubleRows_pre_check_of_min_eq _ (min_eq_of_lt _ _) _ rfl _
+    | vc_leaf doubleRows_pre_check_of_min_eq _ (min_eq_of_not_lt _ _) _ rfl _
+    | vc_leaf DoubleRowsInvariant.stop_of_min_eq _ (min_eq_of_lt _ _) _ _ rfl _ _ _
+    | vc_leaf DoubleRowsInvariant.stop_of_min_eq _ (min_eq_of_not_lt _ _) _ _ rfl _ _ _
+    | exact DoubleRowsInvariant.next ‹_› rfl ‹_› ‹_› ‹_›
+    | exact DoubleRowsInvariant.coprime_false ‹_› rfl ‹_›
+    | exact DoubleRowsInvariant.sieve_false ‹_› ‹_› rfl ‹_› rfl ‹_›
 
 /-- The points over the triples of the double points whose first coordinates are the squares of the
 squares `k²`, `1 ≤ k ≤ n`, in their order: those that `find_double_points` searches for a monic
@@ -465,10 +471,13 @@ theorem findDoublePointsSquares_spec (g : SiftGlobals) (ssp0 : Array Stype) (whe
     ⦃ DoubleSetup g ∧ wheight = g.check.H.sqrt ∧ DoubleRecordsWF g ssp0 ⦄
     findDoublePointsSquares g ssp0 wheight out
     ⦃ fun r ↦ out.Found g.check (squareRowsPoints g.check wheight.toNat.sqrt) r.1 r.2 ⦄ := by
+  change ⦃ DoubleSquaresPre g ssp0 wheight ⦄ _ ⦃ _ ⦄
+  generalize hP : DoubleSquaresPre g ssp0 wheight = P
   vcgen [findDoublePointsSquares] invariants
   · DoubleSquaresInvariant g out wheight
   · .ofMeasure fun st : Option (Bool × Output) × Array Stype × Output × ℤ ↦
       (wheight + 1 - st.2.2.2).toNat
+  all_goals subst hP
   all_goals try dsimp only at *
   all_goals try vc_simp
   all_goals with_reducible first
@@ -478,7 +487,7 @@ theorem findDoublePointsSquares_spec (g : SiftGlobals) (ssp0 : Array Stype) (whe
     | vc_leaf doubleSquares_pre_setup _ _
     | vc_leaf doubleSquares_pre_rows _ _ _ _
     | exact DoubleSquaresInvariant.stop ‹_› ‹_› ‹_› ‹_›
-    | exact DoubleSquaresInvariant.next ‹_› ‹_› ‹_› ‹_› ‹_›
+    | vc_leaf DoubleSquaresInvariant.next _ _ _ _ _
     | exact DoubleSquaresInvariant.exit ‹_› ‹_›
 
 /-- The points over the triples of the double points whose first coordinates are the squares of
@@ -636,8 +645,11 @@ theorem findDoublePointsAll_spec (g : SiftGlobals) (ssp0 : Array Stype) (wheight
     findDoublePointsAll g ssp0 wheight out
     ⦃ fun r ↦
         out.Found g.check (doubleRowsPoints g.check ((1 : ℤ)...=wheight).toList) r.1 r.2 ⦄ := by
+  change ⦃ DoubleAllPre g ssp0 wheight ⦄ _ ⦃ _ ⦄
+  generalize hP : DoubleAllPre g ssp0 wheight = P
   vcgen [findDoublePointsAll] invariants
   · DoubleAllInvariant g out wheight
+  all_goals subst hP
   all_goals try dsimp only at *
   all_goals with_reducible first
     | exact DoubleAllInvariant.init ‹_› _

@@ -344,9 +344,9 @@ theorem checkLifts_spec (coeffs : Array ℤ) (a b c d : ℤ) :
     checkLifts coeffs a b c d
     ⦃ fun r ↦ r = BruteForce.lifts coeffs.toList a b c d ⦄ := by
   vcgen [checkLifts]
-  all_goals simp_all [BruteForce.lifts_eq_ite, mpzPerfectSquareP_eq_decide, checkLiftsA2_eq_auxA2,
-    checkLiftsB2_eq_auxB2, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
-    beq_zero_or_decide_isSquare]
+  all_goals simp_all +zetaDelta [BruteForce.lifts_eq_ite, mpzPerfectSquareP_eq_decide,
+    checkLiftsA2_eq_auxA2, checkLiftsB2_eq_auxB2, Array.getElem!_eq_getD,
+    Array.getD_eq_getD_getElem?, beq_zero_or_decide_isSquare]
 
 /-- The lifting test on GMP integers is that of the brute-force reference, on a point
 `(a : b : c : d)` other than `(0 : 0 : 0 : d)`, which it lets pass. -/
@@ -356,7 +356,7 @@ theorem checkLiftsMpz_spec (coeffs : Array ℤ) (a b c d : ℤ) :
     checkLiftsMpz coeffs a b c d
     ⦃ fun r ↦ r = BruteForce.lifts coeffs.toList a b c d ⦄ := by
   vcgen [checkLiftsMpz]
-  all_goals simp_all [BruteForce.lifts_eq_ite, mpzPerfectSquareP_eq_decide,
+  all_goals simp_all +zetaDelta [BruteForce.lifts_eq_ite, mpzPerfectSquareP_eq_decide,
     checkLiftsMpzA2_eq_auxA2, checkLiftsMpzB2_eq_auxB2, Array.getElem!_eq_getD,
     Array.getD_eq_getD_getElem?, beq_zero_or_decide_isSquare]
 
@@ -493,15 +493,18 @@ theorem checkOnePointWords_spec (gl : CheckGlobals) (out : Output) (a b c u v : 
           (pointOfRoot a b c ((u : ℚ) / v)).2.1 (pointOfRoot a b c ((u : ℚ) / v)).2.2.1
           (pointOfRoot a b c ((u : ℚ) / v)).2.2.2 then
         (true, out.appendPoints gl [pointOfRoot a b c ((u : ℚ) / v)]) else (false, out) ⦄ := by
+  rename' a => a', b => b', c => c'
   vcgen [checkOnePointWords]
   all_goals obtain ⟨hgl, ht, hv, hg, hw⟩ := ‹gl.WF ∧ _›
   all_goals first
-    | simp only [pointOfRoot_div_of_neg hg ‹v < 0›, mul_comm a, mul_comm b, mul_comm c] at *
-    | simp only [pointOfRoot_div_of_pos hg (by lia), mul_comm a, mul_comm b, mul_comm c] at *
+    | simp +zetaDelta only [pointOfRoot_div_of_neg hg ‹v < 0›, mul_comm a', mul_comm b',
+        mul_comm c'] at *
+    | simp +zetaDelta only [pointOfRoot_div_of_pos hg (by lia), mul_comm a', mul_comm b',
+        mul_comm c'] at *
   all_goals with_reducible first
     | exact checkLifts_pre ht (by lia)
-    | exact checkOnePointWords_post_true hw ‹_› ‹_›
-    | exact checkOnePoint_post_false ‹_› ‹_›
+    | exact checkOnePointWords_post_true hw rfl ‹_›
+    | exact checkOnePoint_post_false rfl ‹_›
 
 /-- `check_one_point_final` checks the candidate of the root `u / v`, in lowest terms, on GMP
 integers when it lies off the path of machine words: it prints and counts it by `gmp_printf` when
@@ -518,12 +521,12 @@ theorem checkOnePointMpz_spec (gl : CheckGlobals) (out : Output) (a b c u v : �
   vcgen [checkOnePointMpz]
   all_goals obtain ⟨ht, hv, hg, hw⟩ := ‹(a, b, c) ∈ boxTriples gl.H ∧ _›
   all_goals first
-    | simp only [pointOfRoot_div_of_neg hg ‹v < 0›] at *
-    | simp only [pointOfRoot_div_of_pos hg (by lia)] at *
+    | simp +zetaDelta only [pointOfRoot_div_of_neg hg ‹v < 0›] at *
+    | simp +zetaDelta only [pointOfRoot_div_of_pos hg (by lia)] at *
   all_goals with_reducible first
     | exact checkLifts_pre ht (by lia)
-    | exact checkOnePointMpz_post_true hw ‹_› ‹_› ‹_›
-    | exact checkOnePoint_post_false ‹_› ‹_›
+    | exact checkOnePointMpz_post_true hw rfl ‹_› rfl
+    | exact checkOnePoint_post_false rfl ‹_›
 
 /-! ### The check of a root -/
 
@@ -613,7 +616,7 @@ theorem checkOnePointFinal_spec (gl : CheckGlobals) (out : Output) (a b c d1 d2 
   vcgen [checkOnePointFinal]
   all_goals obtain ⟨hgl, ht, hd, hx⟩ := ‹gl.WF ∧ _›
   all_goals obtain ⟨hcop, hn, -⟩ := mem_boxTriples_iff.1 ht
-  all_goals simp only [ite_natAbs_eq_max (nonneg_of_mem_boxTriples ht) b c,
+  all_goals simp +zetaDelta only [ite_natAbs_eq_max (nonneg_of_mem_boxTriples ht) b c,
     ← CheckGlobals.cast_hmax hgl, ← CheckGlobals.cast_dmax hgl,
     Rat.intCast_ediv_gcd_div_intCast_ediv_gcd d1 hd] at *
   all_goals with_reducible first
@@ -730,7 +733,7 @@ private theorem checkOnePoint_pre {gl : CheckGlobals} {a b c : ℤ}
 private theorem checkOnePoint_post_nil {gl : CheckGlobals} {a b c : ℤ}
     (h : kummerRoots (gl.coeffList.getD · 0) a b c = []) :
     (∀ out : Output, out = out.appendPoints gl (firstIf gl.onePoint (gl.points (a, b, c)))) ∧
-      (gl.onePoint = true → (false = true ↔ gl.points (a, b, c) ≠ [])) := by
+      (gl.onePoint = true → (False ↔ gl.points (a, b, c) ≠ [])) := by
   rw [CheckGlobals.points_eq_filter_map, h]
   simp
 
@@ -791,7 +794,7 @@ theorem checkOnePoint_spec (gl : CheckGlobals) (out : Output) (a b c : ℤ) :
     ⦃ fun r ↦ r.2 = out.appendPoints gl (firstIf gl.onePoint (gl.points (a, b, c))) ∧
         (gl.onePoint = true → (r.1 = true ↔ gl.points (a, b, c) ≠ [])) ⦄ := by
   vcgen [checkOnePoint]
-  all_goals simp only [‹gl.WF ∧ _›.1.kummer_eq, kummerEqn_kummerInit, beq_iff_eq,
+  all_goals simp +zetaDelta only [‹gl.WF ∧ _›.1.kummer_eq, kummerEqn_kummerInit, beq_iff_eq,
     Bool.and_eq_true, mpzPerfectSquareP_eq_decide, decide_eq_true_eq, true_iff] at *
   all_goals with_reducible first
     | exact ‹gl.WF ∧ _›.1

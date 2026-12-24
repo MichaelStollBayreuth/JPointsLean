@@ -163,7 +163,7 @@ private theorem toList_row_eq_pushFlatMap_rowThirds {cs : List ℤ} (h7 : cs.len
     (hH : H ≤ maxSearchHeight) (first : Bool) {a : ℕ} (ha : a ≤ H) {b : ℤ} (hb : |b| ≤ H)
     (hab : 0 < a ∨ 0 < b) (out : Array Point)
     (co cw : { co : Array UInt32 // (mkCtx cs (degree cs) H rows all W tu).wps.usize ≤ co.usize })
-    (hR : RowOffsets (mkCtx cs (degree cs) H rows all W tu) a b co.1) :
+    (hR : RowOffsets (mkCtx cs (degree cs) H rows all W tu) a b co.val) :
     (row (mkCtx cs (degree cs) H rows all W tu) first a a.toUSize b (b + H).toNat.toUSize out co
         cw).1.toList =
       pushFlatMap first out.toList (rowThirds H a b) (exactPoints cs H all W a b ·) := by
@@ -205,7 +205,7 @@ private theorem toList_rowsLoop {cs : List ℤ} (h7 : cs.length ≤ 7) (h5 : 5 �
     (hb : ∀ x ∈ (List.range n).map fun i : ℕ ↦ b + i * m, |x| ≤ H)
     (hab : ∀ x ∈ (List.range n).map fun i : ℕ ↦ b + i * m, 0 < a ∨ 0 < x) (out : Array Point)
     (co cw : { co : Array UInt32 // (mkCtx cs (degree cs) H rows all W tu).wps.usize ≤ co.usize })
-    (hR : 0 < n → RowOffsets (mkCtx cs (degree cs) H rows all W tu) a b co.1) :
+    (hR : 0 < n → RowOffsets (mkCtx cs (degree cs) H rows all W tu) a b co.val) :
     (rowsLoop (mkCtx cs (degree cs) H rows all W tu) a a.toUSize b (b + H).toNat.toUSize m
         (offsetIncrements (mkCtx cs (degree cs) H rows all W tu).wps a.toUSize m.toUSize 0 aux)
         out co cw n).1.toList =
@@ -238,7 +238,7 @@ theorem head?_rowsFirst {cs : List ℤ} (h7 : cs.length ≤ 7) (h5 : 5 ≤ degre
     (hb : ∀ x ∈ (List.range n).map fun i : ℕ ↦ b + i * m, |x| ≤ H)
     (hab : ∀ x ∈ (List.range n).map fun i : ℕ ↦ b + i * m, 0 < a ∨ 0 < x) (out : Array Point)
     (co cw : { co : Array UInt32 // (mkCtx cs (degree cs) H rows all W tu).wps.usize ≤ co.usize })
-    (hR : 0 < n → RowOffsets (mkCtx cs (degree cs) H rows all W tu) a b co.1) :
+    (hR : 0 < n → RowOffsets (mkCtx cs (degree cs) H rows all W tu) a b co.val) :
     (rowsFirst (mkCtx cs (degree cs) H rows all W tu) a a.toUSize b (b + H).toNat.toUSize m
         (offsetIncrements (mkCtx cs (degree cs) H rows all W tu).wps a.toUSize m.toUSize 0 aux)
         out co cw n).1.toList.head? =
@@ -275,8 +275,8 @@ private theorem toList_rowsLoop_of_firstRow_eq {cs : List ℤ} (h7 : cs.length �
     (co cw : { co : Array UInt32 // (mkCtx cs (degree cs) H rows all W tu).wps.usize ≤ co.usize }) :
     (rowsLoop (mkCtx cs (degree cs) H rows all W tu) a a.toUSize b bh.toUSize m
         (offsetIncrements (mkCtx cs (degree cs) H rows all W tu).wps a.toUSize m.toUSize 0 aux)
-        out (rowOffsets (mkCtx cs (degree cs) H rows all W tu).wps a.toUSize bh.toUSize 0 co.1 co.2)
-        cw n).1.toList =
+        out (rowOffsets (mkCtx cs (degree cs) H rows all W tu).wps a.toUSize bh.toUSize 0 co.val
+          co.property) cw n).1.toList =
       out.toList ++ ((intRange H).filter fun b ↦ (m : ℤ) ∣ b ∧ (0 < a ∨ 0 < b)).flatMap fun b ↦
         (rowThirds H a b).flatMap (exactPoints cs H all W a b ·) := by
   have hl := map_range_of_firstRow_eq hm hf
@@ -284,7 +284,7 @@ private theorem toList_rowsLoop_of_firstRow_eq {cs : List ℤ} (h7 : cs.length �
   rw [← toNat_add_of_firstRow_eq hf, ← hl]
   refine toList_rowsLoop h7 h5 hH ha haux haux' (le_of_firstRow_eq hm hf)
     (fun x hx ↦ mem_intRange_iff.1 (hb x hx).1) (fun x hx ↦ (of_decide_eq_true (hb x hx).2).2) out
-    _ cw fun hn ↦ rowOffsets_mkCtx hH ha (mem_intRange_iff.1 (hb b ?_).1) co.1 co.2
+    _ cw fun hn ↦ rowOffsets_mkCtx hH ha (mem_intRange_iff.1 (hb b ?_).1) co.val co.property
   exact List.mem_map.2 ⟨0, List.mem_range.2 hn, by simp⟩
 
 /-- The rows of the first coordinate `a` up to the first after which `out` is not empty have the
@@ -298,8 +298,8 @@ private theorem head?_rowsFirst_of_firstRow_eq {cs : List ℤ} (h7 : cs.length �
     (co cw : { co : Array UInt32 // (mkCtx cs (degree cs) H rows all W tu).wps.usize ≤ co.usize }) :
     (rowsFirst (mkCtx cs (degree cs) H rows all W tu) a a.toUSize b bh.toUSize m
         (offsetIncrements (mkCtx cs (degree cs) H rows all W tu).wps a.toUSize m.toUSize 0 aux)
-        out (rowOffsets (mkCtx cs (degree cs) H rows all W tu).wps a.toUSize bh.toUSize 0 co.1 co.2)
-        cw n).1.toList.head? =
+        out (rowOffsets (mkCtx cs (degree cs) H rows all W tu).wps a.toUSize bh.toUSize 0 co.val
+          co.property) cw n).1.toList.head? =
       (out.toList ++ ((intRange H).filter fun b ↦ (m : ℤ) ∣ b ∧ (0 < a ∨ 0 < b)).flatMap fun b ↦
         (rowThirds H a b).flatMap (exactPoints cs H all W a b ·)).head? := by
   have hl := map_range_of_firstRow_eq hm hf
@@ -307,7 +307,7 @@ private theorem head?_rowsFirst_of_firstRow_eq {cs : List ℤ} (h7 : cs.length �
   rw [← toNat_add_of_firstRow_eq hf, ← hl]
   refine head?_rowsFirst h7 h5 hH ha haux haux' (le_of_firstRow_eq hm hf)
     (fun x hx ↦ mem_intRange_iff.1 (hb x hx).1) (fun x hx ↦ (of_decide_eq_true (hb x hx).2).2) out
-    _ cw fun hn ↦ rowOffsets_mkCtx hH ha (mem_intRange_iff.1 (hb b ?_).1) co.1 co.2
+    _ cw fun hn ↦ rowOffsets_mkCtx hH ha (mem_intRange_iff.1 (hb b ?_).1) co.val co.property
   exact List.mem_map.2 ⟨0, List.mem_range.2 hn, by simp⟩
 
 /-- The main pass over the first coordinates `as` lists, for each `a`, the points over the triples
@@ -347,7 +347,7 @@ private theorem head?_mainFirst_cons {ctx : Ctx} {a : ℕ} {as : List ℕ} {out 
     (h₁ : ∀ b bh n, firstRow ctx.H a (rowStep ctx.steps a) = (b, bh, n) →
       (rowsFirst ctx a a.toUSize b bh.toUSize (rowStep ctx.steps a)
         (offsetIncrements ctx.wps a.toUSize (rowStep ctx.steps a).toUSize 0 aux) out
-        (rowOffsets ctx.wps a.toUSize bh.toUSize 0 co.1 co.2) cw n).1.toList.head? =
+        (rowOffsets ctx.wps a.toUSize bh.toUSize 0 co.val co.property) cw n).1.toList.head? =
           (out.toList ++ l₁).head?)
     (h₂ : ∀ co' cw', (mainFirst ctx as #[]
       (offsetIncrements ctx.wps a.toUSize (rowStep ctx.steps a).toUSize 0 aux) co'
@@ -360,7 +360,7 @@ private theorem head?_mainFirst_cons {ctx : Ctx} {a : ℕ} {as : List ℕ} {out 
   dsimp only
   rcases hr : rowsFirst ctx a a.toUSize b bh.toUSize (rowStep ctx.steps a)
     (offsetIncrements ctx.wps a.toUSize (rowStep ctx.steps a).toUSize 0 aux) out
-    (rowOffsets ctx.wps a.toUSize bh.toUSize 0 co.1 co.2) cw n with ⟨out', co', cw'⟩
+    (rowOffsets ctx.wps a.toUSize bh.toUSize 0 co.val co.property) cw n with ⟨out', co', cw'⟩
   rw [hr] at h1
   dsimp only at h1 ⊢
   split_ifs with h0

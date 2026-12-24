@@ -196,7 +196,6 @@ private theorem tubeCellProducts_spec (c : TubeCellCache) (rb rc : Double) :
   vcgen [tubeCellProducts] invariants
   | inv1 => ProductsInvariant rb rc c.rp.size
   | inv2 _ cur _ _ _ x _ => ProductsRowInvariant rb rc c.rp.size cur x
-  all_goals try dsimp only at *
   all_goals first
     | exact productsInvariant_nil rfl
     | exact productsRowInvariant_nil ‹_› ‹_›
@@ -208,7 +207,7 @@ private theorem tubeCellProducts_spec (c : TubeCellCache) (rb rc : Double) :
 theorem run_tubeCellProducts {c : TubeCellCache} (h : c.rp.size = numCoeffs) (rb rc : Double) :
     (tubeCellProducts c rb rc).run = if (!rb.beq c.lastRb || !rc.beq c.lastRc) = true then
       { rp := cellProducts rb rc, lastRb := rb, lastRc := rc } else c :=
-  (tubeCellProducts_spec c rb rc).le_wp h
+  Std.WP.Id.run_of_triple (tubeCellProducts_spec c rb rc) h
 
 /-! ### The cache of the products -/
 
@@ -434,9 +433,10 @@ private theorem tubeAInit_value (kd : TubeCoeffs) (height : ℤ) (th th2 : Doubl
     | exact zeroPolysInvariant_nil ‹_›
     | exact zeroPolysInvariant_step ‹_› ‹_›
     | exact boundCoeffsInvariant_nil ‹_›
-    | (rw [ZeroPolysInvariant.tubeAInitK0_eq ‹_›, ZeroPolysInvariant.tubeAInitK1K2_eq ‹_›]
+    | (simp +zetaDelta only [ZeroPolysInvariant.tubeAInitK0_eq ‹_›,
+        ZeroPolysInvariant.tubeAInitK1K2_eq ‹_›]
        exact boundCoeffsInvariant_step ‹_› ‹_›)
-    | exact tubeAInit_post ‹_› ‹_› ‹_›
+    | exact tubeAInit_post ‹_› ‹_› rfl
 
 theorem size_tubeK (kd : TubeCoeffs) (a : ℤ) :
     (tubeK0 kd a).size = numCoeffs ∧ (tubeK1 kd a).size = numCoeffs ∧
@@ -450,7 +450,8 @@ theorem TubeState.WF.run_tubeAInit {t : TubeState} (ht : t.WF) (kd : TubeCoeffs)
         ka := tubeKA kd th th2 a,
         tubeOk := (tubeEval (tubeKA kd th th2 a) 4 (Double.ofInt height)
           (Double.ofInt (height + longLength))).run.lt tubeBig } :=
-  (tubeAInit_value kd height th th2 t a).le_wp ⟨ht.size_k0, ht.size_k1, ht.size_k2, ht.size_ka⟩
+  Std.WP.Id.run_of_triple (tubeAInit_value kd height th th2 t a)
+    ⟨ht.size_k0, ht.size_k1, ht.size_k2, ht.size_ka⟩
 
 /-- `tube_a_init` on the initial state of the analysis. -/
 theorem run_tubeAInit_initial (kd : TubeCoeffs) (height : ℤ) (th th2 : Double) (a : ℤ) :
@@ -495,7 +496,7 @@ theorem tubeAInit_spec (kd : TubeCoeffs) (height : ℤ) (th th2 : Double) (t : T
 
 theorem wf_run_tubeAInit_initial (kd : TubeCoeffs) (height : ℤ) (th th2 : Double) (a : ℤ) :
     (tubeAInit kd height th th2 .initial a).run.WF :=
-  ((tubeAInit_spec kd height th th2 .initial a).le_wp TubeState.wf_initial).1
+  (Std.WP.Id.run_of_triple (tubeAInit_spec kd height th th2 .initial a) TubeState.wf_initial).1
 
 theorem TubeState.WF.with_bands {t : TubeState} (ht : t.WF) {bd : TubeBands}
     (h1 : bd.bandNr.size = tubeBand) (h2 : bd.bandRg.size = 2 * tubeRanges * tubeBand) :

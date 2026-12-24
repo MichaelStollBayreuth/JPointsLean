@@ -329,8 +329,8 @@ theorem exists_mem_rowRanges_siftBandsBand_of_points_ne_nil {bg : BandGlobals} {
       (by lia) (by rw [bandB0_resetBands]; lia) (by rw [bandB0_resetBands]; lia) _ hw.1 hw.2
 
 /-- The real region of a row keeps the third coordinates of the points over the triples of the box
-off the conic, for intervals on which `f` is negative (`JPoints.NegativeIntervals.Sound`), with the
-height bound at most `2 ^ 26` that the set-up gives (`JPoints.IsSieveSetup.height_le`): the word
+off the conic, by the intervals on which `f` is negative (`JPoints.IsSieveSetup.sound_neg`) and the
+height bound of at most `2 ^ 26` (`JPoints.IsSieveSetup.height_le`) that the set-up gives: the word
 `⌊c / 64⌋` of `c` lies in one of the ranges of words of the real region of the row `(a, b)`
 (`JPoints.rowRegion`). A real root `t` of `a t² - b t + c` is the first coordinate of a real point
 of the curve, where `f` takes the value of a square, so that it lies outside the intervals, whose
@@ -339,7 +339,7 @@ images under `t ↦ b t - a t²` `row_region` takes out of the row
 `read_input` gives (`MAX_SEARCH_HEIGHT`), keeps the products of `row_region` below `2 ^ 53`, where
 the rounding of the ends of its excluded intervals stays within their margins. -/
 theorem exists_mem_rangeList_rowRegion_of_points_ne_nil {bg : BandGlobals} {sd : SiftData}
-    (h : IsSieveSetup bg sd) (hneg : bg.neg.Sound bg.sift.check.coeffList) {a b c : ℤ}
+    (h : IsSieveSetup bg sd) {a b c : ℤ}
     (ht : (a, b, c) ∈ boxTriples bg.sift.check.H) (hc : b ^ 2 ≠ 4 * a * c)
     (hp : bg.sift.check.points (a, b, c) ≠ []) :
     ∃ r ∈ rangeList (rowRegion bg.neg sd a b).run,
@@ -356,7 +356,7 @@ theorem exists_mem_rangeList_rowRegion_of_points_ne_nil {bg : BandGlobals} {sd :
   refine (exists_mem_rangeList_rowRegion_or_regionExcludes
     (by lia [h.isRowSetup.one_le_wHighAll_sub_wLowAll]) a b hv.1 hv.2).resolve_right
       fun ⟨i, hi, lo, hi', hI, hx⟩ ↦ ?_
-  exact hneg.not_regionExcludes_of_hasPointOver h7 h.squarefree
+  exact h.sound_neg.not_regionExcludes_of_hasPointOver h7 h.squarefree
     (hn.elim le_of_lt fun h ↦ h.1.ge) (((le_abs_self a).trans ha).trans hH) (hb.trans hH)
     (hc'.trans hH) hb0 (hasPointOver_of_pointsOver_ne_nil hp) hi hI hx
 
@@ -365,9 +365,8 @@ the row off the conic, for the rows from `bFirst` on by the step `m`: in the box
 tube without the cut by the analysis of the tube
 (`JPoints.exists_mem_rowRanges_siftBandsBand_of_points_ne_nil`), where the fourth coordinate is
 bounded; in the real region by the real region of the row
-(`JPoints.exists_mem_rangeList_rowRegion_of_points_ne_nil`), whose intervals are sound there
-(`JPoints.IsSieveSetup.sound_neg`); in the tube with the cut by both, as the cut keeps the words
-of both (`JPoints.exists_mem_cutRanges`). -/
+(`JPoints.exists_mem_rangeList_rowRegion_of_points_ne_nil`); in the tube with the cut by both, as
+the cut keeps the words of both (`JPoints.exists_mem_cutRanges`). -/
 theorem bandKeeps_of_points_ne_nil {bg : BandGlobals} {sd : SiftData} (h : IsSieveSetup bg sd)
     {a bFirst m b c : ℤ} (hm : 1 ≤ m) (hbF : -bg.sift.check.height ≤ bFirst) (hb : bFirst ≤ b)
     (hmb : m ∣ b - bFirst) (ht : (a, b, c) ∈ boxTriples bg.sift.check.H) (hc : b ^ 2 ≠ 4 * a * c)
@@ -382,7 +381,7 @@ theorem bandKeeps_of_points_ne_nil {bg : BandGlobals} {sd : SiftData} (h : IsSie
   have hb2 := le_bandOf_snd (by lia) hmb (by lia [h.check.one_le_height, le_abs_self b]) hband
   rw [bandKeeps_eq_true_iff, bandRanges_eq_bandRowRanges hband]
   refine .inr (exists_mem_rangeList_bandRowRanges hw (fun h1 ↦ ?_) (fun h1 ↦ ?_) fun _ ↦
-    exists_mem_rangeList_rowRegion_of_points_ne_nil h (h.sound_neg hpos.ne') ht hc hp)
+    exists_mem_rangeList_rowRegion_of_points_ne_nil h ht hc hp)
   · rw [h1]
     exact rangesIn_rowRanges_siftBandsBand hw (wf_run_tubeAInit_initial ..) hb1 hb2
       (bandOf_snd_sub_fst_add_one_le hband)

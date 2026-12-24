@@ -147,7 +147,7 @@ theorem mem_orderedTriples_iff {H : ℕ} {t : ℤ × ℤ × ℤ} :
 
 private theorem nodup_boxTriples (H : ℕ) : (boxTriples H).Nodup := by
   refine .filter _ <| .flatMap (fun t ↦ t.1.toNat) List.nodup_range (fun a _ ↦ ?_)
-    (by simp; lia)
+    (by simp)
   exact .flatMap (fun t ↦ t.2.1) (nodup_intRange H)
     (fun b _ ↦ (nodup_intRange H).map fun c c' h ↦ by simpa using h) (by simp)
 

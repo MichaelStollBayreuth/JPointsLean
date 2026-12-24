@@ -14,12 +14,12 @@ axioms (`propext`, `Quot.sound`, `Classical.choice`).
   polynomials of the lifting test `auxA2`, `auxB2`, `sexticForm`, and `Lifts`, `IsNormalized`,
   `InBounds`, `IsPoint` with their decidability) and their order (`intRange`, `boxTriples`,
   `orderedTriples`, `kummerRoots`, `kummerPoints`, `searchedCoeffs`, `backPoint`, `orderedPoints`).
-  After it, it restates verbatim the definitions that the theorems on the program use: Sturm's
-  theorem as a proposition (`SturmTheorem`, from `JPoints/Spec/Sturm.lean`), the first point only
-  under `-1` (`firstIf`) and the text of a point under an admitted format of `-f` (`pointText`),
-  both from `JPoints/Proof/Reference.lean`, and from `JPoints/Proof/Main.lean` the text of a point
-  under the default format (`defaultPointText`) and the bound on the fourth coordinate for the
-  globals of the command line (`Cli.Input.dboundOption`). It states the main theorems with `sorry`.
+  After it, it restates verbatim the definitions that the theorems on the program use: the first
+  point only under `-1` (`firstIf`) and the text of a point under an admitted format of `-f`
+  (`pointText`), both from `JPoints/Proof/Reference.lean`, and from `JPoints/Proof/Main.lean` the
+  text of a point under the default format (`defaultPointText`) and the bound on the fourth
+  coordinate for the globals of the command line (`Cli.Input.dboundOption`). It states the main
+  theorems with `sorry`.
 - [`Solution.lean`](Solution.lean) imports the library and proves the same statements by its
   theorems.
 
@@ -37,15 +37,14 @@ library changed them is rejected. Of Mathlib, the challenge imports exactly the 
 among the public imports of the files whose definitions it restates, so that the restated
 definitions elaborate to the same terms as there: `Mathlib.Algebra.GCDMonoid.Nat`,
 `Mathlib.Algebra.Polynomial.Basic` and `Mathlib.Algebra.Squarefree.Basic` (the last for
-`Squarefree`) of `JPoints/Spec/Basic.lean`; `Mathlib.Algebra.Polynomial.Sturm.Sequence`,
-`Mathlib.Basic.Real.Basic` and `Mathlib.Data.List.SignVariations` of `JPoints/Spec/Sturm.lean`;
-`Mathlib.Order.Prod.Lex.Basic` of `JPoints/Proof/Reference.lean` (`JPoints/Proof/Main.lean` imports
-no Mathlib module publicly). The specification is one file, restated in its order: Lean shares the
-auxiliary definitions of the pattern matches of equal shape within a module (the match on a
-quadruple of `IsPoint` serves every later match on a quadruple of the module), so that a restatement
-of two files with such matches in one module would elaborate to other constants, which comparator
-rejects. For this reason the definitions restated from the other files have no pattern match:
-`pointText` and `defaultPointText` take the coordinates of a point by projections.
+`Squarefree`) of `JPoints/Spec/Basic.lean`; `Mathlib.Order.Prod.Lex.Basic` of
+`JPoints/Proof/Reference.lean` (`JPoints/Proof/Main.lean` imports no Mathlib module publicly). The
+specification is one file, restated in its order: Lean shares the auxiliary definitions of the
+pattern matches of equal shape within a module (the match on a quadruple of `IsPoint` serves every
+later match on a quadruple of the module), so that a restatement of two files with such matches in
+one module would elaborate to other constants, which comparator rejects. For this reason the
+definitions restated from the other files have no pattern match: `pointText` and `defaultPointText`
+take the coordinates of a point by projections.
 
 ## The fourteen statements
 
@@ -70,12 +69,11 @@ height bound `H`, option `-a` (`all`) and bound `W` of `-w`:
 
 The next four are about the program of the model, `JPoints.Program.run`, on a command line `args`
 that `read_input` accepts (`(JPoints.Cli.readInput args.toArray).run = .ok input`), under `-q`
-(`input.quiet = true`), assuming Sturm's theorem unless the sieve has no primes at all, which `-N 0`
-gives (`input.sievePrimes3 = 0 ∨ SturmTheorem`). They cover every height bound that `read_input`
-accepts: it refuses those above `MAX_SEARCH_HEIGHT`, `2 ^ 26` (`maxSearchHeight`), which keeps the
-products of `row_region` below `2 ^ 53`, where the rounding of the ends of its excluded intervals
-stays within their margins. The points of the specification are those of `orderedPoints` for the
-coefficients, the height bound, `-a` and `-w` of the command line (`Cli.Input.dboundOption`).
+(`input.quiet = true`). They cover every height bound that `read_input` accepts: it refuses those
+above `MAX_SEARCH_HEIGHT`, `2 ^ 26` (`maxSearchHeight`), which keeps the products of `row_region`
+below `2 ^ 53`, where the rounding of the ends of its excluded intervals stays within their margins.
+The points of the specification are those of `orderedPoints` for the coefficients, the height bound,
+`-a` and `-w` of the command line (`Cli.Input.dboundOption`).
 
 - the output (`challenge_run_eq_of_readInput_eq_ok_of_quiet`): with an admitted format of `-f` (of
   the pieces `f`), the program prints the points of the specification in their order, only the
@@ -108,7 +106,7 @@ brute-force reference itself.
   searched, taken back to the curve given, so that `j-points-lean` finds the first of them under
   `-1`.
 
-On 2026-11-28 `lake comparator --paranoid` accepted the fourteen statements, with Lean's kernel and
+On 2026-12-24 `lake comparator --paranoid` accepted the fourteen statements, with Lean's kernel and
 the five external checkers.
 
 Comparator certifies these statements and their proofs; it does not certify that the executables

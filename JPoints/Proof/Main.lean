@@ -14,15 +14,15 @@ import JPoints.Proof.Containers
 import JPoints.Proof.Input
 import JPoints.Proof.Printf
 import JPoints.Proof.Transform
+import JPoints.Proof.Values
 
 /-!
 # The main theorems
 
 What the program prints, in the terms of the specification. On a command line that `read_input`
-accepts (`JPoints.Cli.Input.WF.of_readInput_eq_ok`), unless the sieve has no primes at all, which
-`-N 0` gives, under Sturm's theorem (`JPoints.SturmTheorem`), under `-q` and with an admitted format
-of `-f`, the program prints the points of the specification (`JPoints.orderedPoints`), only the
-first under `-1`, each in the format, and exits with the status `0`
+accepts (`JPoints.Cli.Input.WF.of_readInput_eq_ok`), under `-q` and with an admitted format of `-f`,
+the program prints the points of the specification (`JPoints.orderedPoints`), only the first under
+`-1`, each in the format, and exits with the status `0`
 (`JPoints.Program.run_eq_of_readInput_eq_ok_of_quiet`); without `-q` it prints them after the head
 of the report, the message of the curve searched and the text of the choice of the sieve, and before
 the numbers of the survivors and of the points
@@ -34,8 +34,7 @@ prints, read back from its text, are the points of the curve, each once
 needs a height bound of at most `2 ^ 26`, which `read_input` gives: it refuses larger ones
 (`MAX_SEARCH_HEIGHT`, `JPoints.maxSearchHeight`), and up to `2 ^ 26` the products of `row_region`
 stay below `2 ^ 53`, where the rounding of the ends of its excluded intervals stays within their
-margins. Sturm's theorem, which Mathlib lacks, is needed for the isolating intervals of the real
-roots that `real_roots_init` computes, on which the real region and the tube rely.
+margins.
 
 ## Main definitions
 
@@ -231,20 +230,18 @@ private theorem run_eq_of_readInput_eq_ok {args : List String} {input : Cli.Inpu
 format of `-f` (of the pieces `f`), the program prints the points of the specification
 (`JPoints.orderedPoints`) for the coefficients, the height bound, `-a` and `-w`
 (`JPoints.Cli.Input.dboundOption`), in their order, only the first under `-1`, each by
-`JPoints.pointText`, and exits with the status `0`; it needs Sturm's theorem, unless the sieve has
-no primes at all, which `-N 0` gives. The real region needs a height bound of at most `2 ^ 26`,
-which `read_input` gives: it refuses larger ones (`MAX_SEARCH_HEIGHT`, `JPoints.maxSearchHeight`),
-and up to `2 ^ 26` the products of `row_region` stay below `2 ^ 53`, where the rounding of the ends
-of its excluded intervals stays within their margins. -/
+`JPoints.pointText`, and exits with the status `0`. The real region needs a height bound of at most
+`2 ^ 26`, which `read_input` gives: it refuses larger ones (`MAX_SEARCH_HEIGHT`,
+`JPoints.maxSearchHeight`), and up to `2 ^ 26` the products of `row_region` stay below `2 ^ 53`,
+where the rounding of the ends of its excluded intervals stays within their margins. -/
 theorem run_eq_of_readInput_eq_ok_of_quiet {args : List String} {input : Cli.Input}
     {f : List Printf.Piece} (hi : (Cli.readInput args.toArray).run = .ok input)
-    (hq : input.quiet = true) (hf : Printf.parseFormat 'l' input.printFormat = some f)
-    (hS : input.sievePrimes3 = 0 ∨ SturmTheorem) :
+    (hq : input.quiet = true) (hf : Printf.parseFormat 'l' input.printFormat = some f) :
     run args = (String.join ((firstIf input.onePoint (orderedPoints input.coeffs.toList
       input.height.toNat input.allPoints input.dboundOption)).map (pointText f)), 0) := by
   have hs : (mainSearch (initMain Tables.initial).run input).run = _ :=
-    (mainSearch_spec _ input).le_wp
-      ⟨initMain_spec.le_wp trivial, .of_readInput_eq_ok hi, hq, hS⟩
+    Std.WP.Id.run_of_triple (mainSearch_spec _ input)
+      ⟨Std.WP.Id.run_of_triple initMain_spec trivial, .of_readInput_eq_ok hi, hq⟩
   rw [run_eq_of_readInput_eq_ok hi hf, run_mainHead_of_quiet hq, hs,
     textOf_firstIf_flatMap_orderedTriples hf, String.empty_append]
 
@@ -253,12 +250,10 @@ theorem run_eq_of_readInput_eq_ok_of_quiet {args : List String} {input : Cli.Inp
 the text of the choice of the sieve (`JPoints.choiceText`) for the tables of `init_main` and the
 globals of the choice that `main` sets (`JPoints.choiceGlobalsOf`), the points of the specification
 (`JPoints.orderedPoints`) as under `-q`, and the numbers of the survivors of the stages and of the
-points found (messages 12 and 2) for some totals of the counters, and exits with the status `0`; it
-needs Sturm's theorem, unless the sieve has no primes at all, which `-N 0` gives. -/
+points found (messages 12 and 2) for some totals of the counters, and exits with the status `0`. -/
 theorem exists_run_eq_of_readInput_eq_ok_of_quiet_eq_false {args : List String}
     {input : Cli.Input} {f : List Printf.Piece} (hi : (Cli.readInput args.toArray).run = .ok input)
-    (hq : input.quiet = false) (hf : Printf.parseFormat 'l' input.printFormat = some f)
-    (hS : input.sievePrimes3 = 0 ∨ SturmTheorem) :
+    (hq : input.quiet = false) (hf : Printf.parseFormat 'l' input.printFormat = some f) :
     ∃ totals : Totals, run args = ((mainHead input).run ++
       (normalizeCurve input.coeffs input.degree.toNat false).run.2 ++
       choiceText (initMain Tables.initial).run (choiceGlobalsOf input) {} ++
@@ -266,58 +261,52 @@ theorem exists_run_eq_of_readInput_eq_ok_of_quiet_eq_false {args : List String}
         input.allPoints input.dboundOption)).map (pointText f)) ++
       (message { choice := choiceGlobalsOf input, totals } 12 0).run ++
       (message { choice := choiceGlobalsOf input, totals } 2 0).run, 0) := by
-  obtain ⟨totals, hs⟩ := Std.WP.Id.of_run_eq_wp rfl _
-    ((mainSearch_spec_of_quiet_eq_false (initMain Tables.initial).run input).le_wp
-      ⟨initMain_spec.le_wp trivial, .of_readInput_eq_ok hi, hq, hS⟩)
+  obtain ⟨totals, hs⟩ := Std.WP.Id.run_of_triple
+    (mainSearch_spec_of_quiet_eq_false (initMain Tables.initial).run input)
+    ⟨Std.WP.Id.run_of_triple initMain_spec trivial, .of_readInput_eq_ok hi, hq⟩
   refine ⟨totals, ?_⟩
   rw [run_eq_of_readInput_eq_ok hi hf, hs, textOf_firstIf_flatMap_orderedTriples hf]
   simp only [String.append_assoc]
 
 /-- On a command line that `read_input` accepts under `-q` and the default format of the points, the
 points that the program prints, read back from its text (`JPoints.defaultPointText`), are the points
-of the specification (`JPoints.orderedPoints`), only the first under `-1`; it needs Sturm's theorem,
-unless the sieve has no primes at all, which `-N 0` gives. -/
+of the specification (`JPoints.orderedPoints`), only the first under `-1`. -/
 theorem eq_firstIf_orderedPoints_of_run_eq {args : List String} {input : Cli.Input}
     (hi : (Cli.readInput args.toArray).run = .ok input) (hq : input.quiet = true)
     (hf : input.printFormat = "(%ld, %ld, %ld, %ld)\n")
-    (hS : input.sievePrimes3 = 0 ∨ SturmTheorem)
     {L : List (ℤ × ℤ × ℤ × ℤ)} (hL : (run args).1 = String.join (L.map defaultPointText)) :
     L = firstIf input.onePoint (orderedPoints input.coeffs.toList input.height.toNat
       input.allPoints input.dboundOption) := by
   obtain ⟨f, hf'⟩ := Option.isSome_iff_exists.mp
     (by decide : (Printf.parseFormat 'l' "(%ld, %ld, %ld, %ld)\n").isSome)
-  rw [run_eq_of_readInput_eq_ok_of_quiet hi hq (hf ▸ hf') hS,
+  rw [run_eq_of_readInput_eq_ok_of_quiet hi hq (hf ▸ hf'),
     (funext (pointText_eq_defaultPointText hf') : pointText f = defaultPointText)] at hL
   exact join_map_defaultPointText_injective hL.symm
 
 /-- On a command line that `read_input` accepts under `-q`, without `-1` and with the default format
 of the points, the points that the program prints, read back from its text
 (`JPoints.defaultPointText`), are exactly the points of the curve given (`JPoints.IsPoint`) for the
-height bound, `-a` and `-w`; it needs Sturm's theorem, unless the sieve has no primes at all, which
-`-N 0` gives. -/
+height bound, `-a` and `-w`. -/
 theorem mem_iff_isPoint_of_run_eq {args : List String} {input : Cli.Input}
     (hi : (Cli.readInput args.toArray).run = .ok input) (hq : input.quiet = true)
     (hf : input.printFormat = "(%ld, %ld, %ld, %ld)\n")
-    (hS : input.sievePrimes3 = 0 ∨ SturmTheorem)
     (h1 : input.onePoint = false) {L : List (ℤ × ℤ × ℤ × ℤ)}
     (hL : (run args).1 = String.join (L.map defaultPointText)) {p : ℤ × ℤ × ℤ × ℤ} :
     p ∈ L ↔ IsPoint input.coeffs.toList input.height.toNat input.allPoints
       input.dboundOption p := by
   have hw := Cli.Input.WF.of_readInput_eq_ok hi
-  rw [eq_firstIf_orderedPoints_of_run_eq hi hq hf hS hL, h1, firstIf_false]
+  rw [eq_firstIf_orderedPoints_of_run_eq hi hq hf hL, h1, firstIf_false]
   exact mem_orderedPoints_iff (by simp [hw.size_coeffs])
     (by lia [hw.degree_coeffs, hw.five_le_degree]) hw.squarefree
 
 /-- On a command line that `read_input` accepts under `-q` and the default format of the points, the
-program prints each point at most once; it needs Sturm's theorem, unless the sieve has no primes at
-all, which `-N 0` gives. -/
+program prints each point at most once. -/
 theorem nodup_of_run_eq {args : List String} {input : Cli.Input}
     (hi : (Cli.readInput args.toArray).run = .ok input) (hq : input.quiet = true)
     (hf : input.printFormat = "(%ld, %ld, %ld, %ld)\n")
-    (hS : input.sievePrimes3 = 0 ∨ SturmTheorem)
     {L : List (ℤ × ℤ × ℤ × ℤ)} (hL : (run args).1 = String.join (L.map defaultPointText)) :
     L.Nodup := by
-  rw [eq_firstIf_orderedPoints_of_run_eq hi hq hf hS hL]
+  rw [eq_firstIf_orderedPoints_of_run_eq hi hq hf hL]
   exact (firstIf_sublist _ _).nodup (nodup_orderedPoints _ _ _ _)
 
 end Program

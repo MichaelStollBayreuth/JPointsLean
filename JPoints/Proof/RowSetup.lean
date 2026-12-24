@@ -436,11 +436,12 @@ private theorem rowSetup_pre_small (h : RowSetupPre g sd s a b)
   exact ⟨h.1, by lia [h.2.1.size_rowptr, h.sievePrimes2_le],
     by lia [h.2.1.size_bres, h.sievePrimes2_le], by lia, fun n hn ↦ h.bres_lt hc.1.1.symm hn⟩
 
+-- the bound `2 ^ 48` of the step as the literal that `vcgen` makes of it
 private theorem rowSetup_pre_residues (h : RowSetupPre g sd s a b)
     (hc : (a == s.rowSetup.lastA && decide (0 < b - s.rowSetup.lastB)) = true) :
     IsStageSetup g sd ∧ g.sievePrimes2 ≤ s.rowSetup.dres.size ∧
       g.sievePrimes2 ≤ s.rowSetup.drow.size ∧ 0 < b - s.rowSetup.lastB ∧
-        b - s.rowSetup.lastB < 2 ^ 48 := by
+        b - s.rowSetup.lastB < 281474976710656 := by
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
   exact ⟨h.1, by lia [h.2.1.size_dres, h.sievePrimes2_le],
     by lia [h.2.1.size_drow, h.sievePrimes2_le], hc.2, h.step_lt hc.1.symm⟩

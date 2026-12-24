@@ -16,13 +16,13 @@ height bound \lname{JPoints.maxSearchHeight}, the table of the condition at~$2$ 
 
 For every input and every tuning of its sieve, the fast search lists the points of the brute-force
 reference (Definition~\ref{def:bruteForce}) in their order
-(Theorem~\ref{thm:Fast.fastPointsWith_eq_bruteForce}). As the list of the specification is the
-brute force of the curve searched, taken back to the curve given
+(Theorem~\ref{thm:Fast.fastPointsWith_eq_bruteForce}). As the list of the specification is the brute
+force of the curve searched, taken back to the curve given
 (Theorem~\ref{thm:orderedPoints_eq_map_bruteForce}), \verb|j-points-lean| lists the points of the
 specification in the order of \jpoints{}
-(Theorem~\ref{thm:Fast.orderedPoints_eq_map_fastPointsWith}). These theorems have no hypotheses,
-Sturm's theorem included: the real region of the fast search rests on checks in exact arithmetic.
-After the search and the theorems, the proofs: every test keeps the triples over which a point lies
+(Theorem~\ref{thm:Fast.orderedPoints_eq_map_fastPointsWith}). These theorems have no hypotheses; the
+real region of the fast search rests on checks in exact arithmetic, not on Sturm sequences. After
+the search and the theorems, the proofs: every test keeps the triples over which a point lies
 (Section~\ref{sec:fastSound}), the sieve of a row computes the tests on machine words
 (Section~\ref{sec:fastRow}), and the parts fit together (Section~\ref{sec:fastAssembly}).
 Throughout, $\mathit{cs}$ has the entries $f_0, f_1, \dots$, $f(t) = \sum_{k < 7} f_k t^k$, and~$H$,

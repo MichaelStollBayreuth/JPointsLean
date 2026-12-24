@@ -339,14 +339,14 @@ private theorem fst_row (ctx : Ctx) (first : Bool) (a : ℤ) (aU : USize) (b : �
       then out
       else if ctx.region.size = 0 then
         if ctx.nb ≤ ctx.cb then
-          runBlocks ctx first co.1 co.2 a b (rowFill ctx aU bh) 0 0 ctx.nb out
-        else (chunkLoop ctx first co.1 co.2 a b (rowFill ctx aU bh) 0 0 out cw).1
+          runBlocks ctx first co.val co.property a b (rowFill ctx aU bh) 0 0 ctx.nb out
+        else (chunkLoop ctx first co.val co.property a b (rowFill ctx aU bh) 0 0 out cw).1
       else if ctx.nb ≤ ctx.cb then
-        sieveChunk ctx first (regionRanges ctx (.ofInt a) (.ofInt b) co.1 0)
-          (regionRanges ctx (.ofInt a) (.ofInt b) co.1 0)
-          (by rw [usize_regionRanges]; exact co.2) a b (rowFill ctx aU bh) 0 ctx.nb out
-      else (chunkLoop ctx first (regionRanges ctx (.ofInt a) (.ofInt b) co.1 0)
-        (by rw [usize_regionRanges]; exact co.2) a b (rowFill ctx aU bh) 0 0 out cw).1 := by
+        sieveChunk ctx first (regionRanges ctx (.ofInt a) (.ofInt b) co.val 0)
+          (regionRanges ctx (.ofInt a) (.ofInt b) co.val 0)
+          (by rw [usize_regionRanges]; exact co.property) a b (rowFill ctx aU bh) 0 ctx.nb out
+      else (chunkLoop ctx first (regionRanges ctx (.ofInt a) (.ofInt b) co.val 0)
+        (by rw [usize_regionRanges]; exact co.property) a b (rowFill ctx aU bh) 0 0 out cw).1 := by
   rw [row]
   dsimp only
   by_cases h1 : (ctx.use2 && aU != 0 && !ctx.alive2[(aU % 64 * 64 + (bh + ctx.h64) % 64).toNat]!) =
@@ -373,13 +373,13 @@ private theorem rowEdges_mkCtx (hH : H ≤ 2 ^ 26) :
 /-- The sieve of a row keeps the class offsets of the row. -/
 theorem rowOffsets_row (first : Bool) {a : ℕ} {b : ℤ} (out : Array Point)
     (co cw : { co : Array UInt32 // (mkCtx cs deg H rows all W tu).wps.usize ≤ co.usize })
-    (hR : RowOffsets (mkCtx cs deg H rows all W tu) a b co.1) :
+    (hR : RowOffsets (mkCtx cs deg H rows all W tu) a b co.val) :
     RowOffsets (mkCtx cs deg H rows all W tu) a b
       (row (mkCtx cs deg H rows all W tu) first a a.toUSize b (b + H).toNat.toUSize out co
-        cw).2.1.1 := by
+        cw).2.1.val := by
   intro k hk
-  have h1 : (regionRanges (mkCtx cs deg H rows all W tu) (.ofInt a) (.ofInt b) co.1 0)[k]! =
-      co.1[k]! := getElem!_regionRanges_of_lt _ _ _ _ _ (by simp; lia)
+  have h1 : (regionRanges (mkCtx cs deg H rows all W tu) (.ofInt a) (.ofInt b) co.val 0)[k]! =
+      co.val[k]! := getElem!_regionRanges_of_lt _ _ _ _ _ (by simp; lia)
   rw [row]
   dsimp only
   split_ifs <;> first | exact hR k hk | (rw [h1]; exact hR k hk)
@@ -573,7 +573,7 @@ keep, in increasing order. -/
 private theorem toList_row_mkCtx (hH : H ≤ 2 ^ 26) (first : Bool) {a : ℕ} {b : ℤ}
     (out : Array Point)
     (co cw : { co : Array UInt32 // (mkCtx cs deg H rows all W tu).wps.usize ≤ co.usize })
-    (hR : RowOffsets (mkCtx cs deg H rows all W tu) a b co.1)
+    (hR : RowOffsets (mkCtx cs deg H rows all W tu) a b co.val)
     (hskip : ¬((mkCtx cs deg H rows all W tu).use2 && a.toUSize != 0 &&
       !(mkCtx cs deg H rows all W tu).alive2[(a.toUSize % 64 * 64 + ((b + H).toNat.toUSize +
         (mkCtx cs deg H rows all W tu).h64) % 64).toNat]!) = true) :
@@ -581,7 +581,7 @@ private theorem toList_row_mkCtx (hH : H ≤ 2 ^ 26) (first : Bool) {a : ℕ} {b
         cw).1.toList = pushFlatMap first out.toList
       ((List.range' 0 (512 * ((H / 64 + (H + 63) / 64 + 1 + 7) / 8))).filter fun n ↦
         !inRanges (mkCtx cs deg H rows all W tu)
-          (regionRanges (mkCtx cs deg H rows all W tu) (.ofInt a) (.ofInt b) co.1 0) (n / 512) &&
+          (regionRanges (mkCtx cs deg H rows all W tu) (.ofInt a) (.ofInt b) co.val 0) (n / 512) &&
         (rowFill (mkCtx cs deg H rows all W tu) a.toUSize
           (b + H).toNat.toUSize).toBitVec.getLsbD (n % 64) &&
         decide (64 * ((H + 63) / 64) ≤ n + H ∧ n ≤ 64 * ((H + 63) / 64) + H) &&
@@ -590,12 +590,12 @@ private theorem toList_row_mkCtx (hH : H ≤ 2 ^ 26) (first : Bool) {a : ℕ} {b
         (survivorPoints (mkCtx cs deg H rows all W tu) a b) := by
   rw [fst_row, ite_eq_right hskip]
   have hR' : RowOffsets (mkCtx cs deg H rows all W tu) a b
-      (regionRanges (mkCtx cs deg H rows all W tu) (.ofInt a) (.ofInt b) co.1 0) := fun k hk ↦ by
+      (regionRanges (mkCtx cs deg H rows all W tu) (.ofInt a) (.ofInt b) co.val 0) := fun k hk ↦ by
     rw [getElem!_regionRanges_of_lt _ _ _ _ _ (by simp; lia)]; exact hR k hk
   split_ifs with h1 h2 h2
-  · rw [toList_runBlocks_mkCtx hH co.2 hR h2]
+  · rw [toList_runBlocks_mkCtx hH co.property hR h2]
     simp only [inRanges_eq_false_of_size_eq_zero h1, Bool.not_false, Bool.true_and]
-  · rw [toList_chunkLoop_mkCtx hH co.2 hR]
+  · rw [toList_chunkLoop_mkCtx hH co.property hR]
     simp only [inRanges_eq_false_of_size_eq_zero h1, Bool.not_false, Bool.true_and]
   · exact toList_sieveChunk_mkCtx hH _ hR' h2 first _ out
   · exact toList_chunkLoop_mkCtx hH _ hR' first _ out cw
@@ -666,14 +666,14 @@ with `first` set, as long as `out` is empty (`JPoints.Fast.pushFlatMap`). -/
 theorem toList_row_eq_filter_intRange (hH : H ≤ 2 ^ 26) (first : Bool) {a : ℕ} (ha : a ≤ H)
     {b : ℤ} (hb : |b| ≤ H) (out : Array Point)
     (co cw : { co : Array UInt32 // (mkCtx cs deg H rows all W tu).wps.usize ≤ co.usize })
-    (hR : RowOffsets (mkCtx cs deg H rows all W tu) a b co.1)
+    (hR : RowOffsets (mkCtx cs deg H rows all W tu) a b co.val)
     (hskip : ¬((mkCtx cs deg H rows all W tu).use2 && a.toUSize != 0 &&
       !(mkCtx cs deg H rows all W tu).alive2[(a.toUSize % 64 * 64 + ((b + H).toNat.toUSize +
         (mkCtx cs deg H rows all W tu).h64) % 64).toNat]!) = true) :
     (row (mkCtx cs deg H rows all W tu) first a a.toUSize b (b + H).toNat.toUSize out co
         cw).1.toList = pushFlatMap first out.toList ((intRange H).filter fun c : ℤ ↦
         (!inRanges (mkCtx cs deg H rows all W tu)
-          (regionRanges (mkCtx cs deg H rows all W tu) (.ofInt a) (.ofInt b) co.1 0)
+          (regionRanges (mkCtx cs deg H rows all W tu) (.ofInt a) (.ofInt b) co.val 0)
           ((c + (64 * ((H + 63) / 64) : ℕ)).toNat / 512) &&
         (rowFill (mkCtx cs deg H rows all W tu) a.toUSize
           (b + H).toNat.toUSize).toBitVec.getLsbD (c % 64).toNat &&
@@ -702,7 +702,7 @@ long as `out` is empty (`JPoints.Fast.pushFlatMap`); it keeps every bit that the
 theorem row_toList (hH : H ≤ maxSearchHeight) (first : Bool) {a : ℕ} (ha : a ≤ H) {b : ℤ}
     (hb : |b| ≤ H) (out : Array Point)
     (co cw : { co : Array UInt32 // (mkCtx cs deg H rows all W tu).wps.usize ≤ co.usize })
-    (hR : RowOffsets (mkCtx cs deg H rows all W tu) a b co.1) :
+    (hR : RowOffsets (mkCtx cs deg H rows all W tu) a b co.val) :
     ∃ bit : ℤ → Bool,
       (∀ c : ℤ, |c| ≤ H →
         RowAdmits (mkCtx cs deg H rows all W tu) (wordChoice cs deg H tu).2.1 a b c →
@@ -720,7 +720,7 @@ theorem row_toList (hH : H ≤ maxSearchHeight) (first : Bool) {a : ℕ} (ha : a
     rw [toNat_mod_mul_add_mod_mkCtx hH' ha hb, toUSize_bne_zero hH' ha] at hskip
     simp only [Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at hskip
     exact (Bool.false_ne_true (hskip.2.symm.trans (hRA.twoadic hskip.1.1 hskip.1.2).1)).elim
-  · exact ⟨_, fun c hc hRA ↦ bits_of_rowAdmits hH' ha hb co.1 hc hRA,
+  · exact ⟨_, fun c hc hRA ↦ bits_of_rowAdmits hH' ha hb co.val hc hRA,
       toList_row_eq_filter_intRange hH' first ha hb out co cw hR hskip⟩
 
 end Context

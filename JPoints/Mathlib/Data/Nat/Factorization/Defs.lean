@@ -36,7 +36,7 @@ theorem Int.even_factorization_natAbs_of_isSquare_mul {p : ℕ} {y z : ℤ} (h :
   · simp
   have := (Int.isSquare_iff_nonneg_even_factorization.mp h).2 p hp
   rwa [Int.natAbs_mul, Nat.factorization_mul (natAbs_ne_zero.mpr hy)
-    (natAbs_ne_zero.mpr fun h : z = 0 ↦ hz (h ▸ dvd_zero _)), Finsupp.add_apply,
+    (natAbs_ne_zero.mpr fun h : z = 0 ↦ hz (h ▸ dvd_zero _)), add_apply,
     Nat.factorization_eq_zero_of_not_dvd (n := z.natAbs) (by rwa [← Int.natCast_dvd]),
     add_zero] at this
 

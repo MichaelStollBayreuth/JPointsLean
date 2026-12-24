@@ -43,16 +43,7 @@ hypotheses.
   \item~$h_f$: $\mathrm{parseFormat}(\texttt{l}, I.\mathrm{printFormat}) = \mathrm{some}(f)$, the
     model admits the format of \texttt{-f}, with the pieces~$f$
     (Definition~\ref{def:Printf.parseFormat}).
-  \item~$h_S$: $I.\mathrm{sievePrimes3} = 0 \lor \mathrm{SturmTheorem}$, Sturm's theorem
-    (Definition~\ref{def:SturmTheorem}) unless the sieve has no primes at all, which
-    \texttt{-N 0} gives.
 \end{itemize}
-
-\formalnote{Sturm's theorem, which Mathlib lacks, is a hypothesis, a proposition stated in
-Mathlib's terms, not an axiom. It is needed for the isolating intervals of the real roots that
-\texttt{real\_roots\_init} computes, on which the real region and the tube rely
-(Chapter~\ref{chap:doubles}). With \texttt{-N 0} no stage of the sieve has primes, the
-search runs in the box, which reads none of these intervals, and the theorems hold outright.}
 
 \formalnote{The theorems cover every height bound that \texttt{read\_input} accepts: it refuses
 those above \texttt{MAX\_SEARCH\_HEIGHT}, which is~$2^{26}$ (\lname{JPoints.maxSearchHeight}). Up to
@@ -152,8 +143,8 @@ enough for its path on machine words, and by \texttt{gmp\_printf} otherwise, und
 \begin{theorem}[The main theorem]\label{thm:Program.run_eq_of_readInput_eq_ok_of_quiet}
   \lean{JPoints.Program.run_eq_of_readInput_eq_ok_of_quiet}
   \leanok
-  \uses{def:orderedPoints, def:SturmTheorem, def:firstIf, def:pointText, def:Cli.Input.dboundOption, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:Printf.parseFormat, def:Program.run}
-  Assume~$h_i$, $h_q$, $h_f$ and~$h_S$. Then the program prints the points of the
+  \uses{def:orderedPoints, def:firstIf, def:pointText, def:Cli.Input.dboundOption, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:Printf.parseFormat, def:Program.run}
+  Assume~$h_i$, $h_q$ and~$h_f$. Then the program prints the points of the
   specification in their order, only the first under \texttt{-1}, each in the format of
   \texttt{-f}, and exits with the status~$0$:
   \[ \mathrm{run}(\mathit{args}) = \Bigl(\mathrm{join}\bigl(\mathrm{map}(\mathrm{pointText}(f),\
@@ -177,8 +168,8 @@ enough for its path on machine words, and by \texttt{gmp\_printf} otherwise, und
 \begin{theorem}[The run without \texttt{-q}]\label{thm:Program.exists_run_eq_of_readInput_eq_ok_of_quiet_eq_false}
   \lean{JPoints.Program.exists_run_eq_of_readInput_eq_ok_of_quiet_eq_false}
   \leanok
-  \uses{def:orderedPoints, def:SturmTheorem, def:firstIf, def:pointText, def:Cli.Input.dboundOption, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:CheckGlobals, def:kummerInit, def:Printf.parseFormat, def:normalizeCurve, def:message, def:Program.run, def:Plan, def:IsChoice, def:Double.add, def:Double.ofDyadic, def:realRootsInit, def:rowRegion}
-  Assume~$h_i$, $h_f$ and~$h_S$, and that \texttt{-q} is not given,
+  \uses{def:orderedPoints, def:firstIf, def:pointText, def:Cli.Input.dboundOption, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:CheckGlobals, def:kummerInit, def:Printf.parseFormat, def:normalizeCurve, def:message, def:Program.run, def:Plan, def:IsChoice, def:Double.add, def:Double.ofDyadic, def:realRootsInit, def:rowRegion}
+  Assume~$h_i$ and~$h_f$, and that \texttt{-q} is not given,
   $I.\mathrm{quiet} = \mathrm{false}$. Then there are totals~$T$ of the counters for which the
   program exits with the status~$0$ and prints, in this order:
   \begin{enumerate}
@@ -226,8 +217,8 @@ points.
 \begin{theorem}[The points read back]\label{thm:Program.eq_firstIf_orderedPoints_of_run_eq}
   \lean{JPoints.Program.eq_firstIf_orderedPoints_of_run_eq}
   \leanok
-  \uses{def:orderedPoints, def:SturmTheorem, def:firstIf, def:defaultPointText, def:Cli.Input.dboundOption, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:Program.run}
-  Assume~$h_i$, $h_q$ and~$h_S$, and that the format of \texttt{-f} is the default,
+  \uses{def:orderedPoints, def:firstIf, def:defaultPointText, def:Cli.Input.dboundOption, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:Program.run}
+  Assume~$h_i$ and~$h_q$, and that the format of \texttt{-f} is the default,
   $I.\mathrm{printFormat} = $ \verb|"(%ld, %ld, %ld, %ld)\n"|. If the text that the program prints is
   that of a list~$L$ of points,
   \[ \mathrm{run}(\mathit{args})_1 = \mathrm{join}(\mathrm{map}(\mathrm{defaultPointText}, L))\,, \]
@@ -250,7 +241,7 @@ points.
 \begin{theorem}[The printed points are the points]\label{thm:Program.mem_iff_isPoint_of_run_eq}
   \lean{JPoints.Program.mem_iff_isPoint_of_run_eq}
   \leanok
-  \uses{def:IsPoint, def:SturmTheorem, def:defaultPointText, def:Cli.Input.dboundOption, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:Program.run}
+  \uses{def:IsPoint, def:defaultPointText, def:Cli.Input.dboundOption, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:Program.run}
   Under the hypotheses of Theorem~\ref{thm:Program.eq_firstIf_orderedPoints_of_run_eq}, assume
   moreover that \texttt{-1} is not given, $I.\mathrm{onePoint} = \mathrm{false}$. If
   \[ \mathrm{run}(\mathit{args})_1 = \mathrm{join}(\mathrm{map}(\mathrm{defaultPointText}, L))\,, \]
@@ -271,7 +262,7 @@ points.
 \begin{theorem}[Each point is printed once]\label{thm:Program.nodup_of_run_eq}
   \lean{JPoints.Program.nodup_of_run_eq}
   \leanok
-  \uses{def:SturmTheorem, def:defaultPointText, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:Program.run}
+  \uses{def:defaultPointText, def:Cli.Input, def:Cli.Failure, def:Cli.readInput, def:Program.run}
   Under the hypotheses of Theorem~\ref{thm:Program.eq_firstIf_orderedPoints_of_run_eq}, if
   \[ \mathrm{run}(\mathit{args})_1 = \mathrm{join}(\mathrm{map}(\mathrm{defaultPointText}, L))\,, \]
   then~$L$ has no duplicates.
@@ -445,9 +436,9 @@ and its sample, the condition at~$2$ from the height bound~$500$ on, and runs \t
 \begin{lemma}[The contract of the search of \texttt{main}]\label{lem:Program.mainSearch_spec}
   \lean{JPoints.Program.mainSearch_spec, JPoints.Program.mainSearch_spec_of_quiet_eq_false}
   \leanok
-  \uses{def:orderedTriples, def:SturmTheorem, def:firstIf, def:HasPointOver, def:Cli.Input, def:Cli.Input.WF, def:CheckGlobals, def:kummerInit, def:Printf.emitPoint, def:normalizeCurve, def:message, def:Program.run, def:Tables.WF, def:Plan, def:IsChoice, def:Double.add, def:Double.ofDyadic, def:realRootsInit, def:rowRegion}
+  \uses{def:orderedTriples, def:firstIf, def:HasPointOver, def:Cli.Input, def:Cli.Input.WF, def:CheckGlobals, def:kummerInit, def:Printf.emitPoint, def:normalizeCurve, def:message, def:Program.run, def:Tables.WF, def:Plan, def:IsChoice, def:Double.add, def:Double.ofDyadic, def:realRootsInit, def:rowRegion}
   Let~$t$ be well-formed tables (Definition~\ref{def:Tables.WF}) and~$I$ globals of the command line
-  as \texttt{read\_input} leaves them (Definition~\ref{def:Cli.Input.WF}), with~$h_S$; let
+  as \texttt{read\_input} leaves them (Definition~\ref{def:Cli.Input.WF}); let
   $\mathit{gl}$ be the globals of the exact check that \texttt{main} sets for~$I$, and $\tau$ the
   text that the exact check prints for $\mathrm{firstIf}(I.\mathrm{onePoint},
   \mathrm{flatMap}(\mathit{gl}.\mathrm{points}, \mathrm{orderedTriples}(H_I)))$.
@@ -465,9 +456,9 @@ and its sample, the condition at~$2$ from the height bound~$500$ on, and runs \t
   \uses{def:poly, lem:findPoints_spec, def:CheckGlobals.WF, lem:normalizeCurve_spec, def:findPoints, def:IsSearchGlobals, def:TwoAdic.Sound, lem:TwoAdic.sound_of_isTwoadicTable, lem:twoadicInit_spec, lem:initFmodpsquare_isChoice, def:realRootsInit, def:NegativeIntervals.Sound, lem:realRootsInit_spec, lem:tubeInit_spec}
   By the contracts of its parts: the curve searched of the specification
   (Lemma~\ref{lem:normalizeCurve_spec}), squarefree; the intervals of \texttt{real\_roots\_init}, on
-  which~$f$ is negative under~$h_S$ unless the sieve has no primes at all
-  (Lemma~\ref{lem:realRootsInit_spec}, Definition~\ref{def:NegativeIntervals.Sound}); the analysis
-  of the tube (Lemma~\ref{lem:tubeInit_spec}); the condition at~$2$, which admits every point
+  which~$f$ is negative (Lemma~\ref{lem:realRootsInit_spec},
+  Definition~\ref{def:NegativeIntervals.Sound}); the analysis of the tube
+  (Lemma~\ref{lem:tubeInit_spec}); the condition at~$2$, which admits every point
   (Lemmas~\ref{lem:twoadicInit_spec} and~\ref{lem:TwoAdic.sound_of_isTwoadicTable}). These make
   globals of the search as Definition~\ref{def:IsSearchGlobals} says, and the contract of
   \texttt{find\_points} (Lemma~\ref{lem:findPoints_spec}) gives the text; under \texttt{-q} the
@@ -705,12 +696,11 @@ coordinate.
 
 Comparator certifies fourteen statements, those that \texttt{comparator/challenges.json} lists. The
 challenge restates the specification verbatim, together with the definitions on top of it that the
-theorems on the program use: Sturm's theorem (Definition~\ref{def:SturmTheorem}), the first point
-only under~\texttt{-1} (Definition~\ref{def:firstIf}), the text of a point under an admitted format
-(Definition~\ref{def:pointText}) and under the default format
-(Definition~\ref{def:defaultPointText}), and the bound on the fourth coordinate for the globals of
-the command line (Definition~\ref{def:Cli.Input.dboundOption}). It imports the model and the fast
-search, whose definitions it does not restate: the brute-force reference, the program
+theorems on the program use: the first point only under~\texttt{-1} (Definition~\ref{def:firstIf}),
+the text of a point under an admitted format (Definition~\ref{def:pointText}) and under the default
+format (Definition~\ref{def:defaultPointText}), and the bound on the fourth coordinate for the
+globals of the command line (Definition~\ref{def:Cli.Input.dboundOption}). It imports the model and
+the fast search, whose definitions it does not restate: the brute-force reference, the program
 \lname{JPoints.Program.run}, the command line that it reads and the formats of~\texttt{-f}, and the
 fast search with its tuning and its copies of the curve searched and of the map back
 (Definitions~\ref{def:Fast.fastPointsWith}, \ref{def:Fast.mkCtx} and~\ref{def:Fast.Cli.lines}). The
@@ -734,7 +724,7 @@ fourteen statements are:
     Theorem~\ref{thm:Fast.orderedPoints_eq_map_fastPointsWith}.
 \end{itemize}
 The axioms permitted are \lname{propext}, \lname{Quot.sound} and \lname{Classical.choice}. On
-28~November~2026 \texttt{lake comparator --paranoid} accepted the fourteen statements, with Lean's
+24~December~2026 \texttt{lake comparator --paranoid} accepted the fourteen statements, with Lean's
 kernel and the five external checkers.
 
 Comparator checks the proofs of the fourteen statements, and with them every lemma and contract

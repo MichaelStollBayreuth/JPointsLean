@@ -6,18 +6,18 @@
 [![Documentation](https://img.shields.io/badge/Documentation-API-green)](https://michaelstollbayreuth.github.io/JPointsLean/docs/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-lightblue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-A Lean 4 model of [`j-points`](https://github.com/MichaelStollBayreuth/j-points), the C program
-that finds the rational points of bounded height on the Jacobian of a curve of genus 2,
-`y² = f(x)` with `f` of degree 5 or 6, by sieving the first three coordinates of their images on
-the Kummer surface; with proofs that the program of the model prints exactly the points of a short
-specification, in the order of the specification, for every choice of the sieve, and a record of
-which Lean definition models which lines of C; and with a fast search of its own, the program
-`j-points-lean`, proved to list the same points in the same order. It does for `j-points` what
+A Lean 4 model of [`j-points`](https://github.com/MichaelStollBayreuth/j-points), the C program that
+finds the rational points of bounded height on the Jacobian of a curve of genus 2, `y² = f(x)` with
+`f` of degree 5 or 6, by sieving the first three coordinates of their images on the Kummer surface;
+with proofs that the program of the model prints exactly the points of a short specification, in the
+order of the specification, for every choice of the sieve, and a record of which Lean definition
+models which lines of C; and with a fast search of its own, the program `j-points-lean`, proved to
+list the same points in the same order. It does for `j-points` what
 [RatpointsLean](https://github.com/MichaelStollBayreuth/RatpointsLean) does for `ratpoints`, from
 which `j-points` descends. Several parts are adapted from RatpointsLean, each file saying so in its
-header: the doubles of the model with their rounding and their proofs, the reading of the numbers
-of the command line, the lemmas on words and containers, the tactic `vc_simp`, Sturm's theorem as a
-proposition, and the scripts of the layout check, of the correspondence record and of comparator.
+header: the doubles of the model with their rounding and their proofs, the reading of the numbers of
+the command line, the lemmas on words and containers, the tactic `vc_simp`, and the scripts of the
+layout check, of the correspondence record and of comparator.
 
 The C code is that of `j-points` 3.0.2, the release that `correspondence/j-points.toml` pins.
 Release 3.0.1 fixes the defects that an audit of the C code for what a proof would need found
@@ -62,18 +62,17 @@ The hypotheses of these theorems (`JPoints/Proof/Main.lean`) are those of the co
 `hi : (Cli.readInput args.toArray).run = .ok input` (`read_input` accepts the arguments `args` and
 sets the globals `input`) and `hq : input.quiet = true` (`-q`; the theorem on the report has
 `hq : input.quiet = false`); that of the format,
-`hf : Printf.parseFormat 'l' input.printFormat = some f` (an admitted format, of the pieces `f`;
-for the points read back `hf : input.printFormat = "(%ld, %ld, %ld, %ld)\n"`, the default format,
-and for their membership also `h1 : input.onePoint = false`, no `-1`); and
-`hS : input.sievePrimes3 = 0 ∨ SturmTheorem`.
+`hf : Printf.parseFormat 'l' input.printFormat = some f` (an admitted format, of the pieces `f`; for
+the points read back `hf : input.printFormat = "(%ld, %ld, %ld, %ld)\n"`, the default format, and
+for their membership also `h1 : input.onePoint = false`, no `-1`).
 
-Sturm's theorem, which Mathlib does not have, is a `Prop`-valued definition
-(`JPoints.SturmTheorem`, `JPoints/Spec/Sturm.lean`), a hypothesis and not an axiom. The tube and
-the real region rest on the intervals of the real roots of `f` that `j-points` isolates by Sturm
-sequences, so the theorems assume it unless the sieve has no primes at all, which `-N 0` gives. The
-theorems cover every height bound that `j-points` accepts: it refuses those above
-`MAX_SEARCH_HEIGHT`, `2 ^ 26`, up to which the products that `row_region` computes in doubles stay
-below `2 ^ 53`, so that the ends of its excluded intervals keep within their margins.
+The real region, and the tube cut to it, rest on the intervals between the real roots of `f` on
+which `f` is negative; `j-points` isolates the roots by Sturm sequences. Mathlib has Sturm's theorem
+for an open interval at whose ends `f` does not vanish;
+`JPoints/Mathlib/Analysis/Polynomial/Sturm.lean` derives from it the form for half-open intervals
+that the proofs use. The theorems cover every height bound that `j-points` accepts: it refuses those
+above `MAX_SEARCH_HEIGHT`, `2 ^ 26`, up to which the products that `row_region` computes in doubles
+stay below `2 ^ 53`, so that the ends of its excluded intervals keep within their margins.
 
 The brute-force reference of the model (`JPoints.bruteForce`), which tests every coprime triple
 `(a, b, c)` of the box by the exact check of `j-points`, is proved to list exactly the points of
@@ -91,14 +90,14 @@ which runs it on the curve searched and takes the points back to the curve given
 of the specification in the order of `j-points`, and under `-1` the first of them
 (`JPoints.Fast.orderedPoints_eq_map_fastPointsWith`,
 `JPoints.Fast.head?_orderedPoints_eq_map_fastFirstWith`, `JPoints/Proof/FastCli.lean`). The real
-region of the fast search rests on checks in exact arithmetic, so that these theorems do not assume
-Sturm's theorem; for more than seven coefficients, a degree below 5 or `H > 2 ^ 26` the fast search
-is the brute-force reference itself.
+region of the fast search rests on checks in exact arithmetic, not on Sturm sequences; for more than
+seven coefficients, a degree below 5 or `H > 2 ^ 26` the fast search is the brute-force reference
+itself.
 
 Comparator certifies fourteen statements: the four theorems on the program under `-q`, the points of
 the specification and their distinctness, four on the brute-force reference, and four on the fast
 search `j-points-lean` (for every tuning it lists the points of the brute-force reference, under
-`-1` the first of them, and so the points of the specification in their order); on 2026-11-28
+`-1` the first of them, and so the points of the specification in their order); on 2026-12-24
 `lake comparator --paranoid` accepted them, with Lean's kernel and the five external checkers
 (`comparator/README.md`). The theorem on the run without `-q` is proved but not certified.
 Every theorem of the project depends on the axioms `propext`, `Classical.choice` and `Quot.sound`
@@ -123,7 +122,6 @@ only, and none has a `sorry`.
   run the definitions as they are: the model and the fast search have no `partial`, `unsafe`,
   `implemented_by` or `extern` (`scripts/check_layout.py`), so the compiled code is that of the
   definitions that the proofs see.
-- Sturm's theorem (`JPoints.SturmTheorem`), in the runs that assume it.
 
 ## What is not verified
 
@@ -199,9 +197,9 @@ $ .lake/build/bin/j-points-lean '21 116 171 128 55 12 1' 30
 (1, -4, -3, 28)
 ```
 
-In user-mode cycles (the median of three runs on one core), `j-points-lean` takes 0.9 to 1.2 times
+In user-mode cycles (the median of three runs on one core), `j-points-lean` takes 0.9 to 1.1 times
 as long as `j-points -q` with `-a`, on three sextics and a quintic at `H = 3000` and on the quintic
-`1 178 817 -274 16 1` at `H = 10 ^ 4`, and 0.95 to 2.2 times as long without `-a`, where `j-points`
+`1 178 817 -274 16 1` at `H = 10 ^ 4`, and 0.9 to 2.0 times as long without `-a`, where `j-points`
 also cuts the rows by the tube around the real points, which the fast search does not have. Under
 `-1`, on four curves whose first point the search reaches only after many rows, it takes 0.3 to 0.5
 times as long as `j-points` at `H = 10 ^ 5` and 0.7 to 1.2 times as long at `H = 10 ^ 6`; on curves
@@ -265,7 +263,7 @@ $ .lake/build/bin/j-points-brute '1 0 0 0 0 1' 10
 
 ## Building and checking
 
-The project builds with the Lean toolchain that `lean-toolchain` names (Lean v4.36.0), which
+The project builds with the Lean toolchain that `lean-toolchain` names (Lean v4.37.1), which
 [elan](https://github.com/leanprover/elan) installs, and with Mathlib at the revision of
 `lake-manifest.json`, whose build `lake exe cache get` fetches. The scripts need Python 3.11 or
 later, and comparator needs bubblewrap (`bwrap`). The checks against the C code need a clone of

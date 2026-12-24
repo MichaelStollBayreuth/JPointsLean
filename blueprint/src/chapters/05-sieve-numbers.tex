@@ -706,7 +706,5 @@ these texts (Theorem~\ref{thm:Program.exists_run_eq_of_readInput_eq_ok_of_quiet_
 
 As no proof can tell which mode the cost model takes when there are sieving primes, the main
 theorems need what every mode needs. The real region and the tube rely on the isolating intervals of
-the real roots that \texttt{real\_roots\_init} computes, by Sturm's theorem
-(Chapter~\ref{chap:doubles}); hence the hypothesis on Sturm's theorem in the main theorems
-(Theorem~\ref{thm:Program.run_eq_of_readInput_eq_ok_of_quiet}), unless the sieve has no primes at all, which \texttt{-N 0} gives, and then the search runs over
-the box.
+the real roots that \texttt{real\_roots\_init} computes, which are right by Sturm's theorem
+(Chapter~\ref{chap:doubles}).

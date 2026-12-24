@@ -72,7 +72,7 @@ def RowOffsets (ctx : Ctx) (a : ℕ) (b : ℤ) (co : Array UInt32) : Prop :=
 
 private theorem getElem!_rowOffsets (wps : Array WordPrime) (hw : wps.size < 2 ^ 32) (aU bh : USize)
     {i : ℕ} (hi : i < wps.size) (k : USize) (co : Array UInt32) (hco : wps.usize ≤ co.usize) :
-    (rowOffsets wps aU bh k co hco).1[i]! = if i < k.toNat then co[i]! else
+    (rowOffsets wps aU bh k co hco).val[i]! = if i < k.toNat then co[i]! else
       (wps[i].base + (aU % wps[i].p * wps[i].p + (bh + wps[i].hp) % wps[i].p) * wps[i].stride +
         8 * wps[i].f).toUInt32 := by
   induction k, co, hco using rowOffsets.induct (wps := wps) (aU := aU) (bh := bh) with
@@ -135,7 +135,7 @@ private theorem get32_eq_getElem! (xs : Array UInt32) (hxs : xs.size < 2 ^ 32) {
 private theorem getElem!_nextOffsets (wps : Array WordPrime) (hw : wps.size < 2 ^ 32)
     (aux : Array UInt32) {i : ℕ} (hi : i < wps.size) (k : USize) (co : Array UInt32)
     (hco : wps.usize ≤ co.usize) :
-    (nextOffsets wps aux k co hco).1[i]! = if i < k.toNat then co[i]! else
+    (nextOffsets wps aux k co hco).val[i]! = if i < k.toNat then co[i]! else
       if get32 aux (3 * i.toUSize + 1) ≤ co[i]! + get32 aux (3 * i.toUSize) then
         co[i]! + get32 aux (3 * i.toUSize) - get32 aux (3 * i.toUSize + 2)
       else co[i]! + get32 aux (3 * i.toUSize) := by
@@ -373,7 +373,7 @@ private theorem chunkOffsets_zero_of_rowOffsets {ctx : Ctx} {a : ℕ} {b : ℤ} 
 private theorem getElem!_chunkOffsets (ctx : Ctx) (hK : ctx.wps.size < 2 ^ 32) (co : Array UInt32)
     (hco : ctx.wps.usize ≤ co.usize) (c : USize) {i : ℕ} (hi : i < ctx.wps.size) (k : USize)
     (cw : Array UInt32) (hcw : ctx.wps.usize ≤ cw.usize) :
-    (chunkOffsets ctx co hco c k cw hcw).1[i]! = if i < k.toNat then cw[i]! else
+    (chunkOffsets ctx co hco c k cw hcw).val[i]! = if i < k.toNat then cw[i]! else
       co[i]! + get32 ctx.dph (c * ctx.wps.usize + i.toUSize) := by
   induction k, cw, hcw using chunkOffsets.induct (ctx := ctx) (co := co) (hco := hco) (c := c) with
   | case1 k cw hcw h o ih =>
@@ -576,7 +576,7 @@ theorem rowOffsets_mkCtx (hH : H ≤ maxSearchHeight) {a : ℕ} (ha : a ≤ H) {
     (co : Array UInt32) (hco : (mkCtx cs deg H rows all W tu).wps.usize ≤ co.usize) :
     RowOffsets (mkCtx cs deg H rows all W tu) a b
       (rowOffsets (mkCtx cs deg H rows all W tu).wps a.toUSize (b + H).toNat.toUSize 0 co
-        hco).1 := by
+        hco).val := by
   intro k hk
   have hH' : H ≤ 2 ^ 26 := hH.trans maxSearchHeight_le_two_pow_26
   have hq := wordPrimeBounds_mkCtx hk
@@ -618,7 +618,7 @@ theorem nextOffsets_mkCtx (hH : H ≤ maxSearchHeight) {a : ℕ} (ha : a ≤ H) 
     RowOffsets (mkCtx cs deg H rows all W tu) a (b + m)
       (nextOffsets (mkCtx cs deg H rows all W tu).wps
         (offsetIncrements (mkCtx cs deg H rows all W tu).wps a.toUSize m.toUSize 0 aux) 0 co
-          hco).1 := by
+          hco).val := by
   intro k hk
   have hH' : H ≤ 2 ^ 26 := hH.trans maxSearchHeight_le_two_pow_26
   have hq := wordPrimeBounds_mkCtx hk
@@ -654,7 +654,7 @@ theorem chunkOffsets_mkCtx (hH : H ≤ 2 ^ 26) {a : ℕ} {b : ℤ} {co : Array U
     (cw : Array UInt32) (hcw : (mkCtx cs deg H rows all W tu).wps.usize ≤ cw.usize) :
     ChunkOffsets (mkCtx cs deg H rows all W tu) a b
       (c.toNat * (mkCtx cs deg H rows all W tu).cb.toNat)
-      (chunkOffsets (mkCtx cs deg H rows all W tu) co hco c 0 cw hcw).1 := by
+      (chunkOffsets (mkCtx cs deg H rows all W tu) co hco c 0 cw hcw).val := by
   intro k hk
   have hK := size_wps_mkCtx_le (cs := cs) (deg := deg) (H := H) (rows := rows) (all := all)
     (W := W) (tu := tu)

@@ -57,10 +57,9 @@ band to `0`: the arrays of the bands keep their sizes, `TUBE_BAND` counts and
 def TubeSampleBandInvariant : Std.WP.Invariant ℕ TubeBands Prop :=
   fun _ _ bd ↦ bd.bandNr.size = tubeBand ∧ bd.bandRg.size = 2 * tubeRanges * tubeBand
 
-private theorem tubeSampleBandInvariant_initial {t : TubeState} {P : Prop} (h : t.WF ∧ P)
-    (pref suff : List ℕ) (b : ℤ) :
-    TubeSampleBandInvariant pref suff { t.bands with bandB0 := b } :=
-  ⟨h.1.size_bandNr, h.1.size_bandRg⟩
+private theorem tubeSampleBandInvariant_initial {t : TubeState} (h : t.WF) (pref suff : List ℕ)
+    (b : ℤ) : TubeSampleBandInvariant pref suff { t.bands with bandB0 := b } :=
+  ⟨h.size_bandNr, h.size_bandRg⟩
 
 private theorem TubeSampleBandInvariant.set! {pref suff : List ℕ} {bd : TubeBands}
     (h : TubeSampleBandInvariant pref suff bd) (pref' suff' : List ℕ) (k n : ℕ) :
@@ -68,9 +67,21 @@ private theorem TubeSampleBandInvariant.set! {pref suff : List ℕ} {bd : TubeBa
   ⟨(Array.size_set! ..).trans h.1, h.2⟩
 
 private theorem TubeSampleBandInvariant.wf {pref suff : List ℕ} {bd : TubeBands}
-    (h : TubeSampleBandInvariant pref suff bd) {t : TubeState} {P : Prop} (ht : t.WF ∧ P)
-    (n : ℕ) : { t with tubeNcells := n, bands := bd }.WF :=
-  (ht.1.with_tubeNcells n).with_bands h.1 h.2
+    (h : TubeSampleBandInvariant pref suff bd) {t : TubeState} (ht : t.WF) (n : ℕ) :
+    { t with tubeNcells := n, bands := bd }.WF :=
+  (ht.with_tubeNcells n).with_bands h.1 h.2
+
+-- The contracts of `tube_a_init` and `tube_cell`, reduced to the consistency of the state.
+private theorem tubeAInit_wf_spec (kd : TubeCoeffs) (height : ℤ) (th th2 : Double)
+    (t : TubeState) (a : ℤ) :
+    ⦃ t.WF ⦄ tubeAInit kd height th th2 t a ⦃ fun r ↦ r.WF ⦄ :=
+  Std.WP.Id.triple_of_run fun ht ↦
+    (Std.WP.Id.run_of_triple (tubeAInit_spec kd height th th2 t a) ht).1
+
+private theorem tubeCell_wf_spec (th th2 : Double) (t : TubeState) (bLo bHi iLo iHi : ℤ) :
+    ⦃ t.WF ⦄ tubeCell th th2 t bLo bHi iLo iHi ⦃ fun r ↦ r.WF ⦄ :=
+  Std.WP.Id.triple_of_run fun ht ↦
+    (Std.WP.Id.run_of_triple (tubeCell_spec th th2 t bLo bHi iLo iHi) ht).1
 
 attribute [local irreducible] TubeSampleBandInvariant in
 /-- The analysis of a band of the sample of `tube_sample` (`JPoints.tubeSampleBand`) keeps the
@@ -83,14 +94,13 @@ theorem tubeSampleBand_spec (g : CheckGlobals) (kd : TubeCoeffs) (sd : SiftData)
     ⦃ t.WF ⦄
     tubeSampleBand g kd sd t a bLo bHi wLow wHigh
     ⦃ fun r ↦ r.WF ⦄ := by
-  vcgen [tubeSampleBand] invariants
+  vcgen [tubeSampleBand, -tubeAInit_spec, -tubeCell_spec, tubeAInit_wf_spec, tubeCell_wf_spec]
+    invariants
   · TubeSampleBandInvariant
-  all_goals try dsimp only at *
   all_goals first
     | exact tubeSampleBandInvariant_initial ‹_› _ _ _
     | exact TubeSampleBandInvariant.set! ‹_› _ _ _ _
     | exact TubeSampleBandInvariant.wf ‹_› ‹_› _
-    | exact ‹TubeState.WF _ ∧ _›.1
 
 /-! ### The sample -/
 
@@ -132,10 +142,12 @@ theorem tubeSample_spec (g : CheckGlobals) (kd : TubeCoeffs) (neg : NegativeInte
     ⦃ t.WF ⦄
     tubeSample g kd neg sd t
     ⦃ fun r ↦ (sd.Sized → r.1.Sized) ∧ r.2.1.WF ⦄ := by
-  vcgen [tubeSample, Std.WP.Id.triple_eq_run (tubeSampleRow _ _ _ _ _ _ _)] invariants
+  rw [tubeSample]
+  generalize tubeSampleRange g.curve g.height = R
+  obtain ⟨a, lo, hi, rfl⟩ : ∃ a lo hi : ℕ → ℤ, R = fun k ↦ (a k, lo k, hi k) := ⟨_, _, _, rfl⟩
+  vcgen [Std.WP.Id.triple_eq_run (tubeSampleRow _ _ _ _ _ _ _)] invariants
   · TubeSampleInvariant
   · TubeSampleRowsInvariant
-  all_goals try dsimp only at *
   all_goals first
     | exact TubeState.WF.tubeSampleInvariant ‹_› _ _ _
     | exact TubeSampleInvariant.wf ‹_›
