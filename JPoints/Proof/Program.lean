@@ -41,10 +41,9 @@ search over the units of work (`JPoints.runUnits_spec`), each the first coordina
 of `run_a` (`JPoints.runA_spec`), whose tests drop no point (`JPoints.flatMap_rowPoints_rowsFrom`,
 `JPoints.bandsPoints_rowStart`); and under `-q` the search of `main` prints these points for the
 globals of the exact check that it sets (`JPoints.checkGlobalsOf`,
-`JPoints.Program.mainSearch_spec`; under Sturm's theorem, unless the sieve has no primes at all,
-which `-N 0` gives), without `-q` the message of the curve searched, the text of the choice for the
-globals of the choice that it sets (`JPoints.choiceGlobalsOf`), these points and the closing
-messages (`JPoints.Program.mainSearch_spec_of_quiet_eq_false`).
+`JPoints.Program.mainSearch_spec`), without `-q` the message of the curve searched, the text of the
+choice for the globals of the choice that it sets (`JPoints.choiceGlobalsOf`), these points and the
+closing messages (`JPoints.Program.mainSearch_spec_of_quiet_eq_false`).
 
 ## Main definitions
 
@@ -882,14 +881,14 @@ private theorem mainCheck_wf (hi : input.WF) {curve : SearchCurve} (h7 : curve.c
 -- The verification conditions of `JPoints.Program.mainSearch`, each in its shape.
 
 private theorem mainSearch_pre_normalize {q : Bool}
-    (h : t.WF ∧ input.WF ∧ input.quiet = q ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem)) :
+    (h : t.WF ∧ input.WF ∧ input.quiet = q) :
     input.coeffs.size = 7 ∧ degree input.coeffs.toList = input.degree.toNat ∧
       5 ≤ input.degree.toNat :=
   ⟨h.2.1.size_coeffs, by lia [h.2.1.degree_coeffs], by lia [h.2.1.five_le_degree]⟩
 
 private theorem mainSearch_pre_tubeInit {q : Bool}
-    (h : t.WF ∧ input.WF ∧ input.quiet = q ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String} (hn : NormalizePost input (curve, text)) :
+    (h : t.WF ∧ input.WF ∧ input.quiet = q) {curve : SearchCurve} {text : String}
+    (hn : NormalizePost input (curve, text)) :
     (mainCheck input curve).WF ∧ TubeState.initial.WF :=
   ⟨mainCheck_wf h.2.1 hn.2.1 hn.2.2.1 hn.2.2.2.1, TubeState.wf_initial⟩
 
@@ -899,32 +898,31 @@ private theorem mainSearch_pre_twoadic {curve : SearchCurve} {text : String}
   ⟨hn.2.1, hn.2.2.1 ▸ hn.2.2.2.1⟩
 
 private theorem mainSearch_pre_findPoints {q : Bool}
-    (h : t.WF ∧ input.WF ∧ input.quiet = q ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String} (hn : NormalizePost input (curve, text))
+    (h : t.WF ∧ input.WF ∧ input.quiet = q) {curve : SearchCurve} {text : String}
+    (hn : NormalizePost input (curve, text))
     {kd : TubeCoeffs} {plan : Plan} {neg : NegativeIntervals} {sd : SiftData} {tube : TubeState}
     {stats : TubeStats} (ht : TubeInitPost (mainCheck input curve) (kd, plan, neg, sd, tube, stats))
     {two : TwoAdic} (htwo : two.Sound curve.coeffs.toList) :
     IsSearchGlobals (mainGlobals t input curve neg stats two kd) ∧
       plan.pnn.size = numPrimes + 1 ∧ sd.Sized ∧ tube.WF := by
-  obtain ⟨htab, hi, -, hS⟩ := h
+  obtain ⟨htab, hi, -⟩ := h
   obtain ⟨-, h7, hd, h5, hsq, -⟩ := hn
   obtain ⟨hkd, hplan, hneg, hsd, htube⟩ := ht
   refine ⟨⟨mainCheck_wf hi h7 hd h5, hi, rfl, rfl, rfl, htab, rfl, hkd, htwo, hneg, ?_,
     one_le_toNat_mainArraySize (by lia [hi.one_le_height]) hi.one_le_arraySize, rfl, rfl,
     hsq hi.squarefree⟩, ?_, hsd SiftData.sized_initial, htube⟩
-  · refine hS.imp_right fun hS ↦ ?_
-    have hneg : neg = (realRootsInit curve.coeffs curve.degree).run := hneg
+  · have hneg : neg = (realRootsInit curve.coeffs curve.degree).run := hneg
     change neg.Sound curve.coeffs.toList
     rw [hneg]
     exact Std.WP.Id.run_of_triple (realRootsInit_spec curve.coeffs curve.degree)
-      ⟨hS, h7, hd, h5, hsq hi.squarefree⟩
+      ⟨h7, hd, h5, hsq hi.squarefree⟩
   · have hplan : plan = _ := hplan
     rw [hplan]
     exact Array.size_replicate
 
 private theorem mainSearch_post
-    (h : t.WF ∧ input.WF ∧ input.quiet = true ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String} (hn : NormalizePost input (curve, text))
+    (h : t.WF ∧ input.WF ∧ input.quiet = true) {curve : SearchCurve} {text : String}
+    (hn : NormalizePost input (curve, text))
     {neg : NegativeIntervals} {stats : TubeStats} {two : TwoAdic} {kd : TubeCoeffs} {plan : Plan}
     {totals : Totals} {out : Output}
     (hout : (totals, out).2 = (({ text } : Output).print
@@ -938,23 +936,21 @@ private theorem mainSearch_post
       ((orderedTriples input.height.toNat).flatMap (checkGlobalsOf input).points)) := by
   obtain ⟨rfl, -, -, -, -, htext⟩ := hn
   simp only at hout htext
-  rw [hout, htext h.2.2.1, choiceText_of_quiet h.2.2.1]
+  rw [hout, htext h.2.2, choiceText_of_quiet h.2.2]
   simp only [Output.text_appendPoints, Output.print, String.empty_append]
   rfl
 
 private theorem mainSearch_quiet
-    (h : t.WF ∧ input.WF ∧ input.quiet = true ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    (hq : ¬input.quiet = true) : False :=
-  hq h.2.2.1
+    (h : t.WF ∧ input.WF ∧ input.quiet = true) (hq : ¬input.quiet = true) : False :=
+  hq h.2.2
 
 /-- Under `-q`, the search of `main` for the tables `t` of `init_main` and the globals `input` that
 `read_input` leaves prints the points over the triples of the specification
 (`JPoints.orderedTriples`) of the curve searched, in their order, only the first under `-1`, for the
-globals of the exact check that it sets (`JPoints.checkGlobalsOf`); it needs Sturm's theorem for the
-intervals of `real_roots_init`, unless the sieve has no primes at all, which `-N 0` gives. -/
+globals of the exact check that it sets (`JPoints.checkGlobalsOf`). -/
 @[spec]
 theorem mainSearch_spec (t : Tables) (input : Cli.Input) :
-    ⦃ t.WF ∧ input.WF ∧ input.quiet = true ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem) ⦄
+    ⦃ t.WF ∧ input.WF ∧ input.quiet = true ⦄
     mainSearch t input
     ⦃ fun r ↦ r = (checkGlobalsOf input).textOf (firstIf input.onePoint
         ((orderedTriples input.height.toNat).flatMap (checkGlobalsOf input).points)) ⦄ := by
@@ -978,15 +974,13 @@ theorem mainSearch_spec (t : Tables) (input : Cli.Input) :
 -- The verification conditions of `JPoints.Program.mainSearch` without `-q`, each in its shape.
 
 private theorem normalizePost_of_eq {q : Bool}
-    (h : t.WF ∧ input.WF ∧ input.quiet = q ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String}
+    (h : t.WF ∧ input.WF ∧ input.quiet = q) {curve : SearchCurve} {text : String}
     (hn : (curve, text) = (normalizeCurve input.coeffs input.degree.toNat input.quiet).run) :
     NormalizePost input (curve, text) :=
   hn ▸ Std.WP.Id.run_of_triple (normalizeCurve_spec _ _ _) (mainSearch_pre_normalize h)
 
 private theorem tubeInitPost_of_eq {q : Bool}
-    (h : t.WF ∧ input.WF ∧ input.quiet = q ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String}
+    (h : t.WF ∧ input.WF ∧ input.quiet = q) {curve : SearchCurve} {text : String}
     (hn : (curve, text) = (normalizeCurve input.coeffs input.degree.toNat input.quiet).run)
     {kd : TubeCoeffs} {plan : Plan} {neg : NegativeIntervals} {sd : SiftData} {tube : TubeState}
     {stats : TubeStats} (ht : (kd, plan, neg, sd, tube, stats) =
@@ -996,8 +990,7 @@ private theorem tubeInitPost_of_eq {q : Bool}
     (mainSearch_pre_tubeInit h (normalizePost_of_eq h hn))
 
 private theorem mainSearch_pre_findPoints_twoadicInit
-    (h : t.WF ∧ input.WF ∧ input.quiet = false ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String}
+    (h : t.WF ∧ input.WF ∧ input.quiet = false) {curve : SearchCurve} {text : String}
     (hn : (curve, text) = (normalizeCurve input.coeffs input.degree.toNat input.quiet).run)
     {kd : TubeCoeffs} {plan : Plan} {neg : NegativeIntervals} {sd : SiftData} {tube : TubeState}
     {stats : TubeStats} (ht : (kd, plan, neg, sd, tube, stats) =
@@ -1011,8 +1004,7 @@ private theorem mainSearch_pre_findPoints_twoadicInit
   exact Std.WP.Id.run_of_triple (twoadicInit_spec _ _) ⟨hn'.2.1, hn'.2.2.1 ▸ hn'.2.2.2.1, rfl⟩
 
 private theorem mainSearch_pre_findPoints_initial
-    (h : t.WF ∧ input.WF ∧ input.quiet = false ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String}
+    (h : t.WF ∧ input.WF ∧ input.quiet = false) {curve : SearchCurve} {text : String}
     (hn : (curve, text) = (normalizeCurve input.coeffs input.degree.toNat input.quiet).run)
     {kd : TubeCoeffs} {plan : Plan} {neg : NegativeIntervals} {sd : SiftData} {tube : TubeState}
     {stats : TubeStats} (ht : (kd, plan, neg, sd, tube, stats) =
@@ -1023,9 +1015,8 @@ private theorem mainSearch_pre_findPoints_initial
     (TwoAdic.sound_initial _)
 
 private theorem mainSearch_quiet_eq_false
-    (h : t.WF ∧ input.WF ∧ input.quiet = false ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    (hq : input.quiet = true) : False :=
-  Bool.false_ne_true (h.2.2.1.symm.trans hq)
+    (h : t.WF ∧ input.WF ∧ input.quiet = false) (hq : input.quiet = true) : False :=
+  Bool.false_ne_true (h.2.2.symm.trans hq)
 
 private theorem choice_eq_choiceGlobalsOf {curve : SearchCurve}
     (hc : curve = searchedCurve input.coeffs.toList) {kd : TubeCoeffs} {plan : Plan}
@@ -1042,8 +1033,7 @@ private theorem choice_eq_choiceGlobalsOf {curve : SearchCurve}
   · exact congr(($ht).2.2.2.2.2)
 
 private theorem mainSearch_post_of_quiet_eq_false
-    (h : t.WF ∧ input.WF ∧ input.quiet = false ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String}
+    (h : t.WF ∧ input.WF ∧ input.quiet = false) {curve : SearchCurve} {text : String}
     (hn : (curve, text) = (normalizeCurve input.coeffs input.degree.toNat input.quiet).run)
     {kd : TubeCoeffs} {plan : Plan} {neg : NegativeIntervals} {sd : SiftData} {tube : TubeState}
     {stats : TubeStats} (ht : (kd, plan, neg, sd, tube, stats) =
@@ -1072,7 +1062,7 @@ private theorem mainSearch_post_of_quiet_eq_false
   have hplan : plan = _ := (tubeInitPost_of_eq h hn ht).2.1
   have hch := choice_eq_choiceGlobalsOf hn'.1 ht htwo
   have htext : text = (normalizeCurve input.coeffs input.degree.toNat false).run.2 :=
-    h.2.2.1 ▸ congr(($hn).2)
+    h.2.2 ▸ congr(($hn).2)
   have hc : curve = _ := hn'.1
   refine ⟨totals, ?_⟩
   simp only at hout
@@ -1081,8 +1071,7 @@ private theorem mainSearch_post_of_quiet_eq_false
   rfl
 
 private theorem two_eq_of_le {q : Bool}
-    (h : t.WF ∧ input.WF ∧ input.quiet = q ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem))
-    {curve : SearchCurve} {text : String}
+    (h : t.WF ∧ input.WF ∧ input.quiet = q) {curve : SearchCurve} {text : String}
     (hn : (curve, text) = (normalizeCurve input.coeffs input.degree.toNat input.quiet).run)
     (h500 : 500 ≤ input.height) {two : TwoAdic}
     (htwo : two = (twoadicInit curve.coeffs (kummerInit curve.coeffs) TwoAdic.initial).run) :
@@ -1101,10 +1090,9 @@ from the plan that `tube_init` leaves, the initial plan, then the points over th
 specification (`JPoints.orderedTriples`) of the curve searched, in their order, only the first under
 `-1`, for the globals of the exact check that it sets (`JPoints.checkGlobalsOf`), and the numbers of
 the survivors of the stages and of the points found (messages 12 and 2) for some totals of the
-counters; it needs Sturm's theorem for the intervals of `real_roots_init`, unless the sieve has no
-primes at all, which `-N 0` gives. -/
+counters. -/
 theorem mainSearch_spec_of_quiet_eq_false (t : Tables) (input : Cli.Input) :
-    ⦃ t.WF ∧ input.WF ∧ input.quiet = false ∧ (input.sievePrimes3 = 0 ∨ SturmTheorem) ⦄
+    ⦃ t.WF ∧ input.WF ∧ input.quiet = false ⦄
     mainSearch t input
     ⦃ fun r ↦ ∃ totals : Totals, r = (normalizeCurve input.coeffs input.degree.toNat false).run.2 ++
         choiceText t (choiceGlobalsOf input) {} ++ (checkGlobalsOf input).textOf

@@ -1,14 +1,13 @@
 \chapter{The specification}\label{chap:spec}
 
-This chapter states what the main theorems of Chapter~\ref{chap:theorems} speak about: the points
-of the Kummer surface that \jpoints{} finds, the order in which it prints them, Sturm's theorem as a
-proposition, and the brute-force reference. The specification proper is the files
-\verb|Basic.lean| and \verb|Sturm.lean| in \verb|JPoints/Spec|, on Mathlib and nothing of the
-model, so that they can be read on their own; the comparator challenge restates them verbatim. It
-is the one part whose correctness no proof can check, so wherever there was a choice it copies what
-the C code computes, and each of its clauses is compared below, in remarks, with \jpoints{}~3.0.2
-at the pinned commit. The chapters on the model and on the proofs use it only through the
-statements of Chapter~\ref{chap:theorems}.
+This chapter states what the main theorems of Chapter~\ref{chap:theorems} speak about: the points of
+the Kummer surface that \jpoints{} finds, the order in which it prints them, and the brute-force
+reference. The specification proper is the file \verb|Basic.lean| in \verb|JPoints/Spec|, on Mathlib
+and nothing of the model, so that it can be read on its own; the comparator challenge restates it
+verbatim. It is the one part whose correctness no proof can check, so wherever there was a choice it
+copies what the C code computes, and each of its clauses is compared below, in remarks, with
+\jpoints{}~3.0.2 at the pinned commit. The chapters on the model and on the proofs use it only
+through the statements of Chapter~\ref{chap:theorems}.
 
 Throughout, $cs = [c_0, c_1, \dots, c_n]$ is a list of integers, the coefficient list of the input
 with the constant term first, and~$f_k$ is its entry~$c_k$ for $k \le n$ and~$0$ for $k > n$
@@ -423,30 +422,6 @@ $K_2 = 1 > 0$, the larger root first. \verb|j-points '0 1 2 -1 3 1 1' 6 -q -a| s
 reversed quintic \verb|1 1 3 -1 2 1| and prints its point $(4, 0, 0, -11)$ as $(0, 0, 4, -11)$.
 \verb|Basic.lean| checks these lists by \verb|decide +kernel|.
 
-\section{Sturm's theorem}\label{sec:specSturm}
-
-The program isolates the real roots of~$f$ by a Sturm chain in exact arithmetic
-(\texttt{real\_roots\_init}, Chapter~\ref{chap:doubles}) and finds the intervals on which~$f$ is
-negative, which the real region and the tube use to leave out third coordinates
-(Chapters~\ref{chap:tube} and~\ref{chap:region}). That these intervals are right rests on Sturm's
-theorem. Mathlib has the Sturm sequence (\lname{Polynomial.sturmSeq}) and the sign variations of a
-list (\lname{List.signVariations}), but not the theorem; so it is a proposition, a hypothesis of
-the theorems that need it.
-
-\begin{definition}[Sturm's theorem]\label{def:SturmTheorem}
-  \lean{JPoints.SturmTheorem}\leanok
-  \lname{JPoints.SturmTheorem} is the proposition that for every squarefree $p \in \mathbb{R}[X]$
-  and all reals $a \le b$, the number of roots of~$p$ in $(a, b]$ plus the number of sign
-  variations of the Sturm sequence of~$p$ and~$p'$ at~$b$ is the number of sign variations at~$a$.
-\end{definition}
-
-\formalnote{\lname{JPoints.SturmTheorem} is a hypothesis, not an axiom: the main theorem assumes it
-unless the sieve has no primes at all, which \texttt{-N 0} gives
-(Theorem~\ref{thm:Program.run_eq_of_readInput_eq_ok_of_quiet}), and the proofs use it for the sign
-variations of the Sturm chain of~$f$ (Lemma~\ref{lem:ncard_add_sturmV}). The number of roots is the
-cardinality \lname{Set.ncard} of the set of roots, which is finite, as a squarefree polynomial is
-not zero.}
-
 \section{The brute-force reference}\label{sec:specBruteForce}
 
 The brute-force reference tests every candidate. It is plain code on lists and integers, in the
@@ -584,10 +559,10 @@ the specification.
 \begin{remark}[What the four theorems certify]\label{rem:specBruteForceC}
   Comparator certifies the four theorems of this section, with the six of
   Chapter~\ref{chap:theorems} and the four of Chapter~\ref{chap:fast}: the challenge restates
-  \verb|Basic.lean| verbatim, without its examples, \lname{JPoints.SturmTheorem} and the definitions
-  of the text of the points (Definitions~\ref{def:firstIf}, \ref{def:pointText}
-  and~\ref{def:defaultPointText}), and takes \lname{JPoints.bruteForce} from the model, as the code
-  that \verb|j-points-brute| runs. The brute force models no C code, but it computes as
-  \texttt{check\_one\_point}, \texttt{check\_one\_point\_final} and \texttt{check\_lifts} do: it is
-  a second reading of the exact check, executable and independent of the specification.
+  \verb|Basic.lean| verbatim, without its examples, and the definitions of the text of the points
+  (Definitions~\ref{def:firstIf}, \ref{def:pointText} and~\ref{def:defaultPointText}), and takes
+  \lname{JPoints.bruteForce} from the model, as the code that \verb|j-points-brute| runs. The brute
+  force models no C code, but it computes as \texttt{check\_one\_point},
+  \texttt{check\_one\_point\_final} and \texttt{check\_lifts} do: it is a second reading of the
+  exact check, executable and independent of the specification.
 \end{remark}

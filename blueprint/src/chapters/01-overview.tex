@@ -110,10 +110,10 @@ each other nor the proofs, the fast search imports only the model, and the proof
 \verb|scripts/check_layout.py| checks the imports.
 \begin{enumerate}
   \item The \emph{specification} (\verb|JPoints/Spec|) states what \jpoints{} computes: the Kummer
-    equation, the lifting test, the normalized points within the bounds of the search, Sturm's
-    theorem as a proposition, and the list of the points in the order in which \jpoints{} finds
-    them. It consists of two short files that use Mathlib and nothing of the model, so that they can
-    be read on their own (Chapter~\ref{chap:spec}).
+    equation, the lifting test, the normalized points within the bounds of the search, and the list
+    of the points in the order in which \jpoints{} finds them. It is one short file that uses
+    Mathlib and nothing of the model, so that it can be read on its own
+    (Chapter~\ref{chap:spec}).
   \item The \emph{model} (\verb|JPoints/Model|) is an executable version of \jpoints{} in Lean. It
     mirrors the C code function by function: the same loops, tables, bit arrays of~$64$-bit words
     and index arithmetic, and the doubles that decide what is searched as their IEEE~754 bits. It is
@@ -184,12 +184,6 @@ not refuse: at most seven coefficients, degree at least~$5$, and a squarefree po
 the Kummer equation over a nonzero triple is never constant zero (Lemma~\ref{lem:kummerK0_ne_zero}),
 so that at most two points lie over each.
 
-\emph{Sturm's theorem} (Definition~\ref{def:SturmTheorem}): for a squarefree real polynomial~$p$ and
-reals $u \le v$, the number of roots of~$p$ in $(u, v]$ plus the number of sign variations of the
-Sturm sequence of~$p$ and~$p'$ at~$v$ is that number at~$u$. Mathlib has the Sturm sequence and the
-sign variations of a list, but not the theorem; it is a proposition, assumed by the theorems that
-need it (Section~\ref{sec:overviewTheorems}).
-
 \emph{The brute-force reference} (Definition~\ref{def:bruteForce}) is a plain program of the model
 that runs through the coprime triples of the box and checks, on the curve given, the candidates over
 each by the bounds and the lifting test of \jpoints{}. It lists exactly the points
@@ -236,21 +230,9 @@ the points of the curve given (Theorem~\ref{thm:Program.mem_iff_isPoint_of_run_e
 each of them once (Theorem~\ref{thm:Program.nodup_of_run_eq}).
 
 These theorems hold for every curve that the program accepts, for every value of the options of the
-sieve and whatever primes and mode the cost model chooses. Besides the command line accepted
-(\verb|hi|), the flag \verb|-q| (\verb|hq|) and the format (\verb|hf|), the theorems on the program
-have one hypothesis, stated in the terms of the globals \verb|input| that \texttt{read\_input} sets
-(Definition~\ref{def:Cli.Input}).
-
-\emph{Sturm's theorem}, \verb|hS : input.sievePrimes3 = 0 ∨ SturmTheorem|. The real region, and the
-tube when it is cut to the real region, rest on the intervals on which~$f$ is negative, which
-\texttt{real\_roots\_init} derives from isolating intervals of the real roots of~$f$, found by
-counting sign variations of Sturm sequences (Lemma~\ref{lem:realRootsInit_spec}); the counts are
-those of the roots by Sturm's theorem. Since the cost model, whose values the proofs do not read,
-chooses the mode of the sieve, the theorems assume Sturm's theorem whenever the sieve has primes.
-They do not assume it when the sieve has no primes at all, that is when \verb|input.sievePrimes3|,
-the number of the primes of its three stages together, is~$0$, as \verb|-N| with a value of at
-most~$0$ makes it: the program then searches the box, which needs neither the tube nor the real
-region.
+sieve and whatever primes and mode the cost model chooses. Their hypotheses are the command line
+accepted (\verb|hi|), the flag \verb|-q| (\verb|hq|) and the format (\verb|hf|), stated in the terms
+of the globals \verb|input| that \texttt{read\_input} sets (Definition~\ref{def:Cli.Input}).
 
 \emph{The height bound.} The theorems need no hypothesis on it: \texttt{read\_input} refuses height
 bounds above \texttt{MAX\_SEARCH\_HEIGHT}, which is~$2^{26}$ (\lname{JPoints.maxSearchHeight}), and
@@ -331,9 +313,11 @@ with $|d| \le W$ gives a root of the Kummer quadratic of its triple within the b
 holds no such root (Lemma~\ref{lem:TubeSetup.not_root_of_tubeCellAnalyzeGen},
 Chapter~\ref{chap:tube}). In the real region, $f(x) \ge 0$ at the real roots~$x$ of $a t^2 - b t +
 c$ over a point (Lemma~\ref{lem:sum_nonneg_of_hasPointOver}), and~$f$ is negative inside the
-intervals that \texttt{real\_roots\_init} records; a word that \texttt{row\_region} leaves out
-would, by the intermediate value theorem, give such a root inside one of them, so it leaves out the
-word of no point (Chapter~\ref{chap:region}).
+intervals that \texttt{real\_roots\_init} records between the real roots of~$f$, which it isolates
+by the sign variations of Sturm sequences (Theorem~\ref{thm:Sturm},
+Lemma~\ref{lem:realRootsInit_spec}); a word that \texttt{row\_region} leaves out would, by the
+intermediate value theorem, give such a root inside one of them, so it leaves out the word of no
+point (Chapter~\ref{chap:region}).
 
 The model's side is a contract for each component. A component is a function in Lean's \verb|Id|
 monad that follows one C function; its contract is a triple $\{P\}\ \mathit{comp}\ \{Q\}$ of the
@@ -364,9 +348,8 @@ each of them (Chapter~\ref{chap:fast}).
 
 \section{What one has to trust}\label{sec:overviewTrust}
 
-\emph{The specification.} Its two files (Chapter~\ref{chap:spec}) are what the theorems mean. The
-statements on the program also use definitions on top of them: Sturm's theorem
-(Definition~\ref{def:SturmTheorem}), the first point only under \verb|-1|
+\emph{The specification.} Its file (Chapter~\ref{chap:spec}) is what the theorems mean. The
+statements on the program also use definitions on top of it: the first point only under \verb|-1|
 (Definition~\ref{def:firstIf}), the texts of a point under an admitted format and under the default
 format (Definitions~\ref{def:pointText} and~\ref{def:defaultPointText}), and the bound on the fourth
 coordinate for the globals of the command line (Definition~\ref{def:Cli.Input.dboundOption}). The
@@ -410,10 +393,6 @@ Lean's compiler and runtime run the definitions as they are. The model and the f
 \verb|partial|, \verb|unsafe|, \verb|implemented_by| or \verb|extern|, which
 \verb|scripts/check_layout.py| checks, so the compiled code is that of the definitions that the
 proofs see.
-
-\emph{Sturm's theorem} is a hypothesis of the theorems on the program, not an axiom: a proof of
-\lname{JPoints.SturmTheorem} in Lean would make them hold without it, and the runs without sieving
-primes do not need it.
 
 \emph{The cost model.} Its floats are Lean core's \verb|Float|, whose arithmetic and \texttt{log}
 and \texttt{pow} are those of the platform, as in \jpoints{}. No proof reads their values: the

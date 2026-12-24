@@ -7,8 +7,11 @@ module
 
 public import JPoints.Proof.Globals
 public import JPoints.Proof.SturmChain
-public import JPoints.Spec.Sturm
 public import Mathlib.Algebra.Algebra.Rat
+public import Mathlib.Algebra.Polynomial.Sturm.Sequence
+public import Mathlib.Algebra.Squarefree.Basic
+public import Mathlib.Basic.Real.Basic
+public import Mathlib.Data.List.SignVariations
 public import Std.WP
 
 import JPoints.Mathlib.Algebra.Order.Floor.Semifield
@@ -17,6 +20,7 @@ import JPoints.Mathlib.Algebra.Polynomial.Roots
 import JPoints.Mathlib.Algebra.Polynomial.Sturm.Sequence
 import JPoints.Mathlib.Analysis.Polynomial.CauchyBound
 import JPoints.Mathlib.Analysis.Polynomial.Order
+import JPoints.Mathlib.Analysis.Polynomial.Sturm
 import JPoints.Mathlib.Basic.Sign.Basic
 import JPoints.Mathlib.FieldTheory.Perfect
 import JPoints.Proof.Constants
@@ -30,11 +34,11 @@ import Std.Tactic.Do
 /-!
 # The intervals of `real_roots_init` on which `f` is negative
 
-Under Sturm's theorem (`JPoints.SturmTheorem`), the intervals that `real_roots_init` records lie
-where the squarefree polynomial `f` of the curve searched is negative. The counts of the finished
-Sturm chain (`JPoints.Proof.SturmChain`) at a rational number are those of Mathlib's Sturm sequence
-of the real polynomial of `f` (`JPoints.SturmChain.IsFinished.run_sturmChanges`, `JPoints.sturmV`),
-so that they decrease and differ by the number of the roots between two points
+By Sturm's theorem (`JPoints.ncard_add_sturmV_of_le`), the intervals that `real_roots_init` records
+lie where the squarefree polynomial `f` of the curve searched is negative. The counts of the
+finished Sturm chain (`JPoints.Proof.SturmChain`) at a rational number are those of Mathlib's Sturm
+sequence of the real polynomial of `f` (`JPoints.SturmChain.IsFinished.run_sturmChanges`,
+`JPoints.sturmV`), so that they decrease and differ by the number of the roots between two points
 (`JPoints.sturmV_le_of_le`, `JPoints.ncard_add_sturmV`); `JPoints.realRootsBound` gives a Cauchy
 bound `B` of the roots (`JPoints.realRootsBound_spec`, `Polynomial.abs_lt_add_one_of_isRoot`), so
 that they all lie in `(-B, B)`; the bisection of `JPoints.sturmIsolate` and the refinement of
@@ -65,6 +69,7 @@ is `JPoints.realRootsInit_spec`.
 
 * `JPoints.SturmChain.IsFinished.run_sturmChanges`: the counts of the chain are those of Sturm's
   theorem.
+* `JPoints.ncard_add_sturmV_of_le`: Sturm's theorem in the terms of the counts.
 * `JPoints.not_isRoot_and_ncard_eq`: the roots above a point of a gap between isolating intervals.
 * `JPoints.sturmRefine_spec`, `JPoints.sturmIsolate_spec`, `JPoints.realRootsBound_spec`,
   `JPoints.realRootsRecord_spec`: the contracts of the components of `real_roots_init`.
@@ -377,7 +382,7 @@ theorem sturmIsolate_spec (ch : SturmChain) (lo₀ hi₀ : ℚ) (fuel : ℕ) (lo
       | exact IsolatePre.upper ‹_› rfl ‹_› ‹_›
 
 /-- The number of the sign variations of the Sturm sequence of `F` and `F'` at `x`, the count of
-`JPoints.SturmTheorem`. -/
+Sturm's theorem (`JPoints.ncard_add_sturmV_of_le`). -/
 noncomputable abbrev sturmV (F : ℝ[X]) (x : ℝ) : ℕ :=
   ((sturmSeq F (derivative F)).map (eval x)).signVariations
 
@@ -398,24 +403,35 @@ theorem SturmChain.IsFinished.run_sturmChanges {f : ℚ[X]} {ch : SturmChain}
 
 /-! ### Sturm's theorem on the real line -/
 
-section SturmTheorem
+section Sturm
 
 variable {F : ℝ[X]}
 
-theorem sturmV_le_of_le (hS : SturmTheorem) (hF : Squarefree F) {x y : ℝ} (hxy : x ≤ y) :
+/-- Sturm's theorem in the terms of the counts: the number of the roots of the squarefree `F` in
+`(a, b]` and the count at `b` add up to the count at `a`
+(`Polynomial.card_roots_Ioc_eq_sturmSignVariations_sub`). -/
+theorem ncard_add_sturmV_of_le (hF : Squarefree F) {a b : ℝ} (hab : a ≤ b) :
+    {x | a < x ∧ x ≤ b ∧ F.IsRoot x}.ncard + sturmV F b = sturmV F a := by
+  have h := card_roots_Ioc_eq_sturmSignVariations_sub hF hab
+  simp only [sturmSignVariations, ← List.map_map, List.signVariations_map_sign] at h
+  have hs : {x | a < x ∧ x ≤ b ∧ F.IsRoot x} = {x ∈ F.roots.toFinset | x ∈ Set.Ioc a b} := by
+    grind [hF.ne_zero, mem_roots]
+  rw [hs, Set.ncard_coe_finset]
+  lia
+
+theorem sturmV_le_of_le (hF : Squarefree F) {x y : ℝ} (hxy : x ≤ y) :
     sturmV F y ≤ sturmV F x :=
-  (Nat.le_add_left _ _).trans_eq (hS F hF x y hxy)
+  (Nat.le_add_left _ _).trans_eq (ncard_add_sturmV_of_le hF hxy)
 
 /-- With every real root of `F` below `B`, the number of the roots above `x` and the count at `B`
 add up to the count at `x`, for every `x`. -/
-theorem ncard_add_sturmV (hS : SturmTheorem) (hF : Squarefree F) {B : ℝ}
-    (hB : ∀ y, F.IsRoot y → y < B) (x : ℝ) :
+theorem ncard_add_sturmV (hF : Squarefree F) {B : ℝ} (hB : ∀ y, F.IsRoot y → y < B) (x : ℝ) :
     {y | x < y ∧ F.IsRoot y}.ncard + sturmV F B = sturmV F x := by
   rcases le_or_gt x B with hx | hx
-  · have := hS F hF x B hx
+  · have := ncard_add_sturmV_of_le hF hx
     rwa [show {y | x < y ∧ y ≤ B ∧ F.IsRoot y} = {y | x < y ∧ F.IsRoot y} from
       Set.ext fun y ↦ ⟨fun h ↦ ⟨h.1, h.2.2⟩, fun h ↦ ⟨h.1, (hB y h.2).le, h.2⟩⟩] at this
-  · have := hS F hF B x hx.le
+  · have := ncard_add_sturmV_of_le hF hx.le
     rw [show {y | B < y ∧ y ≤ x ∧ F.IsRoot y} = ∅ from
       Set.eq_empty_of_forall_notMem fun y h ↦ (hB y h.2.2).not_gt h.1, Set.ncard_empty,
       zero_add] at this
@@ -425,30 +441,29 @@ theorem ncard_add_sturmV (hS : SturmTheorem) (hF : Squarefree F) {B : ℝ}
     exact this.symm
 
 /-- `JPoints.ncard_add_sturmV` with every real root of `F` in `(-B, B)`. -/
-private theorem ncard_add_sturmV_of_abs_lt (hS : SturmTheorem) (hF : Squarefree F) {B : ℝ}
+private theorem ncard_add_sturmV_of_abs_lt (hF : Squarefree F) {B : ℝ}
     (hB : ∀ y, F.IsRoot y → |y| < B) (x : ℝ) :
     {y | x < y ∧ F.IsRoot y}.ncard + sturmV F B = sturmV F x :=
-  ncard_add_sturmV hS hF (fun y hy ↦ (le_abs_self y).trans_lt (hB y hy)) x
+  ncard_add_sturmV hF (fun y hy ↦ (le_abs_self y).trans_lt (hB y hy)) x
 
 /-- With every real root of `F` below `B`, the count at any point exceeds that at `B` by at most
 the degree of `F`, the most roots there are. -/
-private theorem sturmV_le_sturmV_add_natDegree (hS : SturmTheorem) (hF : Squarefree F) {B : ℝ}
+private theorem sturmV_le_sturmV_add_natDegree (hF : Squarefree F) {B : ℝ}
     (hB : ∀ y, F.IsRoot y → y < B) (x : ℝ) : sturmV F x ≤ sturmV F B + F.natDegree := by
-  rw [← ncard_add_sturmV hS hF hB x]
+  rw [← ncard_add_sturmV hF hB x]
   lia [ncard_setOf_isRoot_le_natDegree hF.ne_zero (x < ·)]
 
 /-- By Sturm's theorem, a point `x` above `a` with the count of `a` is not a root. -/
-private theorem not_isRoot_of_sturmV_eq (hS : SturmTheorem) (hF : Squarefree F) {a x : ℝ}
-    (hax : a < x)
+private theorem not_isRoot_of_sturmV_eq (hF : Squarefree F) {a x : ℝ} (hax : a < x)
     (h : sturmV F a = sturmV F x) : ¬F.IsRoot x := fun hx ↦ by
   have hfin : {y | a < y ∧ y ≤ x ∧ F.IsRoot y}.Finite :=
     (finite_setOfPred_isRoot hF.ne_zero).subset fun y hy ↦ hy.2.2
-  lia [hS F hF a x hax.le, (Set.ncard_pos hfin).mpr ⟨x, hax, le_rfl, hx⟩]
+  lia [ncard_add_sturmV_of_le hF hax.le, (Set.ncard_pos hfin).mpr ⟨x, hax, le_rfl, hx⟩]
 
 /-- With every real root of `F` in `(-B, B)`, the count at every point is at most that at `-B`. -/
-private theorem sturmV_le_sturmV_neg (hS : SturmTheorem) (hF : Squarefree F) {B : ℝ}
-    (hB : ∀ y, F.IsRoot y → |y| < B) (t : ℝ) : sturmV F t ≤ sturmV F (-B) := by
-  have K1 := ncard_add_sturmV_of_abs_lt hS hF hB
+private theorem sturmV_le_sturmV_neg (hF : Squarefree F) {B : ℝ} (hB : ∀ y, F.IsRoot y → |y| < B)
+    (t : ℝ) : sturmV F t ≤ sturmV F (-B) := by
+  have K1 := ncard_add_sturmV_of_abs_lt hF hB
   rw [← K1 t, ← K1 (-B)]
   refine Nat.add_le_add_right (Set.ncard_le_ncard (s := {y | t < y ∧ F.IsRoot y})
     (t := {y | -B < y ∧ F.IsRoot y}) (fun y hy ↦ ⟨?_, hy.2⟩)
@@ -458,40 +473,40 @@ private theorem sturmV_le_sturmV_neg (hS : SturmTheorem) (hF : Squarefree F) {B 
 /-- The count at a point `x` in a gap between the isolating intervals that the counts at their
 ends `lo j` and `hi j` describe, with every real root in `(-B, B)`: above the interval `i - 1` and
 below the interval `i` of `n`, it is the count at `-B` less `i`. -/
-private theorem sturmV_add_eq_of_gap (hS : SturmTheorem) (hF : Squarefree F) {B : ℝ}
-    (hB : ∀ y, F.IsRoot y → |y| < B) {n i : ℕ} {lo hi : ℕ → ℝ}
-    (hn : n + sturmV F B = sturmV F (-B)) (hlo : ∀ j < n, sturmV F (lo j) + j = sturmV F (-B))
+private theorem sturmV_add_eq_of_gap (hF : Squarefree F) {B : ℝ} (hB : ∀ y, F.IsRoot y → |y| < B)
+    {n i : ℕ} {lo hi : ℕ → ℝ} (hn : n + sturmV F B = sturmV F (-B))
+    (hlo : ∀ j < n, sturmV F (lo j) + j = sturmV F (-B))
     (hhi : ∀ j < n, sturmV F (hi j) + j + 1 = sturmV F (-B)) (hin : i ≤ n) {x : ℝ}
     (hx1 : 0 < i → hi (i - 1) < x) (hx2 : i < n → x < lo i) :
     sturmV F x + i = sturmV F (-B) := by
-  have K1 := ncard_add_sturmV_of_abs_lt hS hF hB
+  have K1 := ncard_add_sturmV_of_abs_lt hF hB
   have hup : sturmV F x + i ≤ sturmV F (-B) := by
     rcases Nat.eq_zero_or_pos i with rfl | hi0
-    · simpa using sturmV_le_sturmV_neg hS hF hB x
-    · lia [sturmV_le_of_le hS hF (hx1 hi0).le, hhi (i - 1) (by lia)]
+    · simpa using sturmV_le_sturmV_neg hF hB x
+    · lia [sturmV_le_of_le hF (hx1 hi0).le, hhi (i - 1) (by lia)]
   rcases (show i < n ∨ i = n by lia) with hi' | rfl
-  · lia [sturmV_le_of_le hS hF (hx2 hi').le, hlo i hi']
+  · lia [sturmV_le_of_le hF (hx2 hi').le, hlo i hi']
   · lia [K1 x]
 
 /-- For the isolating intervals `(lo j, hi j]` of the `n` real roots of `F` in `(-B, B)`, described
 by the counts of the Sturm sequence at their ends: a point `x` above the interval `i - 1` and below
 the interval `i` is not a root, and `n - i` roots lie above it. -/
-theorem not_isRoot_and_ncard_eq (hS : SturmTheorem) (hF : Squarefree F) {B : ℝ}
-    (hB : ∀ y, F.IsRoot y → |y| < B) {n i : ℕ} {lo hi : ℕ → ℝ}
-    (hn : n + sturmV F B = sturmV F (-B)) (hlo : ∀ j < n, sturmV F (lo j) + j = sturmV F (-B))
+theorem not_isRoot_and_ncard_eq (hF : Squarefree F) {B : ℝ} (hB : ∀ y, F.IsRoot y → |y| < B)
+    {n i : ℕ} {lo hi : ℕ → ℝ} (hn : n + sturmV F B = sturmV F (-B))
+    (hlo : ∀ j < n, sturmV F (lo j) + j = sturmV F (-B))
     (hhi : ∀ j < n, sturmV F (hi j) + j + 1 = sturmV F (-B)) (hin : i ≤ n) {x : ℝ}
     (hx1 : 0 < i → hi (i - 1) < x) (hx2 : i < n → x < lo i) :
     ¬F.IsRoot x ∧ {y | x < y ∧ F.IsRoot y}.ncard = n - i := by
-  have hV := sturmV_add_eq_of_gap hS hF hB hn hlo hhi hin hx1 hx2
-  have K1 := ncard_add_sturmV_of_abs_lt hS hF hB
+  have hV := sturmV_add_eq_of_gap hF hB hn hlo hhi hin hx1 hx2
+  have K1 := ncard_add_sturmV_of_abs_lt hF hB
   refine ⟨fun hx ↦ ?_, by lia [K1 x]⟩
   rcases Nat.eq_zero_or_pos i with rfl | hi0
   · rcases lt_or_ge (-B) x with h | h
-    · exact not_isRoot_of_sturmV_eq hS hF h (by lia) hx
+    · exact not_isRoot_of_sturmV_eq hF h (by lia) hx
     · linarith [(abs_lt.mp (hB x hx)).1]
-  · exact not_isRoot_of_sturmV_eq hS hF (hx1 hi0) (by lia [hhi (i - 1) (by lia)]) hx
+  · exact not_isRoot_of_sturmV_eq hF (hx1 hi0) (by lia [hhi (i - 1) (by lia)]) hx
 
-end SturmTheorem
+end Sturm
 
 /-! ### The Cauchy bound -/
 
@@ -760,9 +775,8 @@ theorem abs_lt_of_isRoot_map_poly {coeffs : Array ℤ} {deg : ℕ} (hd : degree 
 /-- The counts of the finished chain for the squarefree `f` of seven coefficients, whose real roots
 lie in `(-B, B)`, on `[-B, B]`: by Sturm's theorem they decrease, by the number of the roots, at
 most six. -/
-theorem SturmChain.IsFinished.counts (hS : SturmTheorem) {coeffs : Array ℤ} {deg : ℕ}
-    (h7 : coeffs.size = 7) (hd : degree coeffs.toList = deg)
-    (hsq : Squarefree (poly coeffs.toList)) {ch : SturmChain}
+theorem SturmChain.IsFinished.counts {coeffs : Array ℤ} {deg : ℕ} (h7 : coeffs.size = 7)
+    (hd : degree coeffs.toList = deg) (hsq : Squarefree (poly coeffs.toList)) {ch : SturmChain}
     (hw : ch.IsFinished (poly coeffs.toList)) {B : ℤ}
     (hroot : ∀ y : ℝ, ((poly coeffs.toList).map (algebraMap ℚ ℝ)).IsRoot y → |y| < B)
     (hB : B < 2 ^ 480) : ch.Counts (-(B : ℚ)) B := by
@@ -773,9 +787,9 @@ theorem SturmChain.IsFinished.counts (hS : SturmTheorem) {coeffs : Array ℤ} {d
     rwa [Int.cast_pow, Int.cast_ofNat] at this
   refine ⟨fun {x y} _ hxy _ ↦ ?_, ?_, neg_le_neg hB'.le, hB'.le⟩
   · rw [hrun, hrun]
-    exact sturmV_le_of_le hS hF (mod_cast hxy)
+    exact sturmV_le_of_le hF (mod_cast hxy)
   · rw [hrun, hrun]
-    have := sturmV_le_sturmV_add_natDegree hS hF (B := ((B : ℚ) : ℝ))
+    have := sturmV_le_sturmV_add_natDegree hF (B := ((B : ℚ) : ℝ))
       (fun y hy ↦ by rw [Rat.cast_intCast]; exact (le_abs_self y).trans_lt (hroot y hy))
       ((-(B : ℚ) : ℚ) : ℝ)
     rw [natDegree_map_poly, hd] at this
@@ -803,7 +817,7 @@ private theorem RootIntervals.Isolated.sturmV_eq {f : ℚ[X]} {ch : SturmChain}
 
 /-- At most six intervals are recorded in `(-B, B]` for the finished chain of the squarefree `f` of
 seven coefficients, whose real roots lie in `(-B, B)`: one for each root. -/
-private theorem RootIntervals.Isolated.numRoots_le (hS : SturmTheorem) {coeffs : Array ℤ} {deg : ℕ}
+private theorem RootIntervals.Isolated.numRoots_le {coeffs : Array ℤ} {deg : ℕ}
     (h7 : coeffs.size = 7) (hd : degree coeffs.toList = deg)
     (hsq : Squarefree (poly coeffs.toList)) {ch : SturmChain}
     (hw : ch.IsFinished (poly coeffs.toList)) {B : ℚ}
@@ -811,7 +825,7 @@ private theorem RootIntervals.Isolated.numRoots_le (hS : SturmTheorem) {coeffs :
     {roots : RootIntervals} (hiso : roots.Isolated ch (sturmChanges ch (-B)).run B) :
     roots.numRoots ≤ 6 := by
   have hF := squarefree_map_of_squarefree (algebraMap ℚ ℝ) hsq
-  have h1 := sturmV_le_sturmV_add_natDegree hS hF (B := (B : ℝ))
+  have h1 := sturmV_le_sturmV_add_natDegree hF (B := (B : ℝ))
     (fun y hy ↦ (le_abs_self y).trans_lt (hroot y hy)) (-(B : ℝ))
   rw [natDegree_map_poly, hd] at h1
   lia [(hiso.sturmV_eq hw).1, hd ▸ degree_toList_le_six h7]
@@ -821,7 +835,7 @@ of the squarefree `f`, whose real roots lie in `(-B, B)`, the sign of `f` is tha
 coefficient times `(-1) ^ (n - i)` (`JPoints.not_isRoot_and_ncard_eq`,
 `Polynomial.sign_eval_eq_sign_leadingCoeff_mul_of_squarefree`), so that `f` is negative there when
 the sign that `real_roots_init` computes for the gap is. -/
-theorem RootIntervals.Isolated.eval_neg (hS : SturmTheorem) {coeffs : Array ℤ} {deg : ℕ}
+theorem RootIntervals.Isolated.eval_neg {coeffs : Array ℤ} {deg : ℕ}
     (hd : degree coeffs.toList = deg) (hsq : Squarefree (poly coeffs.toList)) {ch : SturmChain}
     (hw : ch.IsFinished (poly coeffs.toList)) {B : ℚ}
     (hroot : ∀ y : ℝ, ((poly coeffs.toList).map (algebraMap ℚ ℝ)).IsRoot y → |y| < B)
@@ -832,7 +846,7 @@ theorem RootIntervals.Isolated.eval_neg (hS : SturmTheorem) {coeffs : Array ℤ}
       else -coeffs[deg]!.sign) < 0) : (poly coeffs.toList).eval x < 0 := by
   have hF := squarefree_map_of_squarefree (algebraMap ℚ ℝ) hsq
   obtain ⟨hn, hlo', hhi'⟩ := hiso.sturmV_eq hw
-  obtain ⟨hx, hR⟩ := not_isRoot_and_ncard_eq hS hF hroot hn (lo := fun j ↦ (roots.rootLo[j]! : ℝ))
+  obtain ⟨hx, hR⟩ := not_isRoot_and_ncard_eq hF hroot hn (lo := fun j ↦ (roots.rootLo[j]! : ℝ))
     (hi := fun j ↦ (roots.rootHi[j]! : ℝ)) hlo' hhi' hi (x := (x : ℝ)) (fun h ↦ mod_cast hlo h)
     (fun h ↦ mod_cast hhi h)
   have := sign_eval_eq_sign_leadingCoeff_mul_of_squarefree hF hx
@@ -843,16 +857,14 @@ theorem RootIntervals.Isolated.eval_neg (hS : SturmTheorem) {coeffs : Array ℤ}
 /-- The intervals that `JPoints.sturmIsolate` records in `(-B, B]` for the finished chain of the
 squarefree `f`, whose real roots lie in `(-B, B)`, are what `JPoints.realRootsRecord` needs
 (`JPoints.RecordPre`). -/
-theorem RootIntervals.Isolated.recordPre (hS : SturmTheorem) {coeffs : Array ℤ} {deg : ℕ}
-    (h7 : coeffs.size = 7) (hd : degree coeffs.toList = deg) (h0 : 0 < deg)
-    (hsq : Squarefree (poly coeffs.toList)) {ch : SturmChain}
-    (hw : ch.IsFinished (poly coeffs.toList)) {B : ℚ}
+theorem RootIntervals.Isolated.recordPre {coeffs : Array ℤ} {deg : ℕ} (h7 : coeffs.size = 7)
+    (hd : degree coeffs.toList = deg) (h0 : 0 < deg) (hsq : Squarefree (poly coeffs.toList))
+    {ch : SturmChain} (hw : ch.IsFinished (poly coeffs.toList)) {B : ℚ}
     (hroot : ∀ y : ℝ, ((poly coeffs.toList).map (algebraMap ℚ ℝ)).IsRoot y → |y| < B)
     {roots : RootIntervals} (hiso : roots.Isolated ch (sturmChanges ch (-B)).run B) :
     RecordPre coeffs deg roots :=
   ⟨by rw [Ne, Int.sign_eq_zero_iff_zero]; exact getElem!_degree_ne_zero hd h0,
-    hiso.numRoots_le hS h7 hd hsq hw hroot,
-    hiso.eval_neg hS hd hsq hw hroot⟩
+    hiso.numRoots_le h7 hd hsq hw hroot, hiso.eval_neg hd hsq hw hroot⟩
 
 end JPoints
 

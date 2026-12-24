@@ -804,9 +804,9 @@ ignores.}
   reads the curve searched; the coefficients of the analysis of the tube are those of
   \texttt{tube\_init}; the condition at~$2$ admits every point (Definition~\ref{def:TwoAdic.Sound});
   the intervals are those of \texttt{real\_roots\_init} (Definition~\ref{def:realRootsInit}), on
-  which~$f$ is negative (Definition~\ref{def:NegativeIntervals.Sound}) unless the sieve has no
-  primes at all ($\mathtt{sieve\_primes3} = 0$, which \texttt{-N 0} gives); the bit array has at least one word, and the masks of the ends of a row are those of
-  \texttt{main}; and the polynomial of the curve searched is squarefree (Definition~\ref{def:poly}).
+  which~$f$ is negative (Definition~\ref{def:NegativeIntervals.Sound}); the bit array has at least
+  one word, and the masks of the ends of a row are those of \texttt{main}; and the polynomial of the
+  curve searched is squarefree (Definition~\ref{def:poly}).
 \end{definition}
 
 The contracts of this chapter meet in the proof of the main theorem. On a command line that
@@ -815,12 +815,10 @@ The contracts of this chapter meet in the proof of the main theorem. On a comman
 (Lemma~\ref{lem:normalizeCurve_spec}) shows that the globals of the exact check that \texttt{main}
 sets (\lname{JPoints.checkGlobalsOf}) satisfy Definition~\ref{def:CheckGlobals.WF}, and the
 contracts of \texttt{init\_main}, \texttt{tube\_init}, \texttt{twoadic\_init} and
-\texttt{real\_roots\_init} give the rest of Definition~\ref{def:IsSearchGlobals}: Sturm's theorem
-(Definition~\ref{def:SturmTheorem}) is needed for the intervals unless
-$\mathtt{sieve\_primes3} = 0$, and the height bound of at most~$2^{26}$, below which the real region
-keeps every point (Chapter~\ref{chap:region}), comes from the refusal of larger ones by
-\texttt{read\_input}. The contract of \texttt{find\_points} (Lemma~\ref{lem:findPoints_spec}) then
-says that the search prints the text of the choice of the sieve and the points over the triples of
-the specification, each by the exact check of this chapter, and the contract of the search of
-\texttt{main} (Lemma~\ref{lem:Program.mainSearch_spec}) gives the main theorem
-(Theorem~\ref{thm:Program.run_eq_of_readInput_eq_ok_of_quiet}).
+\texttt{real\_roots\_init} give the rest of Definition~\ref{def:IsSearchGlobals}; the height bound
+of at most~$2^{26}$, below which the real region keeps every point (Chapter~\ref{chap:region}),
+comes from the refusal of larger ones by \texttt{read\_input}. The contract of \texttt{find\_points}
+(Lemma~\ref{lem:findPoints_spec}) then says that the search prints the text of the choice of the
+sieve and the points over the triples of the specification, each by the exact check of this chapter,
+and the contract of the search of \texttt{main} (Lemma~\ref{lem:Program.mainSearch_spec}) gives the
+main theorem (Theorem~\ref{thm:Program.run_eq_of_readInput_eq_ok_of_quiet}).

@@ -6,7 +6,6 @@ Authors: Michael Stoll
 module
 
 public import JPoints.Proof.Globals
-public import JPoints.Spec.Sturm
 public import Std.WP
 
 import JPoints.Proof.Choice
@@ -451,14 +450,14 @@ private theorem lt_two_pow_of_log2_add_one_le {B : ℤ} (h : B.natAbs.log2 + 1 �
   exact Int.le_natAbs.trans_lt (h0.trans_le h1)
 
 private theorem startPre_of_pre {coeffs : Array ℤ} {deg : ℕ}
-    (h : SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
+    (h : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
       Squarefree (poly coeffs.toList)) : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 1 ≤ deg :=
-  ⟨h.2.1, h.2.2.1, by lia [h.2.2.2.1]⟩
+  ⟨h.1, h.2.1, by lia [h.2.2.1]⟩
 
 private theorem getElem!_ne_zero_of_pre {coeffs : Array ℤ} {deg : ℕ}
-    (h : SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
+    (h : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
       Squarefree (poly coeffs.toList)) : ¬coeffs[deg]! = 0 :=
-  getElem!_degree_ne_zero h.2.2.1 (by lia [h.2.2.2.1])
+  getElem!_degree_ne_zero h.2.1 (by lia [h.2.2.1])
 
 private theorem RootIntervals.isolated_initial (ch : SturmChain) (x : ℚ) :
     ({} : RootIntervals).Isolated ch (sturmChanges ch x).run x :=
@@ -470,29 +469,29 @@ private theorem NegativeIntervals.sound_initial (cs : List ℤ) : ({} : Negative
 -- The start of the isolation in `real_roots_init`: the interval `(-B, B]` with the counts at its
 -- ends and no interval recorded.
 private theorem isolatePre_initial {coeffs : Array ℤ} {deg : ℕ}
-    (hpre : SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
+    (hpre : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
       Squarefree (poly coeffs.toList)) {ch : SturmChain}
     (hch : ch.IsFinished (poly coeffs.toList)) {B : ℤ}
     (hB : 2 ≤ B ∧ ∀ k < deg, (coeffs[k]!.natAbs : ℤ) ≤ coeffs[deg]!.natAbs * (B - 2))
     (hlog : B.natAbs.log2 + 1 ≤ rootBits) {nlo nhi : ℕ}
     (hlo : nlo = (sturmChanges ch (-(B : ℚ))).run) (hhi : nhi = (sturmChanges ch (B : ℚ)).run) :
     IsolatePre ch (-(B : ℚ)) B (-(B : ℚ)) B nlo nhi {} := by
-  obtain ⟨hS, h7, hd, h5, hsq⟩ := hpre
+  obtain ⟨h7, hd, h5, hsq⟩ := hpre
   have h2 : (2 : ℚ) ≤ B := mod_cast hB.1
-  exact ⟨hch.counts hS h7 hd hsq (fun y hy ↦ abs_lt_of_isRoot_map_poly hd hsq.ne_zero hB hy)
+  exact ⟨hch.counts h7 hd hsq (fun y hy ↦ abs_lt_of_isRoot_map_poly hd hsq.ne_zero hB hy)
     (lt_two_pow_of_log2_add_one_le hlog), le_rfl, by linarith, le_rfl, hlo.symm, hhi.symm,
     RootIntervals.isolated_initial ch _⟩
 
 private theorem recordPre_of_isolated {coeffs : Array ℤ} {deg : ℕ}
-    (hpre : SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
+    (hpre : coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
       Squarefree (poly coeffs.toList)) {ch : SturmChain}
     (hch : ch.IsFinished (poly coeffs.toList)) {B : ℤ}
     (hB : 2 ≤ B ∧ ∀ k < deg, (coeffs[k]!.natAbs : ℤ) ≤ coeffs[deg]!.natAbs * (B - 2))
     {o : Option RootIntervals}
     (ho : ∀ r, o = some r → r.Isolated ch (sturmChanges ch (-(B : ℚ))).run B)
     {r : RootIntervals} (hr : o = some r) : RecordPre coeffs deg r := by
-  obtain ⟨hS, h7, hd, h5, hsq⟩ := hpre
-  exact (ho r hr).recordPre hS h7 hd (by lia) hsq hch
+  obtain ⟨h7, hd, h5, hsq⟩ := hpre
+  exact (ho r hr).recordPre h7 hd (by lia) hsq hch
     (fun y hy ↦ by rw [Rat.cast_intCast]; exact abs_lt_of_isRoot_map_poly hd hsq.ne_zero hB hy)
 
 -- `JPoints.realRootsRecord_spec` for the empty record given as a value, the form in which `vcgen`
@@ -504,18 +503,17 @@ private theorem realRootsRecord_spec_of_eq (coeffs : Array ℤ) (deg : ℕ) (roo
   Std.WP.Id.triple_of_run fun ⟨hneg, h⟩ ↦
     hneg ▸ Std.WP.Id.run_of_triple (realRootsRecord_spec coeffs deg roots) h
 
-/-- Under Sturm's theorem, `real_roots_init` finds intervals on which the squarefree polynomial `f`
-with the seven coefficients `coeffs` of degree `deg ≥ 5` is negative
-(`JPoints.NegativeIntervals.Sound`): the Sturm chain is Mathlib's Sturm sequence of `f` and `f'`
-(`JPoints.realRootsChain_spec`), whose counts isolate the real roots in the Cauchy bound `(-B, B)`
-(`JPoints.realRootsBound_spec`, `JPoints.sturmIsolate_spec`), and the gaps between the isolating
-intervals of a negative sign, shrunk by the doubles of their ends, lie where `f < 0`
-(`JPoints.RootIntervals.Isolated.recordPre`, `JPoints.realRootsRecord_spec`); for a bound of more
-than `ROOT_BITS` bits, or a fuel that runs out, there is no interval. -/
+/-- `real_roots_init` finds intervals on which the squarefree polynomial `f` with the seven
+coefficients `coeffs` of degree `deg ≥ 5` is negative (`JPoints.NegativeIntervals.Sound`): the Sturm
+chain is Mathlib's Sturm sequence of `f` and `f'` (`JPoints.realRootsChain_spec`), whose counts
+isolate the real roots in the Cauchy bound `(-B, B)` (`JPoints.realRootsBound_spec`,
+`JPoints.sturmIsolate_spec`), and the gaps between the isolating intervals of a negative sign,
+shrunk by the doubles of their ends, lie where `f < 0` (`JPoints.RootIntervals.Isolated.recordPre`,
+`JPoints.realRootsRecord_spec`); for a bound of more than `ROOT_BITS` bits, or a fuel that runs out,
+there is no interval. -/
 @[spec]
 theorem realRootsInit_spec (coeffs : Array ℤ) (deg : ℕ) :
-    ⦃ SturmTheorem ∧ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧
-      Squarefree (poly coeffs.toList) ⦄
+    ⦃ coeffs.size = 7 ∧ degree coeffs.toList = deg ∧ 5 ≤ deg ∧ Squarefree (poly coeffs.toList) ⦄
     realRootsInit coeffs deg
     ⦃ fun r ↦ r.Sound coeffs.toList ⦄ := by
   vcgen [realRootsInit, realRootsChain_spec (poly coeffs.toList),

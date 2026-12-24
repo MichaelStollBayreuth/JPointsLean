@@ -24,6 +24,7 @@ public import JPoints.Mathlib.Algebra.QuadraticDiscriminant
 public import JPoints.Mathlib.Algebra.Squarefree.Basic
 public import JPoints.Mathlib.Analysis.Polynomial.CauchyBound
 public import JPoints.Mathlib.Analysis.Polynomial.Order
+public import JPoints.Mathlib.Analysis.Polynomial.Sturm
 public import JPoints.Mathlib.Basic.Sign.Basic
 public import JPoints.Mathlib.Data.Int.GCD
 public import JPoints.Mathlib.Data.Int.Sqrt
@@ -144,4 +145,3 @@ public import JPoints.Proof.Values
 public import JPoints.Proof.Walk
 public import JPoints.Spec
 public import JPoints.Spec.Basic
-public import JPoints.Spec.Sturm

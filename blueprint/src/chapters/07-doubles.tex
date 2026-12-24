@@ -7,14 +7,13 @@ reciprocals of the index arithmetic of the sieve and in the counts of some loops
 (Chapter~\ref{chap:words}). The model holds a double as its IEEE~754 binary64 bits, with a function
 on the bits for each operation, as gcc, glibc and GMP compute it on x86-64
 (Chapter~\ref{chap:model}). The first half of this chapter is what the proofs know of these
-functions: the values of the doubles and their order, the roundings and their errors, and a
-calculus of the errors of a computation, counted in roundings, in which the analysis of the tube is
-carried out. The second half is \texttt{real\_roots\_init}: the Sturm chain of~$f$
-and~$f'$ in exact rational arithmetic, the isolation of the real roots of~$f$ by the counts of the
-chain, and the record of the gaps between the roots on which~$f$ is negative, with ends that are
-doubles. Mathlib does not have Sturm's theorem; it is a hypothesis
-(Definition~\ref{def:SturmTheorem}), under which these gaps are proved to be where~$f$ is negative,
-as the real region needs it; the main theorems assume it unless the sieve has no primes at all (Chapter~\ref{chap:theorems}).
+functions: the values of the doubles and their order, the roundings and their errors, and a calculus
+of the errors of a computation, counted in roundings, in which the analysis of the tube is carried
+out. The second half is \texttt{real\_roots\_init}: the Sturm chain of~$f$ and~$f'$ in exact
+rational arithmetic, the isolation of the real roots of~$f$ by the counts of the chain, and the
+record of the gaps between the roots on which~$f$ is negative, with ends that are doubles. By
+Sturm's theorem (Theorem~\ref{thm:Sturm}) these gaps are where~$f$ is negative, as the real region
+needs it.
 
 \section{The values of the doubles}\label{sec:doubleValues}
 
@@ -385,23 +384,48 @@ start at~$0$, as \texttt{mpq\_init} sets them. These statics live only during
   opposite signs once the zeros are removed (\lname{List.signVariations}).
 \end{definition}
 
-Sturm's theorem (Definition~\ref{def:SturmTheorem}) says that for a squarefree $F \in \mathbb{R}[X]$
-and $a \le b$ the number of the roots of~$F$ in $(a, b]$ is $V_F(a) - V_F(b)$. The proofs use it in
-the following form.
+Mathlib has Sturm's theorem for the open interval $(a, b)$ when~$F$ does not vanish at~$a$ and~$b$
+(\lname{Polynomial.card\_roots\_Ioo\_eq\_sturmSignVariations\_sub}). The isolation counts the roots
+in half-open intervals, at whose ends~$F$ may vanish.
+
+\begin{theorem}[Sturm's theorem]\label{thm:Sturm}
+  \lean{Polynomial.card_roots_Ioc_eq_sturmSignVariations_sub, JPoints.ncard_add_sturmV_of_le}
+  \leanok
+  \uses{def:sturmV}
+  Let $F \in \mathbb{R}[X]$ be squarefree and $a \le b$. Then the number of the roots of~$F$ in
+  $(a, b]$ is $V_F(a) - V_F(b)$.
+\end{theorem}
+
+\begin{proof}
+  \leanok
+  Let $x \in \mathbb{R}$, and let $y > x$ be so close to~$x$ that no polynomial of the Sturm
+  sequence has a root in $(x, y]$. Then $V_F(y) = V_F(x)$. If $F(x) \ne 0$, this holds as at a root
+  of an inner polynomial of the sequence its two neighbors have opposite signs. If $F(x) = 0$, then
+  $F'(x) \ne 0$, as~$F$ is squarefree; at~$x$ the zero is not counted, and at~$y$ the polynomial~$F$
+  has the sign of~$F'$ by the mean value theorem, so that the pair of~$F$ and~$F'$ adds no
+  variation, and the first case applies to the sequence from~$F'$ on. Now take such points $a' > a$,
+  with $a' < b$ (for $a = b$ there is nothing to show), and $b' > b$. The roots of~$F$ in $(a, b]$
+  are those in $(a', b')$, and~$F$ vanishes neither at~$a'$ nor at~$b'$, so that Mathlib's theorem
+  gives their number as $V_F(a') - V_F(b') = V_F(a) - V_F(b)$.
+\end{proof}
+
+The proofs use the theorem in the following form.
 
 \begin{lemma}[Sturm's theorem from below a bound]\label{lem:ncard_add_sturmV}
   \lean{JPoints.ncard_add_sturmV}
   \leanok
-  \uses{def:SturmTheorem, def:sturmV}
-  Assume Sturm's theorem. Let $F \in \mathbb{R}[X]$ be squarefree with all its real roots below~$B$.
+  \uses{def:sturmV}
+  Let $F \in \mathbb{R}[X]$ be squarefree with all its real roots below~$B$.
   Then for every $x \in \mathbb{R}$, the number of the roots $y > x$ of~$F$ plus $V_F(B)$
   is~$V_F(x)$.
 \end{lemma}
 
 \begin{proof}
   \leanok
-  For $x \le B$ this is Sturm's theorem on $(x, B]$, which holds every root above~$x$; for $x > B$,
-  Sturm's theorem on $(B, x]$, which holds no root, gives $V_F(x) = V_F(B)$.
+  \uses{thm:Sturm}
+  For $x \le B$ this is Sturm's theorem (Theorem~\ref{thm:Sturm}) on $(x, B]$, which holds every
+  root above~$x$; for $x > B$, Sturm's theorem on $(B, x]$, which holds no root, gives $V_F(x) =
+  V_F(B)$.
 \end{proof}
 
 \texttt{sturm\_changes} evaluates the rows at a rational number by Horner's rule, in exact
@@ -508,9 +532,9 @@ Write $N(x)$ for the count of \lname{JPoints.sturmChanges} at $x \in \QQ$ for a 
   $n + N(x) = v_0$, and $N(lo_j) + j = v_0$ and $N(hi_j) + j + 1 = v_0$ for every $j < n$.
 \end{definition}
 
-With~$v_0$ the count at the lower end of the whole interval, and under Sturm's theorem, the
-number~$n$ of the intervals is then the number of the roots up to~$x$, and the interval~$j$ holds
-the root~$j$ and no other, in increasing order.
+With~$v_0$ the count at the lower end of the whole interval, by Sturm's theorem the number~$n$ of
+the intervals is then the number of the roots up to~$x$, and the interval~$j$ holds the root~$j$ and
+no other, in increasing order.
 
 \begin{lemma}[The contract of \texttt{sturm\_isolate}]\label{lem:sturmIsolate_spec}
   \lean{JPoints.sturmRefine_spec, JPoints.sturmIsolate_spec}
@@ -556,8 +580,8 @@ $-\infty$ for $i = 0$ and to~$+\infty$ for $i = n$.
 \begin{lemma}[The gaps between the isolating intervals]\label{lem:not_isRoot_and_ncard_eq}
   \lean{JPoints.not_isRoot_and_ncard_eq}
   \leanok
-  \uses{def:SturmTheorem, def:sturmV}
-  Assume Sturm's theorem. Let $F \in \mathbb{R}[X]$ be squarefree with all its real roots in
+  \uses{def:sturmV}
+  Let $F \in \mathbb{R}[X]$ be squarefree with all its real roots in
   $(-B, B)$ and $n + V_F(B) = V_F(-B)$, and let $lo_j, hi_j \in \mathbb{R}$, $j < n$, satisfy
   $V_F(lo_j) + j = V_F(-B)$ and $V_F(hi_j) + j + 1 = V_F(-B)$. Let $i \le n$ and $x \in \mathbb{R}$
   with $hi_{i-1} < x$ if $i > 0$ and $x < lo_i$ if $i < n$. Then~$x$ is no root of~$F$, and exactly
@@ -566,7 +590,7 @@ $-\infty$ for $i = 0$ and to~$+\infty$ for $i = n$.
 
 \begin{proof}
   \leanok
-  \uses{lem:ncard_add_sturmV}
+  \uses{thm:Sturm, lem:ncard_add_sturmV}
   By Lemma~\ref{lem:ncard_add_sturmV}, all~$n$~roots lie above~$-B$, $n - i$ above~$lo_i$ and
   $n - i$ above~$hi_{i-1}$. The number of the roots above~$x$ lies between these, and a root at~$x$
   would make one more above~$hi_{i-1}$ than above~$x$.
@@ -630,8 +654,8 @@ with $-\texttt{HUGE\_VAL}$ and \texttt{HUGE\_VAL} for the ends at $-\infty$ and~
 \begin{lemma}[The contract of \texttt{real\_roots\_init}]\label{lem:realRootsInit_spec}
   \lean{JPoints.realRootsInit_spec}
   \leanok
-  \uses{def:poly, def:SturmTheorem, def:realRootsInit, def:NegativeIntervals.Sound}
-  Assume Sturm's theorem. For seven integer coefficients~$cs$ of degree $d \ge 5$ whose polynomial
+  \uses{def:poly, def:realRootsInit, def:NegativeIntervals.Sound}
+  For seven integer coefficients~$cs$ of degree $d \ge 5$ whose polynomial
   $\mathrm{poly}(cs)$ is squarefree, \lname{JPoints.realRootsInit} returns intervals that are sound
   for~$cs$.
 \end{lemma}
